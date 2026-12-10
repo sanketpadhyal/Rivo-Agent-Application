@@ -1,0 +1,16 @@
+plugins {
+    id 'com.android.application' version '9.1.0'
+}
+
+android {
+    namespace 'com.rivoagent.v4'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.rivoagent.v4'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '0.1.0'
+    }
+}
