@@ -1,0 +1,11 @@
+{
+  "name": "rivoagent-v4",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/start.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

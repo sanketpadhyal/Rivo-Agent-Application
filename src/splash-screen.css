@@ -26,29 +26,7 @@ main {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(270px, 66vw, 66vh);
+  width: min(230px, 56vw, 56vh);
   height: auto;
   transform: translate(-50%, -50%);
-  animation: appear 450ms ease-out both;
-}
-
-.brand {
-  position: absolute;
-  bottom: max(28px, 4vh);
-  left: 0;
-  width: 100%;
-  text-align: center;
-  font-size: 25px;
-  font-weight: 500;
-  letter-spacing: -1px;
-  color: #111;
-}
-
-@keyframes appear {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .logo { animation: none; }
 }
