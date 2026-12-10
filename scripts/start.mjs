@@ -1,3 +1,4 @@
+import {startServer} from './dev-server.mjs';
 import {spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -27,6 +28,8 @@ if (!existsSync(adb)) {
 }
 
 run(adb, ['-s', serial, 'get-state']);
+await startServer(join(project, 'src'));
+run(adb, ['-s', serial, 'reverse', 'tcp:8081', 'tcp:8081']);
 if (process.platform === 'win32') {
   run('cmd.exe', ['/c', 'gradlew.bat', ':app:assembleDebug', '--console=plain']);
 } else {

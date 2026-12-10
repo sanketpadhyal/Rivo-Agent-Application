@@ -8,6 +8,9 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
 
 public final class MainActivity extends Activity {
     private WebView splash;
@@ -49,7 +52,18 @@ public final class MainActivity extends Activity {
         splash.setBackgroundColor(background);
         splash.getSettings().setJavaScriptEnabled(true);
         splash.getSettings().setAllowContentAccess(false);
-        splash.getSettings().setBlockNetworkLoads(true);
+        splash.getSettings().setBlockNetworkLoads(!BuildConfig.DEBUG);
+        splash.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                    WebResourceError error) {
+                if (BuildConfig.DEBUG && request.isForMainFrame()) {
+                    view.loadData("<html><body style='background:#f0f4f7;font-family:sans-serif;"
+                        + "padding:32px'>Run npm start in rivoagent-v4 to connect.</body></html>",
+                        "text/html", "UTF-8");
+                }
+            }
+        });
         splash.setOverScrollMode(View.OVER_SCROLL_NEVER);
         splash.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -64,7 +78,9 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(splash);
-        splash.loadUrl("file:///android_asset/index.html");
+        splash.loadUrl(BuildConfig.DEBUG
+            ? "http://127.0.0.1:8081/index.html"
+            : "file:///android_asset/index.html");
         splash.requestApplyInsets();
     }
 
