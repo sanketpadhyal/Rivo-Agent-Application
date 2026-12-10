@@ -2,10 +2,24 @@
   "name": "rivoagent-v4",
   "version": "0.1.0",
   "private": true,
+  "main": "index.js",
   "scripts": {
-    "start": "node scripts/start.mjs"
+    "start": "expo start --dev-client",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
   },
-  "engines": {
-    "node": ">=22"
+  "dependencies": {
+    "expo": "~57.0.24",
+    "expo-dev-client": "~57.0.21",
+    "expo-splash-screen": "~57.0.9",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-svg": "15.15.4"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.4",
+    "typescript": "~6.0.3"
   }
 }

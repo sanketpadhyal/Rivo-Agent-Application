@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Rivo",
+    "slug": "rivoagent-v4",
+    "scheme": "rivo",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "icon": "./store/google-play/icon-512.png",
+    "android": {
+      "package": "com.rivoagent.v4",
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/rivo.png",
+        "monochromeImage": "./src/assets/rivo.png",
+        "backgroundColor": "#FFFFFF"
+      }
+    },
+    "plugins": [
+      "expo-dev-client",
+      ["expo-splash-screen", {
+        "backgroundColor": "#F0F4F7",
+        "image": "./src/assets/rivo.png",
+        "imageWidth": 230
+      }]
+    ]
+  }
+}
