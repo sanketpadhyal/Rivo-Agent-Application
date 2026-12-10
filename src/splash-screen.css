@@ -1,0 +1,54 @@
+:root {
+  color-scheme: light;
+  background: #f0f4f7;
+  font-family: sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+main {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(270px, 66vw, 66vh);
+  height: auto;
+  transform: translate(-50%, -50%);
+  animation: appear 450ms ease-out both;
+}
+
+.brand {
+  position: absolute;
+  bottom: max(28px, 4vh);
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: -1px;
+  color: #111;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo { animation: none; }
+}

@@ -6,6 +6,10 @@ android {
     namespace 'com.rivoagent.v4'
     compileSdk 36
 
+    sourceSets {
+        main.assets.srcDirs = ['../src']
+    }
+
     defaultConfig {
         applicationId 'com.rivoagent.v4'
         minSdk 24
