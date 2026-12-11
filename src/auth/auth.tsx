@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Linking, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import UniversalButton, { UniversalLoader } from '../universalbutton';
+import UniversalButton from '../universalbutton';
+import UniversalLoader from '../universal-loader';
 import LegalSheet, { type LegalDocType } from './legal-sheet';
 
 export interface AuthScreenProps {
@@ -238,28 +239,32 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
             Linking.openURL('https://github.com/sanketpadhyal/Rivo-Agent-Application')
           }
           pressedScale={0.96}
-          pressedOpacity={0.75}
+          pressedOpacity={0.65}
           accessibilityRole="link"
-          accessibilityLabel="View on GitHub"
-          style={[styles.footerApplePill, isDark && styles.footerApplePillDark]}
+          accessibilityLabel="Open Source on GitHub"
+          style={styles.footerAppleLink}
         >
-          <Svg width={14} height={14} viewBox="0 0 24 24">
+          <Svg width={15} height={15} viewBox="0 0 24 24">
             <Path
-              fill={isDark ? '#E2E8F0' : '#1E293B'}
-              d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.58.23 2.75.11 3.04.73.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"
+              fill="none"
+              stroke={isDark ? '#0A84FF' : '#007AFF'}
+              strokeWidth={2.1}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"
             />
           </Svg>
           <Text style={[styles.footerAppleText, isDark && styles.footerAppleTextDark]}>
-            View on GitHub
+            Rivo Open Source
           </Text>
-          <Svg width={12} height={12} viewBox="0 0 24 24">
+          <Svg width={13} height={13} viewBox="0 0 24 24">
             <Path
               fill="none"
-              stroke={isDark ? '#94A3B8' : '#64748B'}
-              strokeWidth={2.2}
+              stroke={isDark ? '#0A84FF' : '#007AFF'}
+              strokeWidth={2.4}
               strokeLinecap="round"
               strokeLinejoin="round"
-              d="M7 17L17 7M9 7h8v8"
+              d="M9 6l6 6-6 6"
             />
           </Svg>
         </UniversalButton>
@@ -394,28 +399,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingBottom: 22,
   },
-  footerApplePill: {
+  footerAppleLink: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: 'rgba(15, 23, 42, 0.04)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(15, 23, 42, 0.10)',
-  },
-  footerApplePillDark: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
   footerAppleText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
-    color: '#1E293B',
+    color: '#007AFF',
     letterSpacing: -0.1,
   },
   footerAppleTextDark: {
-    color: '#E2E8F0',
+    color: '#0A84FF',
   },
 });
