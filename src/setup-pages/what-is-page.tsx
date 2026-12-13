@@ -11,6 +11,7 @@ import SetupShell, {
 const FEATURES = [
   {
     title: 'Local AI Chat',
+    runtime: 'llama.cpp',
     description: 'Ask questions, brainstorm, and draft text',
     details: 'Use text chat to ask follow-up questions, explore ideas, or draft a message. Rivo is designed to run compatible chat models directly on your device.',
     color: '#007AFF',
@@ -18,6 +19,7 @@ const FEATURES = [
   },
   {
     title: 'Image Recognition',
+    runtime: 'llama.cpp',
     description: 'Ask questions about a photo',
     details: 'Choose a photo and ask Rivo to describe the scene or explain something you can see in it.',
     color: '#5856D6',
@@ -32,6 +34,7 @@ const FEATURES = [
   },
   {
     title: 'Voice Calls',
+    runtime: 'whisper.cpp',
     description: 'Talk with Rivo out loud',
     details: 'Start a voice call with Rivo, ask questions out loud, and hear spoken replies.',
     color: '#008A97',
@@ -86,7 +89,7 @@ export default function WhatIsPage(props: SetupPageProps) {
               setInfoVisible(true);
             }}
           >
-            {feature.creditHuggingFace ? (
+            {feature.runtime || feature.creditHuggingFace ? (
               <View style={styles.creditRow}>
                 <Svg width={24} height={26} viewBox="0 0 24 26" accessible={false}>
                   <Path
@@ -98,14 +101,18 @@ export default function WhatIsPage(props: SetupPageProps) {
                 </Svg>
                 <View style={styles.creditIconTile}>
                   <Image
-                    source={require('../assets/hugging-face.png')}
+                    source={
+                      feature.runtime
+                        ? require('../assets/gg.png')
+                        : require('../assets/hugging-face.png')
+                    }
                     style={styles.creditIcon}
                     resizeMode="contain"
                     accessible={false}
                   />
                 </View>
                 <Text style={[styles.creditText, isDark && styles.creditTextDark]}>
-                  Hugging Face
+                  {feature.runtime ?? 'Hugging Face'}
                 </Text>
               </View>
             ) : null}
