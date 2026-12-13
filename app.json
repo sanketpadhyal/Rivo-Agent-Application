@@ -8,7 +8,8 @@
     "userInterfaceStyle": "automatic",
     "icon": "./store/google-play/icon-512.png",
     "android": {
-      "package": "com.rivoagent.v4",
+      "package": "com.rivoapp",
+      "googleServicesFile": "./src/auth/firebase/google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/rivo.png",
         "monochromeImage": "./src/assets/rivo.png",
@@ -17,11 +18,17 @@
     },
     "plugins": [
       "expo-dev-client",
-      ["expo-splash-screen", {
-        "backgroundColor": "#F0F4F7",
-        "image": "./src/assets/rivo.png",
-        "imageWidth": 230
-      }]
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F0F4F7",
+          "image": "./src/assets/rivo.png",
+          "imageWidth": 230
+        }
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      "@react-native-google-signin/google-signin"
     ]
   }
 }

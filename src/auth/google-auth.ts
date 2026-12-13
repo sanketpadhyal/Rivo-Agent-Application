@@ -1,0 +1,76 @@
+import {
+  GoogleAuthProvider,
+  getAuth,
+  onAuthStateChanged,
+  signInWithCredential,
+  signOut,
+  type User,
+} from '@react-native-firebase/auth';
+import {
+  GoogleSignin,
+  isCancelledResponse,
+  isErrorWithCode,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
+
+const WEB_CLIENT_ID =
+  '961036114831-a44bb7j0ihncpl0ghot7m66dcrkl7eng.apps.googleusercontent.com';
+
+let configured = false;
+
+function ensureConfigured() {
+  if (configured) return;
+  GoogleSignin.configure({
+    webClientId: WEB_CLIENT_ID,
+    offlineAccess: false,
+  });
+  configured = true;
+}
+
+export async function signInWithGoogle(): Promise<User | null> {
+  ensureConfigured();
+  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  const response = await GoogleSignin.signIn();
+
+  if (isCancelledResponse(response)) {
+    return null;
+  }
+
+  const idToken = response.data?.idToken;
+  if (!idToken) {
+    throw new Error('Google Sign-In did not return an ID token.');
+  }
+
+  const credential = GoogleAuthProvider.credential(idToken);
+  const result = await signInWithCredential(getAuth(), credential);
+  return result.user;
+}
+
+export async function signOutGoogle(): Promise<void> {
+  ensureConfigured();
+  const auth = getAuth();
+  if (auth.currentUser) {
+    await signOut(auth);
+  }
+  await GoogleSignin.signOut().catch(() => {});
+}
+
+export function subscribeToAuthState(
+  listener: (user: User | null) => void,
+) {
+  return onAuthStateChanged(getAuth(), listener);
+}
+
+export function formatGoogleSignInError(error: unknown): string {
+  if (isErrorWithCode(error)) {
+    if (error.code === statusCodes.SIGN_IN_CANCELLED) return '';
+    if (error.code === statusCodes.IN_PROGRESS) return 'Sign-in is already in progress.';
+    if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+      return 'Google Play Services is unavailable on this device.';
+    }
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return 'Could not sign in with Google. Please try again.';
+}
