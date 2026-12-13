@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Image } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import FeatureInfoSheet from './feature-info-sheet';
 import SetupShell, {
@@ -38,11 +39,10 @@ const FEATURES = [
   },
   {
     title: 'Multiple Model Support',
-    description: 'Free, open-source models that run locally',
+    description: 'Hugging Face · Free local models',
     details: 'You’ll be able to import compatible, free, open-source models from Hugging Face and switch between them. Once imported, the models run on your device.',
     creditHuggingFace: true,
-    color: '#B25924',
-    symbol: 'M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm2-3v3m4-3v3M7 18v3m4-3v3m-4-9h4m7-3 2-2 2 2m-4 6 2 2 2-2',
+    color: '#FFFFFF',
   },
 ];
 
@@ -65,7 +65,14 @@ export default function WhatIsPage(props: SetupPageProps) {
             key={feature.title}
             showDivider={index < FEATURES.length - 1}
             iconBg={feature.color}
-            icon={
+            icon={feature.creditHuggingFace ? (
+              <Image
+                source={require('../assets/hugging-face.png')}
+                style={{ width: 23, height: 23 }}
+                resizeMode="contain"
+                accessible={false}
+              />
+            ) : (
               <Svg width={19} height={19} viewBox="0 0 24 24">
                 <Path
                   d={feature.symbol}
@@ -76,7 +83,7 @@ export default function WhatIsPage(props: SetupPageProps) {
                   strokeLinejoin="round"
                 />
               </Svg>
-            }
+            )}
             title={feature.title}
             description={feature.description}
             onInfoPress={() => {
