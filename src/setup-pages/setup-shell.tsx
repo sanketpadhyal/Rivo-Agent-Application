@@ -290,10 +290,10 @@ export default function SetupShell({
         </Text>
         <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
           <Path
-            d="M4 12h15m-6-6 6 6-6 6"
+            d="M9 5l7 7-7 7"
             fill="none"
             stroke="#FFFFFF"
-            strokeWidth={2.2}
+            strokeWidth={2.8}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
