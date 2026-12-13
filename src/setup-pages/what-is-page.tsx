@@ -41,7 +41,7 @@ const FEATURES = [
     description: 'Free, open-source models that run locally',
     details: 'Choose from compatible open-source models and switch between them on your device. The models are free to use and run locally.',
     color: '#B25924',
-    symbol: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+    symbol: 'M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm2-3v3m4-3v3M7 18v3m4-3v3m-4-9h4m7-3 2-2 2 2m-4 6 2 2 2-2',
   },
 ];
 
