@@ -48,6 +48,7 @@ interface AppleInfoRowProps {
   title: string;
   description?: string;
   trailingText?: string;
+  onInfoPress?: () => void;
   showDivider?: boolean;
 }
 
@@ -57,6 +58,7 @@ export function AppleInfoRow({
   title,
   description,
   trailingText,
+  onInfoPress,
   showDivider = false,
 }: AppleInfoRowProps) {
   const isDark = useColorScheme() === 'dark';
@@ -83,6 +85,24 @@ export function AppleInfoRow({
           <Text style={[styles.trailingText, isDark && styles.mutedDark]}>
             {trailingText}
           </Text>
+        ) : null}
+        {onInfoPress ? (
+          <UniversalButton
+            onPress={onInfoPress}
+            accessibilityRole="button"
+            accessibilityLabel={`About ${title}`}
+            style={styles.infoButton}
+          >
+            <Svg width={20} height={20} viewBox="0 0 24 24">
+              <Path
+                d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-11v6m0-10h.01"
+                fill="none"
+                stroke={isDark ? '#64AAFF' : '#007AFF'}
+                strokeWidth={1.8}
+                strokeLinecap="round"
+              />
+            </Svg>
+          </UniversalButton>
         ) : null}
       </View>
       {showDivider ? (
@@ -365,6 +385,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingVertical: 10,
+  },
+  infoButton: {
+    width: 44,
+    height: 44,
+    marginVertical: -7,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconTile: {
     width: 30,
