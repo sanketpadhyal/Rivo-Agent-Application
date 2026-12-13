@@ -137,6 +137,14 @@ export default function SetupShell({
     inputRange: [0, 1],
     outputRange: [1.22, 1],
   });
+  const contentTranslateY = focusAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [12, 0],
+  });
+  const contentOpacity = focusAnim.interpolate({
+    inputRange: [0, 0.2, 1],
+    outputRange: [0, 0.4, 1],
+  });
   const blurredOpacity = focusAnim.interpolate({
     inputRange: [0, 0.65, 1],
     outputRange: [0.9, 0.35, 0],
@@ -229,33 +237,40 @@ export default function SetupShell({
           )}
         </View>
 
-        <Text style={[styles.title, isDark && styles.titleDark]}>{title}</Text>
-        <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-          {subtitle}
-        </Text>
+        <Animated.View
+          style={{
+            opacity: contentOpacity,
+            transform: [{ translateY: contentTranslateY }],
+          }}
+        >
+          <Text style={[styles.title, isDark && styles.titleDark]}>{title}</Text>
+          <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
+            {subtitle}
+          </Text>
 
-        {children ? (
-          <View style={styles.cardWrap}>{children}</View>
-        ) : (
-          <View style={[styles.placeholderCard, isDark && styles.placeholderCardDark]}>
-            <View style={styles.placeholderRow}>
-              <View style={[styles.dot, { backgroundColor: isDark ? '#0A84FF' : '#007AFF' }]} />
-              <Text style={[styles.placeholderText, isDark && styles.titleDark]}>
-                Ready to configure
-              </Text>
-              <Svg width={15} height={15} viewBox="0 0 24 24">
-                <Path
-                  fill="none"
-                  stroke={isDark ? '#64748B' : '#94A3B8'}
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M9 6l6 6-6 6"
-                />
-              </Svg>
+          {children ? (
+            <View style={styles.cardWrap}>{children}</View>
+          ) : (
+            <View style={[styles.placeholderCard, isDark && styles.placeholderCardDark]}>
+              <View style={styles.placeholderRow}>
+                <View style={[styles.dot, { backgroundColor: isDark ? '#0A84FF' : '#007AFF' }]} />
+                <Text style={[styles.placeholderText, isDark && styles.titleDark]}>
+                  Ready to configure
+                </Text>
+                <Svg width={15} height={15} viewBox="0 0 24 24">
+                  <Path
+                    fill="none"
+                    stroke={isDark ? '#64748B' : '#94A3B8'}
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M9 6l6 6-6 6"
+                  />
+                </Svg>
+              </View>
             </View>
-          </View>
-        )}
+          )}
+        </Animated.View>
       </ScrollView>
 
       <UniversalButton

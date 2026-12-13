@@ -1,5 +1,4 @@
 import React from 'react';
-import { StyleSheet, Text, useColorScheme } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import SetupShell, {
   AppleCard,
@@ -8,8 +7,6 @@ import SetupShell, {
 } from './setup-shell';
 
 export default function WhatIsPage(props: SetupPageProps) {
-  const isDark = useColorScheme() === 'dark';
-
   return (
     <SetupShell
       {...props}
@@ -18,14 +15,10 @@ export default function WhatIsPage(props: SetupPageProps) {
       title="Welcome to Rivo"
       subtitle="Private, on-device AI built for your phone."
     >
-      <Text style={[styles.sectionLabel, isDark && styles.sectionLabelDark]}>
-        FEATURES
-      </Text>
       <AppleCard>
         <AppleInfoRow
           showDivider
           iconBg="#007AFF"
-          trailingText="Offline"
           icon={
             <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path
@@ -44,7 +37,6 @@ export default function WhatIsPage(props: SetupPageProps) {
         <AppleInfoRow
           showDivider
           iconBg="#34C759"
-          trailingText="Private"
           icon={
             <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path
@@ -61,8 +53,8 @@ export default function WhatIsPage(props: SetupPageProps) {
           description="No chats sent to remote servers"
         />
         <AppleInfoRow
+          showDivider
           iconBg="#5856D6"
-          trailingText="Local"
           icon={
             <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path
@@ -86,17 +78,10 @@ export default function WhatIsPage(props: SetupPageProps) {
           title="Vision & Voice"
           description="Image understanding and offline speech"
         />
-      </AppleCard>
-
-      <Text style={[styles.sectionLabel, isDark && styles.sectionLabelDark]}>
-        SETUP STEPS
-      </Text>
-      <AppleCard>
         <AppleInfoRow
           showDivider
           showChevron
           iconBg="#FF9500"
-          trailingText="Step 2"
           icon={
             <Svg width={16} height={16} viewBox="0 0 24 24">
               <Rect
@@ -125,7 +110,6 @@ export default function WhatIsPage(props: SetupPageProps) {
           showDivider
           showChevron
           iconBg="#0A84FF"
-          trailingText="Steps 3–5"
           icon={
             <Svg width={16} height={16} viewBox="0 0 24 24">
               <Rect
@@ -153,7 +137,6 @@ export default function WhatIsPage(props: SetupPageProps) {
         <AppleInfoRow
           showChevron
           iconBg="#AF52DE"
-          trailingText="Step 6"
           icon={
             <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path
@@ -181,16 +164,3 @@ export default function WhatIsPage(props: SetupPageProps) {
     </SetupShell>
   );
 }
-
-const styles = StyleSheet.create({
-  sectionLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    color: '#8E8E93',
-    marginBottom: -10,
-  },
-  sectionLabelDark: {
-    color: '#64748B',
-  },
-});
