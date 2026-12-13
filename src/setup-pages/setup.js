@@ -30,12 +30,7 @@ const PAGES = [
   AboutYouPage,
 ];
 
-const SPRING_CONFIG = {
-  damping: 26,
-  stiffness: 190,
-  mass: 0.9,
-  useNativeDriver: true,
-};
+const PUSH_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 
 export default function SetupFlow({ profile: initialProfile, onComplete }) {
   const { width: screenWidth } = useWindowDimensions();
@@ -47,71 +42,92 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
 
   const [profile, setProfile] = useState(initialProfile);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
-  const screenX = useRef(new Animated.Value(-initialIndex * screenWidth)).current;
+  const [nextIndex, setNextIndex] = useState(null);
+  const [direction, setDirection] = useState('forward');
+  const animatingRef = useRef(false);
+  const transition = useRef(new Animated.Value(0)).current;
+
   const enterOpacity = useRef(new Animated.Value(0)).current;
-  const enterScale = useRef(new Animated.Value(1.06)).current;
-  const enterY = useRef(new Animated.Value(14)).current;
+  const enterScale = useRef(new Animated.Value(1.05)).current;
+  const enterY = useRef(new Animated.Value(12)).current;
   const veilOpacity = useRef(new Animated.Value(1)).current;
+  const [showVeil, setShowVeil] = useState(true);
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(enterOpacity, {
         toValue: 1,
-        duration: 420,
-        easing: Easing.bezier(0.22, 1, 0.36, 1),
+        duration: 400,
+        easing: PUSH_EASING,
         useNativeDriver: true,
       }),
       Animated.timing(enterY, {
         toValue: 0,
-        duration: 440,
-        easing: Easing.bezier(0.22, 1, 0.36, 1),
+        duration: 420,
+        easing: PUSH_EASING,
         useNativeDriver: true,
       }),
       Animated.spring(enterScale, {
         toValue: 1,
         damping: 24,
-        stiffness: 200,
+        stiffness: 210,
         mass: 0.85,
         useNativeDriver: true,
       }),
       Animated.timing(veilOpacity, {
         toValue: 0,
-        duration: 480,
+        duration: 440,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-    ]).start();
+    ]).start(({ finished }) => {
+      if (finished) setShowVeil(false);
+    });
   }, [enterOpacity, enterScale, enterY, veilOpacity]);
 
-  const slideToIndex = useCallback(
-    (targetIndex) => {
-      setCurrentIndex(targetIndex);
-      screenX.stopAnimation();
-      Animated.spring(screenX, {
-        toValue: -targetIndex * screenWidth,
-        ...SPRING_CONFIG,
-      }).start();
-    },
-    [screenX, screenWidth],
-  );
+  const animateTo = useCallback(
+    (targetIndex, dir, updatedProfile) => {
+      if (animatingRef.current) return;
+      animatingRef.current = true;
+      setDirection(dir);
+      setNextIndex(targetIndex);
+      transition.setValue(0);
 
-  useEffect(() => {
-    screenX.setValue(-currentIndex * screenWidth);
-  }, [screenWidth]);
+      Animated.timing(transition, {
+        toValue: 1,
+        duration: 360,
+        easing: PUSH_EASING,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) {
+          setCurrentIndex(targetIndex);
+          setNextIndex(null);
+          transition.setValue(0);
+          if (updatedProfile) {
+            setProfile(updatedProfile);
+          }
+        }
+        animatingRef.current = false;
+      });
+    },
+    [transition],
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (animatingRef.current) return true;
       if (currentIndex > 0) {
-        slideToIndex(currentIndex - 1);
+        animateTo(currentIndex - 1, 'back');
         return true;
       }
       return false;
     });
     return () => subscription.remove();
-  }, [currentIndex, slideToIndex]);
+  }, [currentIndex, animateTo]);
 
   const handleNext = useCallback(async () => {
+    if (animatingRef.current) return;
     const currentKey = SETUP_PAGE_KEYS[currentIndex];
     const updatedProfile = await markSetupPageDone(currentKey, 'done');
     setProfile(updatedProfile);
@@ -121,13 +137,35 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
       return;
     }
 
-    slideToIndex(currentIndex + 1);
-  }, [currentIndex, onComplete, slideToIndex]);
+    animateTo(currentIndex + 1, 'forward', updatedProfile);
+  }, [currentIndex, onComplete, animateTo]);
 
   const handleBack = useCallback(() => {
-    if (currentIndex <= 0) return;
-    slideToIndex(currentIndex - 1);
-  }, [currentIndex, slideToIndex]);
+    if (animatingRef.current || currentIndex <= 0) return;
+    animateTo(currentIndex - 1, 'back');
+  }, [currentIndex, animateTo]);
+
+  const CurrentPage = PAGES[currentIndex];
+  const IncomingPage = nextIndex !== null ? PAGES[nextIndex] : null;
+  const isForward = direction === 'forward';
+
+  const currentTranslateX = transition.interpolate({
+    inputRange: [0, 1],
+    outputRange: isForward ? [0, -screenWidth * 0.28] : [0, screenWidth],
+  });
+  const currentOpacity = transition.interpolate({
+    inputRange: [0, 1],
+    outputRange: isForward ? [1, 0.86] : [1, 1],
+  });
+
+  const incomingTranslateX = transition.interpolate({
+    inputRange: [0, 1],
+    outputRange: isForward ? [screenWidth, 0] : [-screenWidth * 0.28, 0],
+  });
+  const incomingOpacity = transition.interpolate({
+    inputRange: [0, 1],
+    outputRange: isForward ? [1, 1] : [0.86, 1],
+  });
 
   return (
     <View style={[styles.root, { backgroundColor: isDark ? '#131F22' : '#FFFFFF' }]}>
@@ -140,42 +178,75 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
           },
         ]}
       >
+        {IncomingPage && !isForward ? (
+          <Animated.View
+            style={[
+              styles.page,
+              {
+                opacity: incomingOpacity,
+                transform: [{ translateX: incomingTranslateX }],
+              },
+            ]}
+          >
+            <IncomingPage
+              profile={profile}
+              onNext={handleNext}
+              onBack={nextIndex > 0 ? handleBack : undefined}
+            />
+          </Animated.View>
+        ) : null}
+
         <Animated.View
           style={[
-            styles.sliderContainer,
+            styles.page,
+            !isForward && IncomingPage ? styles.topCardShadow : null,
             {
-              width: screenWidth * PAGES.length,
-              transform: [{ translateX: screenX }],
+              opacity: currentOpacity,
+              transform: [{ translateX: currentTranslateX }],
             },
           ]}
         >
-          {PAGES.map((PageComponent, index) => (
-            <View
-              key={SETUP_PAGE_KEYS[index]}
-              style={[styles.screenWrapper, { width: screenWidth }]}
-            >
-              <PageComponent
-                profile={profile}
-                onNext={handleNext}
-                onBack={index > 0 ? handleBack : undefined}
-              />
-            </View>
-          ))}
+          <CurrentPage
+            profile={profile}
+            onNext={handleNext}
+            onBack={currentIndex > 0 ? handleBack : undefined}
+          />
         </Animated.View>
+
+        {IncomingPage && isForward ? (
+          <Animated.View
+            style={[
+              styles.page,
+              styles.topCardShadow,
+              {
+                opacity: incomingOpacity,
+                transform: [{ translateX: incomingTranslateX }],
+              },
+            ]}
+          >
+            <IncomingPage
+              profile={profile}
+              onNext={handleNext}
+              onBack={nextIndex > 0 ? handleBack : undefined}
+            />
+          </Animated.View>
+        ) : null}
       </Animated.View>
 
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.frostedVeil,
-          {
-            backgroundColor: isDark
-              ? 'rgba(19, 31, 34, 0.86)'
-              : 'rgba(255, 255, 255, 0.88)',
-            opacity: veilOpacity,
-          },
-        ]}
-      />
+      {showVeil ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.frostedVeil,
+            {
+              backgroundColor: isDark
+                ? 'rgba(19, 31, 34, 0.86)'
+                : 'rgba(255, 255, 255, 0.88)',
+              opacity: veilOpacity,
+            },
+          ]}
+        />
+      ) : null}
     </View>
   );
 }
@@ -188,14 +259,17 @@ const styles = StyleSheet.create({
   enterWrap: {
     flex: 1,
   },
-  frostedVeil: {
+  page: {
     ...StyleSheet.absoluteFill,
   },
-  sliderContainer: {
-    flex: 1,
-    flexDirection: 'row',
+  topCardShadow: {
+    shadowColor: '#000000',
+    shadowOffset: { width: -6, height: 0 },
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    elevation: 12,
   },
-  screenWrapper: {
-    height: '100%',
+  frostedVeil: {
+    ...StyleSheet.absoluteFill,
   },
 });
