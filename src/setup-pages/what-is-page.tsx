@@ -13,28 +13,28 @@ const FEATURES = [
     description: 'Ask questions, brainstorm, and draft text',
     details: 'Use text chat to ask follow-up questions, explore ideas, or draft a message. Rivo is designed to run compatible chat models directly on your device.',
     color: '#007AFF',
-    symbol: 'M7 3.5h10a5 5 0 0 1 5 5v4a5 5 0 0 1-5 5h-5l-5.1 3.6a.75.75 0 0 1-1.2-.61v-3.16A5 5 0 0 1 2 12.5v-4a5 5 0 0 1 5-5Z',
+    symbol: 'M5 4.5h14a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-6.5l-5 3.5v-3.5H5a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3ZM7.5 10.5h.01m4.49 0h.01m4.49 0h.01',
   },
   {
     title: 'Image Recognition',
     description: 'Ask questions about a photo',
     details: 'Choose a photo and ask Rivo to describe the scene or explain something you can see in it.',
     color: '#5856D6',
-    symbol: 'M12 5c4.9 0 8.7 3.6 10.3 6.2a1.5 1.5 0 0 1 0 1.6C20.7 15.4 16.9 19 12 19s-8.7-3.6-10.3-6.2a1.5 1.5 0 0 1 0-1.6C3.3 8.6 7.1 5 12 5Zm0 2.7a4.3 4.3 0 1 0 0 8.6 4.3 4.3 0 0 0 0-8.6Zm0 1.8a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Z',
+    symbol: 'M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m12-4v3a1 1 0 0 1-1 1h-3M7 12s1.9-3 5-3 5 3 5 3-1.9 3-5 3-5-3-5-3Zm5 0h.01',
   },
   {
     title: 'Image Generation',
     description: 'Create images from text prompts',
     details: 'Describe what you want to see, including the subject and style. Rivo will use your description to generate an image.',
     color: '#E06485',
-    symbol: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 13h14l-4.2-5.3-3.2 3.8-2.4-2.7L5 17Zm3-10a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Z',
+    symbol: 'M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M3 17l4-4 4 4 3-3 5 5m0-17 1.1 2.9L23 6l-2.9 1.1L19 10l-1.1-2.9L15 6l2.9-1.1L19 2Z',
   },
   {
     title: 'Voice Calls',
     description: 'Talk with Rivo out loud',
     details: 'Start a voice call with Rivo, ask questions out loud, and hear spoken replies.',
     color: '#008A97',
-    symbol: 'M6.4 3.1c.8-.4 1.7-.1 2.1.7l1.8 3.3c.4.7.2 1.5-.4 2l-1.4 1.1a13 13 0 0 0 5.3 5.3l1.1-1.4c.5-.6 1.3-.8 2-.4l3.3 1.8c.8.4 1.1 1.3.7 2.1l-.7 1.5c-.6 1.2-1.9 1.9-3.2 1.7C10 19.7 4.3 14 3.2 7c-.2-1.3.5-2.6 1.7-3.2l1.5-.7Z',
+    symbol: 'M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4',
   },
 ];
 
@@ -58,8 +58,15 @@ export default function WhatIsPage(props: SetupPageProps) {
             showDivider={index < FEATURES.length - 1}
             iconBg={feature.color}
             icon={
-              <Svg width={16} height={16} viewBox="0 0 24 24">
-                <Path d={feature.symbol} fill="#FFFFFF" fillRule="evenodd" />
+              <Svg width={19} height={19} viewBox="0 0 24 24">
+                <Path
+                  d={feature.symbol}
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth={1.9}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </Svg>
             }
             title={feature.title}
