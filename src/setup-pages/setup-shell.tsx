@@ -288,6 +288,16 @@ export default function SetupShell({
         <Text style={styles.nextButtonText}>
           {ctaLabel ?? (step === totalSteps ? 'Get Started' : 'Continue')}
         </Text>
+        <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+          <Path
+            d="M4 12h15m-6-6 6 6-6 6"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
       </UniversalButton>
     </View>
   );
@@ -453,6 +463,9 @@ const styles = StyleSheet.create({
   },
   nextButton: {
     height: 52,
+    flexDirection: 'row',
+    gap: 8,
+    boxShadow: '0px 3px 8px rgba(0, 55, 120, 0.18)',
     borderRadius: 999,
     backgroundColor: '#007AFF',
     alignItems: 'center',
