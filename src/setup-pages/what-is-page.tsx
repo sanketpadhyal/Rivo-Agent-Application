@@ -12,6 +12,7 @@ const FEATURES = [
   {
     title: 'Local AI Chat',
     runtime: 'llama.cpp',
+    runtimeIcon: require('../assets/gg.png'),
     description: 'Ask questions, brainstorm, and draft text',
     details: 'Use text chat to ask follow-up questions, explore ideas, or draft a message. Rivo is designed to run compatible chat models directly on your device.',
     color: '#007AFF',
@@ -20,6 +21,7 @@ const FEATURES = [
   {
     title: 'Image Recognition',
     runtime: 'llama.cpp',
+    runtimeIcon: require('../assets/gg.png'),
     description: 'Ask questions about a photo',
     details: 'Choose a photo and ask Rivo to describe the scene or explain something you can see in it.',
     color: '#5856D6',
@@ -27,6 +29,8 @@ const FEATURES = [
   },
   {
     title: 'Image Generation',
+    runtime: 'stable-diffusion.cpp',
+    runtimeIcon: require('../assets/leejet-avatar.png'),
     description: 'Create images from text prompts',
     details: 'Describe what you want to see, including the subject and style. Rivo will use your description to generate an image.',
     color: '#E06485',
@@ -35,6 +39,7 @@ const FEATURES = [
   {
     title: 'Voice Calls',
     runtime: 'whisper.cpp',
+    runtimeIcon: require('../assets/gg.png'),
     description: 'Talk with Rivo out loud',
     details: 'Start a voice call with Rivo, ask questions out loud, and hear spoken replies.',
     color: '#008A97',
@@ -102,9 +107,7 @@ export default function WhatIsPage(props: SetupPageProps) {
                 <View style={styles.creditIconTile}>
                   <Image
                     source={
-                      feature.runtime
-                        ? require('../assets/gg.png')
-                        : require('../assets/hugging-face.png')
+                      feature.runtimeIcon ?? require('../assets/hugging-face.png')
                     }
                     style={styles.creditIcon}
                     resizeMode="contain"
