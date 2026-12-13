@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AuthScreen from './src/auth/auth';
 import { signOutGoogle, subscribeToAuthState } from './src/auth/google-auth';
+import ParallaxSlideView from './src/navigation/parallax-transition';
 import SetupFlow from './src/setup-pages/setup';
 import {
   clearUserProfile,
@@ -121,19 +122,35 @@ function RootNavigator() {
     );
   }
 
-  if (!user || !profile) {
-    return <AuthScreen />;
-  }
-
-  if (getNextPendingSetupIndex(profile) !== -1) {
-    return <SetupFlow profile={profile} onComplete={setProfile} />;
-  }
+  const backgroundColor = isDark ? '#131F22' : '#FFFFFF';
+  const mainScreens = ['auth', 'setup', 'home'];
+  const activeScreenIndex =
+    !user || !profile
+      ? 0
+      : getNextPendingSetupIndex(profile) !== -1
+        ? 1
+        : 2;
 
   return (
-    <SignedInView
-      user={user}
-      profile={profile}
-      onSignedOut={() => setProfile(null)}
+    <ParallaxSlideView
+      items={mainScreens}
+      activeIndex={activeScreenIndex}
+      backgroundColor={backgroundColor}
+      renderPage={(screen) => {
+        if (screen === 'setup' && profile) {
+          return <SetupFlow profile={profile} onComplete={setProfile} />;
+        }
+        if (screen === 'home' && user && profile) {
+          return (
+            <SignedInView
+              user={user}
+              profile={profile}
+              onSignedOut={() => setProfile(null)}
+            />
+          );
+        }
+        return <AuthScreen />;
+      }}
     />
   );
 }
