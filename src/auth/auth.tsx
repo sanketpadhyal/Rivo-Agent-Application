@@ -60,6 +60,43 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
     const checkProgress = useRef(new Animated.Value(0)).current;
     const boxScale = useRef(new Animated.Value(1)).current;
     const buttonColorProgress = useRef(new Animated.Value(0)).current;
+    const enterOpacity = useRef(new Animated.Value(0)).current;
+    const enterScale = useRef(new Animated.Value(1.05)).current;
+    const enterY = useRef(new Animated.Value(12)).current;
+    const veilOpacity = useRef(new Animated.Value(1)).current;
+    const [showVeil, setShowVeil] = useState(true);
+
+    useEffect(() => {
+        Animated.parallel([
+            Animated.timing(enterOpacity, {
+                toValue: 1,
+                duration: 400,
+                easing: Easing.bezier(0.22, 1, 0.36, 1),
+                useNativeDriver: true,
+            }),
+            Animated.timing(enterY, {
+                toValue: 0,
+                duration: 420,
+                easing: Easing.bezier(0.22, 1, 0.36, 1),
+                useNativeDriver: true,
+            }),
+            Animated.spring(enterScale, {
+                toValue: 1,
+                damping: 24,
+                stiffness: 210,
+                mass: 0.85,
+                useNativeDriver: true,
+            }),
+            Animated.timing(veilOpacity, {
+                toValue: 0,
+                duration: 440,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }),
+        ]).start(({ finished }) => {
+            if (finished) setShowVeil(false);
+        });
+    }, [enterOpacity, enterScale, enterY, veilOpacity]);
 
     useEffect(() => {
         Animated.parallel([
@@ -145,16 +182,23 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
     return (
         <View
             style={[
-                styles.container,
-                {
-                    backgroundColor: isDark ? '#131F22' : '#FFFFFF',
-                    paddingTop: insets.top,
-                    paddingBottom: insets.bottom,
-                    paddingLeft: insets.left + 24,
-                    paddingRight: insets.right + 24,
-                },
+                styles.root,
+                { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
             ]}
         >
+            <Animated.View
+                style={[
+                    styles.container,
+                    {
+                        paddingTop: insets.top,
+                        paddingBottom: insets.bottom,
+                        paddingLeft: insets.left + 24,
+                        paddingRight: insets.right + 24,
+                        opacity: enterOpacity,
+                        transform: [{ scale: enterScale }, { translateY: enterY }],
+                    },
+                ]}
+            >
             <View style={styles.logoWrap}>
                 <Image
                     source={require('../assets/rivo.png')}
@@ -317,14 +361,35 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
                 onClose={closeLegalSheet}
                 onAccept={handleAcceptLegal}
             />
+            </Animated.View>
+
+            {showVeil ? (
+                <Animated.View
+                    pointerEvents="none"
+                    style={[
+                        styles.frostedVeil,
+                        {
+                            backgroundColor: isDark
+                                ? 'rgba(19, 31, 34, 0.86)'
+                                : 'rgba(255, 255, 255, 0.88)',
+                            opacity: veilOpacity,
+                        },
+                    ]}
+                />
+            ) : null}
         </View>
     );
 }
 
 const styles = StyleSheet.create({
+    root: {
+        flex: 1,
+    },
     container: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
+    },
+    frostedVeil: {
+        ...StyleSheet.absoluteFill,
     },
     logoWrap: {
         flex: 1,
