@@ -69,6 +69,8 @@ const FEATURES = [
 export default function WhatIsPage(props: SetupPageProps) {
   const [selectedFeature, setSelectedFeature] = useState<(typeof FEATURES)[number] | null>(null);
 
+  const [infoVisible, setInfoVisible] = useState(false);
+
   return (
     <SetupShell
       {...props}
@@ -90,15 +92,19 @@ export default function WhatIsPage(props: SetupPageProps) {
             }
             title={feature.title}
             description={feature.description}
-            onInfoPress={() => setSelectedFeature(feature)}
+            onInfoPress={() => {
+              setSelectedFeature(feature);
+              setInfoVisible(true);
+            }}
           />
         ))}
       </AppleCard>
       {selectedFeature ? (
         <FeatureInfoSheet
+          visible={infoVisible}
           title={selectedFeature.title}
           details={selectedFeature.details}
-          onClose={() => setSelectedFeature(null)}
+          onClose={() => setInfoVisible(false)}
         />
       ) : null}
     </SetupShell>
