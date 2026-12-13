@@ -29,6 +29,57 @@ interface SetupShellProps extends SetupPageProps {
   ctaLabel?: string;
 }
 
+interface AppleCardProps {
+  children: React.ReactNode;
+}
+
+export function AppleCard({ children }: AppleCardProps) {
+  const isDark = useColorScheme() === 'dark';
+  return (
+    <View style={[styles.appleCard, isDark && styles.appleCardDark]}>
+      {children}
+    </View>
+  );
+}
+
+interface AppleInfoRowProps {
+  icon: React.ReactNode;
+  title: string;
+  description?: string;
+  showDivider?: boolean;
+}
+
+export function AppleInfoRow({
+  icon,
+  title,
+  description,
+  showDivider = false,
+}: AppleInfoRowProps) {
+  const isDark = useColorScheme() === 'dark';
+  return (
+    <View>
+      <View style={styles.infoRow}>
+        <View style={[styles.iconTile, isDark && styles.iconTileDark]}>
+          {icon}
+        </View>
+        <View style={styles.infoTextWrap}>
+          <Text style={[styles.infoTitle, isDark && styles.titleDark]}>
+            {title}
+          </Text>
+          {description ? (
+            <Text style={[styles.infoDesc, isDark && styles.mutedDark]}>
+              {description}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      {showDivider ? (
+        <View style={[styles.divider, isDark && styles.dividerDark]} />
+      ) : null}
+    </View>
+  );
+}
+
 export default function SetupShell({
   step,
   totalSteps,
@@ -272,7 +323,55 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   cardWrap: {
+    gap: 16,
+  },
+  appleCard: {
+    backgroundColor: '#F2F2F7',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  appleCardDark: {
+    backgroundColor: '#1B2B30',
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 14,
+    paddingVertical: 12,
+  },
+  iconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0, 122, 255, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconTileDark: {
+    backgroundColor: 'rgba(10, 132, 255, 0.18)',
+  },
+  infoTextWrap: {
+    flex: 1,
+  },
+  infoTitle: {
+    fontSize: 15.5,
+    fontWeight: '600',
+    color: '#000000',
+    marginBottom: 2,
+  },
+  infoDesc: {
+    fontSize: 13.5,
+    lineHeight: 18.5,
+    color: '#8E8E93',
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E5E5EA',
+    marginLeft: 52,
+  },
+  dividerDark: {
+    backgroundColor: '#283C42',
   },
   placeholderCard: {
     backgroundColor: '#F2F2F7',
