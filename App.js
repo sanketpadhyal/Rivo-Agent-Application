@@ -85,7 +85,11 @@ function RootNavigator() {
           { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
         ]}
       >
-        <UniversalLoader size="small" color={isDark ? '#0A84FF' : '#007AFF'} />
+        <UniversalLoader
+          size="large"
+          color={isDark ? '#0A84FF' : '#007AFF'}
+          label="Loading Rivo"
+        />
       </View>
     );
   }
