@@ -85,7 +85,7 @@ export function MorphingInfinity({
           d={INITIAL_PATH}
           fill="none"
           stroke={color}
-          strokeWidth={1.8}
+          strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -103,10 +103,10 @@ export default function UniversalLoader({
     typeof size === 'number'
       ? size
       : size === 'mini'
-        ? 22
+        ? 28
         : size === 'large'
-          ? 52
-          : 32;
+          ? 64
+          : 40;
 
   return <MorphingInfinity size={diameter} color={color} label={label} />;
 }
