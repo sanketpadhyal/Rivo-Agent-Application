@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import UniversalButton from '../universalbutton';
@@ -84,16 +84,12 @@ export default function SetupShell({
       >
         <View style={styles.heroIconWrap}>
           {icon ?? (
-            <Svg width={50} height={50} viewBox="0 0 24 24">
-              <Path
-                fill="none"
-                stroke={isDark ? '#0A84FF' : '#007AFF'}
-                strokeWidth={1.7}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 3l2.4 5.2L20 9.3l-4 3.9.9 5.5L12 16.1l-4.9 2.6.9-5.5-4-3.9 5.6-1.1L12 3z"
-              />
-            </Svg>
+            <Image
+              source={require('../assets/rivo.png')}
+              accessibilityLabel="Rivo"
+              style={styles.heroLogo}
+              resizeMode="contain"
+            />
           )}
         </View>
 
@@ -180,7 +176,11 @@ const styles = StyleSheet.create({
   heroIconWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: 18,
+  },
+  heroLogo: {
+    width: 116,
+    height: 116,
   },
   title: {
     fontSize: 25,
