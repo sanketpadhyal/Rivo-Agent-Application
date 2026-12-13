@@ -50,6 +50,7 @@ interface AppleInfoRowProps {
   trailingText?: string;
   onInfoPress?: () => void;
   showDivider?: boolean;
+  children?: React.ReactNode;
 }
 
 export function AppleInfoRow({
@@ -60,6 +61,7 @@ export function AppleInfoRow({
   trailingText,
   onInfoPress,
   showDivider = false,
+  children,
 }: AppleInfoRowProps) {
   const isDark = useColorScheme() === 'dark';
   return (
@@ -105,6 +107,7 @@ export function AppleInfoRow({
           </UniversalButton>
         ) : null}
       </View>
+      {children}
       {showDivider ? (
         <View style={[styles.divider, isDark && styles.dividerDark]} />
       ) : null}

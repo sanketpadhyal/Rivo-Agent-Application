@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image } from 'react-native';
+import { Image, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import FeatureInfoSheet from './feature-info-sheet';
 import SetupShell, {
@@ -39,14 +39,16 @@ const FEATURES = [
   },
   {
     title: 'Multiple Model Support',
-    description: 'Hugging Face · Free local models',
+    description: 'Free, open-source models that run locally',
     details: 'You’ll be able to import compatible, free, open-source models from Hugging Face and switch between them. Once imported, the models run on your device.',
     creditHuggingFace: true,
-    color: '#FFFFFF',
+    color: '#B25924',
+    symbol: 'M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm2-3v3m4-3v3M7 18v3m4-3v3m-4-9h4m7-3 2-2 2 2m-4 6 2 2 2-2',
   },
 ];
 
 export default function WhatIsPage(props: SetupPageProps) {
+  const isDark = useColorScheme() === 'dark';
   const [selectedFeature, setSelectedFeature] = useState<(typeof FEATURES)[number] | null>(null);
 
   const [infoVisible, setInfoVisible] = useState(false);
@@ -65,14 +67,7 @@ export default function WhatIsPage(props: SetupPageProps) {
             key={feature.title}
             showDivider={index < FEATURES.length - 1}
             iconBg={feature.color}
-            icon={feature.creditHuggingFace ? (
-              <Image
-                source={require('../assets/hugging-face.png')}
-                style={{ width: 23, height: 23 }}
-                resizeMode="contain"
-                accessible={false}
-              />
-            ) : (
+            icon={
               <Svg width={19} height={19} viewBox="0 0 24 24">
                 <Path
                   d={feature.symbol}
@@ -83,14 +78,38 @@ export default function WhatIsPage(props: SetupPageProps) {
                   strokeLinejoin="round"
                 />
               </Svg>
-            )}
+            }
             title={feature.title}
             description={feature.description}
             onInfoPress={() => {
               setSelectedFeature(feature);
               setInfoVisible(true);
             }}
-          />
+          >
+            {feature.creditHuggingFace ? (
+              <View style={styles.creditRow}>
+                <Svg width={24} height={26} viewBox="0 0 24 26" accessible={false}>
+                  <Path
+                    d="M1 0v7a6 6 0 0 0 6 6h17"
+                    fill="none"
+                    stroke={isDark ? '#334850' : '#C7C7CC'}
+                    strokeWidth={1.5}
+                  />
+                </Svg>
+                <View style={styles.creditIconTile}>
+                  <Image
+                    source={require('../assets/hugging-face.png')}
+                    style={styles.creditIcon}
+                    resizeMode="contain"
+                    accessible={false}
+                  />
+                </View>
+                <Text style={[styles.creditText, isDark && styles.creditTextDark]}>
+                  Hugging Face
+                </Text>
+              </View>
+            ) : null}
+          </AppleInfoRow>
         ))}
       </AppleCard>
       {selectedFeature ? (
@@ -105,3 +124,35 @@ export default function WhatIsPage(props: SetupPageProps) {
     </SetupShell>
   );
 }
+
+const styles = StyleSheet.create({
+  creditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginLeft: 14,
+    marginTop: -6,
+    paddingBottom: 10,
+  },
+  creditIconTile: {
+    width: 22,
+    height: 22,
+    borderRadius: 5,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  creditIcon: {
+    width: 18,
+    height: 18,
+  },
+  creditText: {
+    flexShrink: 1,
+    color: '#475569',
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  creditTextDark: {
+    color: '#CBD5E1',
+  },
+});
