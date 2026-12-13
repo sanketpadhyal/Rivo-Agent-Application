@@ -4,7 +4,6 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import UniversalButton from '../universalbutton';
 import SetupShell, { type SetupPageProps } from './setup-shell';
 import {
-  disableBackgroundDownloads,
   enableBackgroundDownloads,
   readSetupPermissions,
   requestBackgroundWork,
@@ -139,9 +138,7 @@ export default function PermissionPage(props: SetupPageProps) {
         {PERMISSIONS.map(({ key, title, description, onPress, color, symbol }, index) => {
           const allowed = status?.[key] === true;
           const unavailable = Platform.OS !== 'android' && key !== 'backgroundDownloads';
-          const isDownloadPreference = key === 'backgroundDownloads';
-          const toggleAction = allowed && isDownloadPreference ? disableBackgroundDownloads : onPress;
-          const disabled = pending || (allowed && !isDownloadPreference);
+          const disabled = pending || allowed;
           return (
             <View key={key} style={styles.row}>
               {index > 0 ? (
@@ -172,7 +169,7 @@ export default function PermissionPage(props: SetupPageProps) {
               </View>
               {unavailable ? null : (
                 <UniversalButton
-                  onPress={() => void perform(toggleAction)}
+                  onPress={() => void perform(onPress)}
                   accessibilityRole="switch"
                   accessibilityLabel={title}
                   accessibilityState={{ checked: allowed, disabled }}
@@ -285,6 +282,7 @@ const styles = StyleSheet.create({
   switchTrackOn: {
     justifyContent: 'flex-end',
     backgroundColor: '#34C759',
+    opacity: 0.55,
   },
   switchThumb: {
     width: 27,
