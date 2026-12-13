@@ -80,6 +80,10 @@ export async function enableBackgroundDownloads() {
   if (confirmed) await AsyncStorage.setItem(BACKGROUND_DOWNLOADS_KEY, 'enabled');
 }
 
+export function disableBackgroundDownloads() {
+  return AsyncStorage.removeItem(BACKGROUND_DOWNLOADS_KEY);
+}
+
 export async function requestBackgroundWork() {
   if ((await readSetupPermissions()).backgroundWork) return;
 

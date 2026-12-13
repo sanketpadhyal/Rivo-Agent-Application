@@ -4,6 +4,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import UniversalButton from '../universalbutton';
 import SetupShell, { type SetupPageProps } from './setup-shell';
 import {
+  disableBackgroundDownloads,
   enableBackgroundDownloads,
   readSetupPermissions,
   requestBackgroundWork,
@@ -16,7 +17,6 @@ const PERMISSIONS = [
     key: 'notifications',
     title: 'Live Notifications',
     description: 'See download progress and completion.',
-    action: 'Allow',
     onPress: requestDownloadNotifications,
     color: '#FF3B5F',
     symbol: 'M5.5 17.5h13l-1.8-2.8v-4.2a4.7 4.7 0 0 0-9.4 0v4.2l-1.8 2.8ZM10.5 21h3M5.4 5.8a8.6 8.6 0 0 0-2 4.7m15.2-4.7a8.6 8.6 0 0 1 2 4.7',
@@ -25,7 +25,6 @@ const PERMISSIONS = [
     key: 'backgroundDownloads',
     title: 'Background Downloads',
     description: 'Keep downloads going when you switch apps.',
-    action: 'Enable',
     onPress: enableBackgroundDownloads,
     color: '#007AFF',
     symbol: 'M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3',
@@ -34,7 +33,6 @@ const PERMISSIONS = [
     key: 'backgroundWork',
     title: 'Background App Work',
     description: 'Allow Rivo to run tasks in the background.',
-    action: 'Allow',
     onPress: requestBackgroundWork,
     color: '#34A853',
     symbol: 'M20 10a8 8 0 0 0-13.3-4L4 9m0-5v5h5m-5 5a8 8 0 0 0 13.3 4L20 15m-5 0h5v5',
@@ -138,10 +136,12 @@ export default function PermissionPage(props: SetupPageProps) {
       }
     >
       <View style={[styles.group, isDark && styles.groupDark]}>
-        {PERMISSIONS.map(({ key, title, description, action, onPress, color, symbol }, index) => {
+        {PERMISSIONS.map(({ key, title, description, onPress, color, symbol }, index) => {
           const allowed = status?.[key] === true;
           const unavailable = Platform.OS !== 'android' && key !== 'backgroundDownloads';
-          const buttonLabel = allowed ? 'On' : action;
+          const isDownloadPreference = key === 'backgroundDownloads';
+          const toggleAction = allowed && isDownloadPreference ? disableBackgroundDownloads : onPress;
+          const disabled = pending || (allowed && !isDownloadPreference);
           return (
             <View key={key} style={styles.row}>
               {index > 0 ? (
@@ -172,42 +172,22 @@ export default function PermissionPage(props: SetupPageProps) {
               </View>
               {unavailable ? null : (
                 <UniversalButton
-                  onPress={() => void perform(onPress)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${title}, ${buttonLabel}`}
-                  disabled={pending || allowed}
-                  pressedScale={0.94}
-                  pressedOpacity={0.76}
-                  style={styles.actionTarget}
+                  onPress={() => void perform(toggleAction)}
+                  accessibilityRole="switch"
+                  accessibilityLabel={title}
+                  accessibilityState={{ checked: allowed, disabled }}
+                  disabled={disabled}
+                  pressedScale={0.96}
+                  style={styles.switchTarget}
                 >
                   <View
                     style={[
-                      styles.action,
-                      isDark && styles.actionDark,
-                      allowed && (isDark ? styles.activeDark : styles.active),
+                      styles.switchTrack,
+                      isDark && styles.switchTrackDark,
+                      allowed && styles.switchTrackOn,
                     ]}
                   >
-                    {allowed ? (
-                      <Svg width={13} height={13} viewBox="0 0 16 16" accessible={false}>
-                        <Path
-                          d="m3 8 3 3 7-7"
-                          fill="none"
-                          stroke={isDark ? '#75DC9D' : '#16753A'}
-                          strokeWidth={2}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </Svg>
-                    ) : null}
-                    <Text
-                      style={[
-                        styles.actionLabel,
-                        isDark && styles.actionLabelDark,
-                        allowed && (isDark ? styles.allowedDark : styles.allowed),
-                      ]}
-                    >
-                      {buttonLabel}
-                    </Text>
+                    <View style={styles.switchThumb} />
                   </View>
                 </UniversalButton>
               )}
@@ -284,43 +264,33 @@ const styles = StyleSheet.create({
   descriptionDark: {
     color: '#AEBED0',
   },
-  actionTarget: {
+  switchTarget: {
+    minWidth: 54,
     minHeight: 44,
-    justifyContent: 'center',
-  },
-  action: {
-    minHeight: 30,
-    minWidth: 66,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  },
+  switchTrack: {
+    width: 51,
+    height: 31,
     borderRadius: 16,
-    backgroundColor: '#EAF3FF',
+    padding: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#D1D1D6',
   },
-  actionDark: {
-    backgroundColor: '#193D58',
+  switchTrackDark: {
+    backgroundColor: '#495A60',
   },
-  actionLabel: {
-    color: '#005CBD',
-    fontSize: 13,
-    fontWeight: '700',
+  switchTrackOn: {
+    justifyContent: 'flex-end',
+    backgroundColor: '#34C759',
   },
-  actionLabelDark: {
-    color: '#92C5FF',
-  },
-  active: {
-    backgroundColor: '#ECF7EF',
-  },
-  activeDark: {
-    backgroundColor: '#1E3B2D',
-  },
-  allowed: {
-    color: '#16753A',
-  },
-  allowedDark: {
-    color: '#75DC9D',
+  switchThumb: {
+    width: 27,
+    height: 27,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.2)',
   },
 });
