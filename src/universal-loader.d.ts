@@ -6,4 +6,10 @@ export interface UniversalLoaderProps {
   label?: string;
 }
 
+export declare function MorphingInfinity(props: {
+  size?: number;
+  color?: string;
+  label?: string;
+}): React.JSX.Element;
+
 export default function UniversalLoader(props: UniversalLoaderProps): React.JSX.Element;
