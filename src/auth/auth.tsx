@@ -63,6 +63,8 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
     const enterOpacity = useRef(new Animated.Value(0)).current;
     const enterScale = useRef(new Animated.Value(1.05)).current;
     const enterY = useRef(new Animated.Value(12)).current;
+    const logoOpacity = useRef(new Animated.Value(0)).current;
+    const logoScale = useRef(new Animated.Value(1.16)).current;
     const veilOpacity = useRef(new Animated.Value(1)).current;
     const [showVeil, setShowVeil] = useState(true);
 
@@ -87,16 +89,29 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
                 mass: 0.85,
                 useNativeDriver: true,
             }),
+            Animated.timing(logoOpacity, {
+                toValue: 1,
+                duration: 500,
+                easing: Easing.bezier(0.22, 1, 0.36, 1),
+                useNativeDriver: true,
+            }),
+            Animated.spring(logoScale, {
+                toValue: 1,
+                damping: 22,
+                stiffness: 180,
+                mass: 0.9,
+                useNativeDriver: true,
+            }),
             Animated.timing(veilOpacity, {
                 toValue: 0,
-                duration: 440,
+                duration: 460,
                 easing: Easing.out(Easing.cubic),
                 useNativeDriver: true,
             }),
         ]).start(({ finished }) => {
             if (finished) setShowVeil(false);
         });
-    }, [enterOpacity, enterScale, enterY, veilOpacity]);
+    }, [enterOpacity, enterScale, enterY, logoOpacity, logoScale, veilOpacity]);
 
     useEffect(() => {
         Animated.parallel([
@@ -200,10 +215,16 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
                 ]}
             >
             <View style={styles.logoWrap}>
-                <Image
+                <Animated.Image
                     source={require('../assets/rivo.png')}
                     accessibilityLabel="Rivo"
-                    style={styles.logo}
+                    style={[
+                        styles.logo,
+                        {
+                            opacity: logoOpacity,
+                            transform: [{ scale: logoScale }],
+                        },
+                    ]}
                     resizeMode="contain"
                 />
             </View>
