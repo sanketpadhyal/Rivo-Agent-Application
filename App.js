@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AuthScreen from './src/auth/auth';
 import { signOutGoogle, subscribeToAuthState } from './src/auth/google-auth';
-import ParallaxSlideView from './src/navigation/parallax-transition';
+import PageTransition from './src/navigation/page-transition';
 import SetupFlow from './src/setup-pages/setup';
 import {
   clearUserProfile,
@@ -132,7 +132,7 @@ function RootNavigator() {
         : 2;
 
   return (
-    <ParallaxSlideView
+    <PageTransition
       items={mainScreens}
       activeIndex={activeScreenIndex}
       backgroundColor={backgroundColor}

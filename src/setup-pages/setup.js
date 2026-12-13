@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Platform, useColorScheme } from 'react-native';
-import ParallaxSlideView, {
+import PageTransition, {
   deferAfterTransition,
-} from '../navigation/parallax-transition';
+} from '../navigation/page-transition';
 import AboutYouPage from './about-you-page';
 import ChatModelPage from './chat-model-page';
 import ImageRecognisationPage from './image-recognisation-page';
@@ -84,7 +84,7 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
   const backgroundColor = isDark ? '#131F22' : '#FFFFFF';
 
   return (
-    <ParallaxSlideView
+    <PageTransition
       items={PAGES}
       activeIndex={activeIndex}
       backgroundColor={backgroundColor}
