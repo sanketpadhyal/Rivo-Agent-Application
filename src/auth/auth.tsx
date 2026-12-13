@@ -10,7 +10,7 @@ export interface AuthScreenProps {
   onGooglePress?: () => void | Promise<void>;
 }
 
-function GoogleIcon({ size = 20 }: { size?: number }) {
+function GoogleIcon({ size = 18 }: { size?: number }) {
   return (
     <View style={styles.googleBadge}>
       <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -88,7 +88,11 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
   });
   const animatedButtonBg = buttonColorProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [isDark ? '#1E3A5F' : '#96C7F6', '#1877F2'],
+    outputRange: isDark ? ['#1B2B30', '#0A84FF'] : ['#E2E8F0', '#007AFF'],
+  });
+  const animatedButtonBorder = buttonColorProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: isDark ? ['#283C42', '#0A84FF'] : ['#CBD5E1', '#007AFF'],
   });
 
   const openLegalSheet = (tab: LegalDocType) => {
@@ -212,17 +216,26 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
           accessibilityLabel="Continue with Google"
         >
           <Animated.View
-            style={[styles.googleButton, { backgroundColor: animatedButtonBg }]}
+            style={[
+              styles.googleButton,
+              {
+                backgroundColor: animatedButtonBg,
+                borderColor: animatedButtonBorder,
+              },
+            ]}
           >
             {submitting ? (
               <UniversalLoader size="mini" color="#FFFFFF" label="Signing in" />
             ) : (
-              <View style={styles.buttonInner}>
-                <GoogleIcon size={18} />
+              <View style={[styles.buttonInner, !canContinue && styles.buttonInnerDisabled]}>
+                <GoogleIcon size={17} />
                 <Text
                   style={[
                     styles.googleButtonText,
-                    isDark && !canContinue && styles.googleButtonTextMutedDark,
+                    !canContinue &&
+                      (isDark
+                        ? styles.googleButtonTextMutedDark
+                        : styles.googleButtonTextMutedLight),
                   ]}
                 >
                   Continue with Google
@@ -359,23 +372,21 @@ const styles = StyleSheet.create({
     color: '#4DA3FF',
   },
   googleButton: {
-    height: 52,
-    borderRadius: 26,
+    height: 54,
+    borderRadius: 999,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  googleButtonEnabled: {
-    backgroundColor: '#1877F2',
-  },
-  googleButtonDisabled: {
-    backgroundColor: '#96C7F6',
+    paddingHorizontal: 22,
   },
   buttonInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
+  },
+  buttonInnerDisabled: {
+    opacity: 0.7,
   },
   googleBadge: {
     width: 28,
@@ -389,10 +400,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
-    letterSpacing: 0.1,
+    letterSpacing: -0.1,
+  },
+  googleButtonTextMutedLight: {
+    color: '#64748B',
   },
   googleButtonTextMutedDark: {
-    color: 'rgba(255, 255, 255, 0.65)',
+    color: '#94A3B8',
   },
   bottomFooter: {
     alignItems: 'center',
