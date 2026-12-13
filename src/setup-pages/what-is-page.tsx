@@ -59,7 +59,7 @@ export default function WhatIsPage(props: SetupPageProps) {
       step={1}
       totalSteps={6}
       title="Welcome to Rivo"
-      subtitle="Planned features for Rivo."
+      subtitle="Features Rivo provides."
     >
       <AppleCard>
         {FEATURES.map((feature, index) => (
