@@ -15,16 +15,16 @@ const PERMISSIONS = [
   {
     key: 'notifications',
     title: 'Live Notifications',
-    description: 'See model download progress and completion.',
+    description: 'See download progress and completion.',
     action: 'Allow',
     onPress: requestDownloadNotifications,
-    color: '#F04452',
-    symbol: 'M9 18h6m-5 3h4m-7-3h10l-1.5-2.5V10a3.5 3.5 0 0 0-7 0v5.5L7 18Zm5-11.5V5',
+    color: '#FF3B5F',
+    symbol: 'M5.5 17.5h13l-1.8-2.8v-4.2a4.7 4.7 0 0 0-9.4 0v4.2l-1.8 2.8ZM10.5 21h3M5.4 5.8a8.6 8.6 0 0 0-2 4.7m15.2-4.7a8.6 8.6 0 0 1 2 4.7',
   },
   {
     key: 'backgroundDownloads',
     title: 'Background Downloads',
-    description: 'Let Rivo continue model downloads when you switch apps.',
+    description: 'Keep downloads going when you switch apps.',
     action: 'Enable',
     onPress: enableBackgroundDownloads,
     color: '#007AFF',
@@ -33,7 +33,7 @@ const PERMISSIONS = [
   {
     key: 'backgroundWork',
     title: 'Background App Work',
-    description: 'Allow background tasks in Rivo’s battery settings.',
+    description: 'Allow Rivo to run tasks in the background.',
     action: 'Allow',
     onPress: requestBackgroundWork,
     color: '#34A853',
@@ -143,14 +143,10 @@ export default function PermissionPage(props: SetupPageProps) {
           const unavailable = Platform.OS !== 'android' && key !== 'backgroundDownloads';
           const buttonLabel = allowed ? 'On' : action;
           return (
-            <View
-              key={key}
-              style={[
-                styles.row,
-                index > 0 && styles.divider,
-                index > 0 && isDark && styles.dividerDark,
-              ]}
-            >
+            <View key={key} style={styles.row}>
+              {index > 0 ? (
+                <View style={[styles.divider, isDark && styles.dividerDark]} />
+              ) : null}
               <View style={[styles.tile, { backgroundColor: color }]}>
                 <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
                   <Path
@@ -180,33 +176,39 @@ export default function PermissionPage(props: SetupPageProps) {
                   accessibilityRole="button"
                   accessibilityLabel={`${title}, ${buttonLabel}`}
                   disabled={pending || allowed}
-                  style={[
-                    styles.action,
-                    isDark && styles.actionDark,
-                    allowed && (isDark ? styles.activeDark : styles.active),
-                  ]}
+                  pressedScale={0.94}
+                  pressedOpacity={0.76}
+                  style={styles.actionTarget}
                 >
-                  {allowed ? (
-                    <Svg width={13} height={13} viewBox="0 0 16 16" accessible={false}>
-                      <Path
-                        d="m3 8 3 3 7-7"
-                        fill="none"
-                        stroke={isDark ? '#75DC9D' : '#16753A'}
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </Svg>
-                  ) : null}
-                  <Text
+                  <View
                     style={[
-                      styles.actionLabel,
-                      isDark && styles.actionLabelDark,
-                      allowed && (isDark ? styles.allowedDark : styles.allowed),
+                      styles.action,
+                      isDark && styles.actionDark,
+                      allowed && (isDark ? styles.activeDark : styles.active),
                     ]}
                   >
-                    {buttonLabel}
-                  </Text>
+                    {allowed ? (
+                      <Svg width={13} height={13} viewBox="0 0 16 16" accessible={false}>
+                        <Path
+                          d="m3 8 3 3 7-7"
+                          fill="none"
+                          stroke={isDark ? '#75DC9D' : '#16753A'}
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </Svg>
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.actionLabel,
+                        isDark && styles.actionLabelDark,
+                        allowed && (isDark ? styles.allowedDark : styles.allowed),
+                      ]}
+                    >
+                      {buttonLabel}
+                    </Text>
+                  </View>
                 </UniversalButton>
               )}
             </View>
@@ -226,26 +228,34 @@ export default function PermissionPage(props: SetupPageProps) {
 
 const styles = StyleSheet.create({
   group: {
-    backgroundColor: '#F2F2F7',
-    borderRadius: 18,
-    paddingHorizontal: 12,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E5E5EA',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    paddingHorizontal: 13,
+    paddingVertical: 2,
   },
   groupDark: {
-    backgroundColor: '#162A30',
+    backgroundColor: '#17282D',
+    borderColor: '#304047',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 68,
-    gap: 10,
-    paddingVertical: 9,
+    minHeight: 70,
+    gap: 11,
+    paddingVertical: 10,
   },
   divider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#D1D1D6',
+    position: 'absolute',
+    top: 0,
+    left: 45,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E5E5EA',
   },
   dividerDark: {
-    borderTopColor: '#334850',
+    backgroundColor: '#334850',
   },
   tile: {
     width: 32,
@@ -274,16 +284,21 @@ const styles = StyleSheet.create({
   descriptionDark: {
     color: '#AEBED0',
   },
-  action: {
+  actionTarget: {
     minHeight: 44,
-    minWidth: 64,
+    justifyContent: 'center',
+  },
+  action: {
+    minHeight: 30,
+    minWidth: 66,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
     paddingHorizontal: 10,
-    borderRadius: 22,
-    backgroundColor: '#E0ECFF',
+    paddingVertical: 4,
+    borderRadius: 16,
+    backgroundColor: '#EAF3FF',
   },
   actionDark: {
     backgroundColor: '#193D58',
@@ -291,13 +306,13 @@ const styles = StyleSheet.create({
   actionLabel: {
     color: '#005CBD',
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   actionLabelDark: {
     color: '#92C5FF',
   },
   active: {
-    backgroundColor: '#E0F3E6',
+    backgroundColor: '#ECF7EF',
   },
   activeDark: {
     backgroundColor: '#1E3B2D',
