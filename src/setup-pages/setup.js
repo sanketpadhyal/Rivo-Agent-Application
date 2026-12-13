@@ -7,7 +7,6 @@ import {
   StyleSheet,
   View,
   useColorScheme,
-  useWindowDimensions,
 } from 'react-native';
 import AboutYouPage from './about-you-page';
 import ChatModelPage from './chat-model-page';
@@ -30,10 +29,10 @@ const PAGES = [
   AboutYouPage,
 ];
 
-const PUSH_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+const SHARED_AXIS_EASING = Easing.bezier(0.2, 0, 0, 1);
+const SHIFT = 36;
 
 export default function SetupFlow({ profile: initialProfile, onComplete }) {
-  const { width: screenWidth } = useWindowDimensions();
   const isDark = useColorScheme() === 'dark';
   const initialIndex = useMemo(() => {
     const pending = getNextPendingSetupIndex(initialProfile);
@@ -48,45 +47,27 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
   const transition = useRef(new Animated.Value(0)).current;
 
   const enterOpacity = useRef(new Animated.Value(0)).current;
-  const enterScale = useRef(new Animated.Value(1.05)).current;
-  const enterY = useRef(new Animated.Value(12)).current;
-  const veilOpacity = useRef(new Animated.Value(1)).current;
-  const [showVeil, setShowVeil] = useState(true);
+  const enterScale = useRef(new Animated.Value(1.04)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(enterOpacity, {
         toValue: 1,
-        duration: 400,
-        easing: PUSH_EASING,
+        duration: 280,
+        easing: SHARED_AXIS_EASING,
         useNativeDriver: true,
       }),
-      Animated.timing(enterY, {
-        toValue: 0,
-        duration: 420,
-        easing: PUSH_EASING,
-        useNativeDriver: true,
-      }),
-      Animated.spring(enterScale, {
+      Animated.timing(enterScale, {
         toValue: 1,
-        damping: 24,
-        stiffness: 210,
-        mass: 0.85,
+        duration: 300,
+        easing: SHARED_AXIS_EASING,
         useNativeDriver: true,
       }),
-      Animated.timing(veilOpacity, {
-        toValue: 0,
-        duration: 440,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start(({ finished }) => {
-      if (finished) setShowVeil(false);
-    });
-  }, [enterOpacity, enterScale, enterY, veilOpacity]);
+    ]).start();
+  }, [enterOpacity, enterScale]);
 
-  const animateTo = useCallback(
-    (targetIndex, dir, updatedProfile) => {
+  const runSharedAxis = useCallback(
+    (targetIndex, dir) => {
       if (animatingRef.current) return;
       animatingRef.current = true;
       setDirection(dir);
@@ -95,17 +76,14 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
 
       Animated.timing(transition, {
         toValue: 1,
-        duration: 360,
-        easing: PUSH_EASING,
+        duration: 280,
+        easing: SHARED_AXIS_EASING,
         useNativeDriver: true,
       }).start(({ finished }) => {
         if (finished) {
           setCurrentIndex(targetIndex);
           setNextIndex(null);
           transition.setValue(0);
-          if (updatedProfile) {
-            setProfile(updatedProfile);
-          }
         }
         animatingRef.current = false;
       });
@@ -118,91 +96,75 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (animatingRef.current) return true;
       if (currentIndex > 0) {
-        animateTo(currentIndex - 1, 'back');
+        runSharedAxis(currentIndex - 1, 'back');
         return true;
       }
       return false;
     });
     return () => subscription.remove();
-  }, [currentIndex, animateTo]);
+  }, [currentIndex, runSharedAxis]);
 
-  const handleNext = useCallback(async () => {
+  const handleNext = useCallback(() => {
     if (animatingRef.current) return;
     const currentKey = SETUP_PAGE_KEYS[currentIndex];
-    const updatedProfile = await markSetupPageDone(currentKey, 'done');
-    setProfile(updatedProfile);
+    const optimisticProfile = { ...profile, [currentKey]: 'done' };
+    setProfile(optimisticProfile);
+    markSetupPageDone(currentKey, 'done').catch(() => {});
 
     if (currentIndex >= PAGES.length - 1) {
-      onComplete(updatedProfile);
+      onComplete(optimisticProfile);
       return;
     }
 
-    animateTo(currentIndex + 1, 'forward', updatedProfile);
-  }, [currentIndex, onComplete, animateTo]);
+    runSharedAxis(currentIndex + 1, 'forward');
+  }, [currentIndex, profile, onComplete, runSharedAxis]);
 
   const handleBack = useCallback(() => {
     if (animatingRef.current || currentIndex <= 0) return;
-    animateTo(currentIndex - 1, 'back');
-  }, [currentIndex, animateTo]);
+    runSharedAxis(currentIndex - 1, 'back');
+  }, [currentIndex, runSharedAxis]);
 
   const CurrentPage = PAGES[currentIndex];
   const IncomingPage = nextIndex !== null ? PAGES[nextIndex] : null;
   const isForward = direction === 'forward';
 
-  const currentTranslateX = transition.interpolate({
-    inputRange: [0, 1],
-    outputRange: isForward ? [0, -screenWidth * 0.28] : [0, screenWidth],
+  const outgoingOpacity = transition.interpolate({
+    inputRange: [0, 0.35, 1],
+    outputRange: [1, 0, 0],
   });
-  const currentOpacity = transition.interpolate({
+  const outgoingTranslateX = transition.interpolate({
     inputRange: [0, 1],
-    outputRange: isForward ? [1, 0.86] : [1, 1],
+    outputRange: [0, isForward ? -SHIFT : SHIFT],
   });
 
+  const incomingOpacity = transition.interpolate({
+    inputRange: [0, 0.3, 1],
+    outputRange: [0, 0, 1],
+  });
   const incomingTranslateX = transition.interpolate({
     inputRange: [0, 1],
-    outputRange: isForward ? [screenWidth, 0] : [-screenWidth * 0.28, 0],
-  });
-  const incomingOpacity = transition.interpolate({
-    inputRange: [0, 1],
-    outputRange: isForward ? [1, 1] : [0.86, 1],
+    outputRange: [isForward ? SHIFT : -SHIFT, 0],
   });
 
   return (
     <View style={[styles.root, { backgroundColor: isDark ? '#131F22' : '#FFFFFF' }]}>
       <Animated.View
+        renderToHardwareTextureAndroid
         style={[
           styles.enterWrap,
           {
             opacity: enterOpacity,
-            transform: [{ scale: enterScale }, { translateY: enterY }],
+            transform: [{ scale: enterScale }],
           },
         ]}
       >
-        {IncomingPage && !isForward ? (
-          <Animated.View
-            style={[
-              styles.page,
-              {
-                opacity: incomingOpacity,
-                transform: [{ translateX: incomingTranslateX }],
-              },
-            ]}
-          >
-            <IncomingPage
-              profile={profile}
-              onNext={handleNext}
-              onBack={nextIndex > 0 ? handleBack : undefined}
-            />
-          </Animated.View>
-        ) : null}
-
         <Animated.View
+          renderToHardwareTextureAndroid
           style={[
             styles.page,
-            !isForward && IncomingPage ? styles.topCardShadow : null,
             {
-              opacity: currentOpacity,
-              transform: [{ translateX: currentTranslateX }],
+              opacity: IncomingPage ? outgoingOpacity : 1,
+              transform: [{ translateX: IncomingPage ? outgoingTranslateX : 0 }],
             },
           ]}
         >
@@ -213,11 +175,11 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
           />
         </Animated.View>
 
-        {IncomingPage && isForward ? (
+        {IncomingPage ? (
           <Animated.View
+            renderToHardwareTextureAndroid
             style={[
               styles.page,
-              styles.topCardShadow,
               {
                 opacity: incomingOpacity,
                 transform: [{ translateX: incomingTranslateX }],
@@ -232,21 +194,6 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
           </Animated.View>
         ) : null}
       </Animated.View>
-
-      {showVeil ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.frostedVeil,
-            {
-              backgroundColor: isDark
-                ? 'rgba(19, 31, 34, 0.86)'
-                : 'rgba(255, 255, 255, 0.88)',
-              opacity: veilOpacity,
-            },
-          ]}
-        />
-      ) : null}
     </View>
   );
 }
@@ -260,16 +207,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   page: {
-    ...StyleSheet.absoluteFill,
-  },
-  topCardShadow: {
-    shadowColor: '#000000',
-    shadowOffset: { width: -6, height: 0 },
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    elevation: 12,
-  },
-  frostedVeil: {
     ...StyleSheet.absoluteFill,
   },
 });
