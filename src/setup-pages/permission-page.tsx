@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { AppState, Linking, Platform, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import UniversalButton from '../universalbutton';
 import SetupShell, { type SetupPageProps } from './setup-shell';
@@ -139,7 +139,10 @@ export default function PermissionPage(props: SetupPageProps) {
       <View style={[styles.group, isDark && styles.groupDark]}>
         {PERMISSIONS.map(({ key, title, description, action, onPress, color, symbol }, index) => {
           const allowed = status?.[key] === true;
-          const unavailable = status !== null && status[key] === null;
+          const unavailable = Platform.OS !== 'android' && key !== 'backgroundDownloads';
+          const canManage = key !== 'backgroundDownloads';
+          const buttonLabel = allowed ? 'On' : action;
+          const buttonAction = allowed ? Linking.openSettings : onPress;
           return (
             <View
               key={key}
@@ -172,21 +175,41 @@ export default function PermissionPage(props: SetupPageProps) {
                   </Text>
                 ) : null}
               </View>
-              {allowed ? (
-                <Text style={[styles.allowed, isDark && styles.allowedDark]}>On</Text>
-              ) : status && !unavailable ? (
+              {unavailable ? null : (
                 <UniversalButton
-                  onPress={() => void perform(onPress)}
+                  onPress={() => void perform(buttonAction)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${action} ${title}`}
-                  disabled={pending}
-                  style={[styles.action, isDark && styles.actionDark]}
+                  accessibilityLabel={allowed && canManage ? `Manage ${title}, on` : `${title}, ${buttonLabel}`}
+                  disabled={pending || (allowed && !canManage)}
+                  style={[
+                    styles.action,
+                    isDark && styles.actionDark,
+                    allowed && (isDark ? styles.activeDark : styles.active),
+                  ]}
                 >
-                  <Text style={[styles.actionLabel, isDark && styles.actionLabelDark]}>
-                    {action}
+                  {allowed ? (
+                    <Svg width={13} height={13} viewBox="0 0 16 16" accessible={false}>
+                      <Path
+                        d="m3 8 3 3 7-7"
+                        fill="none"
+                        stroke={isDark ? '#75DC9D' : '#16753A'}
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </Svg>
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.actionLabel,
+                      isDark && styles.actionLabelDark,
+                      allowed && (isDark ? styles.allowedDark : styles.allowed),
+                    ]}
+                  >
+                    {buttonLabel}
                   </Text>
                 </UniversalButton>
-              ) : null}
+              )}
             </View>
           );
         })}
@@ -254,7 +277,11 @@ const styles = StyleSheet.create({
   },
   action: {
     minHeight: 44,
+    minWidth: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
     paddingHorizontal: 10,
     borderRadius: 22,
     backgroundColor: '#E0ECFF',
@@ -270,11 +297,14 @@ const styles = StyleSheet.create({
   actionLabelDark: {
     color: '#92C5FF',
   },
+  active: {
+    backgroundColor: '#E0F3E6',
+  },
+  activeDark: {
+    backgroundColor: '#1E3B2D',
+  },
   allowed: {
     color: '#16753A',
-    fontSize: 13,
-    fontWeight: '600',
-    paddingHorizontal: 10,
   },
   allowedDark: {
     color: '#75DC9D',
