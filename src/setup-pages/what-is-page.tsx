@@ -36,6 +36,13 @@ const FEATURES = [
     color: '#008A97',
     symbol: 'M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4',
   },
+  {
+    title: 'Multiple Model Support',
+    description: 'Free, open-source models that run locally',
+    details: 'Choose from compatible open-source models and switch between them on your device. The models are free to use and run locally.',
+    color: '#B25924',
+    symbol: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+  },
 ];
 
 export default function WhatIsPage(props: SetupPageProps) {
