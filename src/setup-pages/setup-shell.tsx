@@ -48,7 +48,6 @@ interface AppleInfoRowProps {
   title: string;
   description?: string;
   trailingText?: string;
-  showChevron?: boolean;
   showDivider?: boolean;
 }
 
@@ -58,7 +57,6 @@ export function AppleInfoRow({
   title,
   description,
   trailingText,
-  showChevron = false,
   showDivider = false,
 }: AppleInfoRowProps) {
   const isDark = useColorScheme() === 'dark';
@@ -85,18 +83,6 @@ export function AppleInfoRow({
           <Text style={[styles.trailingText, isDark && styles.mutedDark]}>
             {trailingText}
           </Text>
-        ) : null}
-        {showChevron ? (
-          <Svg width={14} height={14} viewBox="0 0 24 24">
-            <Path
-              fill="none"
-              stroke={isDark ? '#475569' : '#C7C7CC'}
-              strokeWidth={2.4}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M9 6l6 6-6 6"
-            />
-          </Svg>
         ) : null}
       </View>
       {showDivider ? (
