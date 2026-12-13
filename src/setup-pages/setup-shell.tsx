@@ -1,5 +1,13 @@
-import React from 'react';
-import { Image, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import UniversalButton from '../universalbutton';
@@ -34,6 +42,32 @@ export default function SetupShell({
 }: SetupShellProps) {
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
+  const focusAnim = useRef(new Animated.Value(0)).current;
+  const [showBlurredLayer, setShowBlurredLayer] = useState(true);
+
+  useEffect(() => {
+    Animated.timing(focusAnim, {
+      toValue: 1,
+      duration: 520,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) setShowBlurredLayer(false);
+    });
+  }, [focusAnim]);
+
+  const logoScale = focusAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1.22, 1],
+  });
+  const blurredOpacity = focusAnim.interpolate({
+    inputRange: [0, 0.65, 1],
+    outputRange: [0.9, 0.35, 0],
+  });
+  const sharpOpacity = focusAnim.interpolate({
+    inputRange: [0, 0.35, 1],
+    outputRange: [0, 0.65, 1],
+  });
 
   return (
     <View
@@ -84,12 +118,37 @@ export default function SetupShell({
       >
         <View style={styles.heroIconWrap}>
           {icon ?? (
-            <Image
-              source={require('../assets/rivo.png')}
-              accessibilityLabel="Rivo"
-              style={styles.heroLogo}
-              resizeMode="contain"
-            />
+            <View style={styles.heroLogoBox}>
+              {showBlurredLayer ? (
+                <Animated.Image
+                  source={require('../assets/rivo.png')}
+                  blurRadius={20}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                  style={[
+                    styles.heroLogo,
+                    styles.heroLogoOverlay,
+                    {
+                      opacity: blurredOpacity,
+                      transform: [{ scale: logoScale }],
+                    },
+                  ]}
+                  resizeMode="contain"
+                />
+              ) : null}
+              <Animated.Image
+                source={require('../assets/rivo.png')}
+                accessibilityLabel="Rivo"
+                style={[
+                  styles.heroLogo,
+                  {
+                    opacity: sharpOpacity,
+                    transform: [{ scale: logoScale }],
+                  },
+                ]}
+                resizeMode="contain"
+              />
+            </View>
           )}
         </View>
 
@@ -178,9 +237,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 18,
   },
+  heroLogoBox: {
+    width: 116,
+    height: 116,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   heroLogo: {
     width: 116,
     height: 116,
+  },
+  heroLogoOverlay: {
+    position: 'absolute',
   },
   title: {
     fontSize: 25,
