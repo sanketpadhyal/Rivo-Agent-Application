@@ -9,7 +9,6 @@ import SetupShell, {
 
 export default function WhatIsPage(props: SetupPageProps) {
   const isDark = useColorScheme() === 'dark';
-  const accent = isDark ? '#0A84FF' : '#007AFF';
 
   return (
     <SetupShell
@@ -17,53 +16,59 @@ export default function WhatIsPage(props: SetupPageProps) {
       step={1}
       totalSteps={6}
       title="Welcome to Rivo"
-      subtitle="Your private, local-first AI assistant built to run directly on your phone."
+      subtitle="Private, on-device AI built for your phone."
     >
       <Text style={[styles.sectionLabel, isDark && styles.sectionLabelDark]}>
-        WHAT RIVO DOES
+        FEATURES
       </Text>
       <AppleCard>
         <AppleInfoRow
           showDivider
+          iconBg="#007AFF"
+          trailingText="Offline"
           icon={
-            <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
               />
             </Svg>
           }
-          title="Offline AI Chat"
-          description="Run compact GGUF models on-device with zero internet required."
+          title="Local AI Chat"
+          description="GGUF models run directly on-device"
         />
         <AppleInfoRow
           showDivider
+          iconBg="#34C759"
+          trailingText="Private"
           icon={
-            <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
               />
             </Svg>
           }
-          title="100% Private & Local"
-          description="Chats, local memory, and files stay strictly on your phone."
+          title="On-Device Memory"
+          description="No chats sent to remote servers"
         />
         <AppleInfoRow
+          iconBg="#5856D6"
+          trailingText="Local"
           icon={
-            <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"
@@ -73,24 +78,27 @@ export default function WhatIsPage(props: SetupPageProps) {
                 cy={12}
                 r={3}
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
               />
             </Svg>
           }
-          title="Vision & Voice Ready"
-          description="Understand images and talk naturally offline."
+          title="Vision & Voice"
+          description="Image understanding and offline speech"
         />
       </AppleCard>
 
       <Text style={[styles.sectionLabel, isDark && styles.sectionLabelDark]}>
-        QUICK SETUP STEPS
+        SETUP STEPS
       </Text>
       <AppleCard>
         <AppleInfoRow
           showDivider
+          showChevron
+          iconBg="#FF9500"
+          trailingText="Step 2"
           icon={
-            <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Svg width={16} height={16} viewBox="0 0 24 24">
               <Rect
                 x={3}
                 y={11}
@@ -98,25 +106,28 @@ export default function WhatIsPage(props: SetupPageProps) {
                 height={11}
                 rx={2}
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
               />
               <Path
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
                 strokeLinecap="round"
                 d="M7 11V7a5 5 0 0 1 10 0v4"
               />
             </Svg>
           }
-          title="Permissions & Storage"
-          description="Grant access for local models, mic, and photos."
+          title="Permissions"
+          description="Storage, microphone, and photos"
         />
         <AppleInfoRow
           showDivider
+          showChevron
+          iconBg="#0A84FF"
+          trailingText="Steps 3–5"
           icon={
-            <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Svg width={16} height={16} viewBox="0 0 24 24">
               <Rect
                 x={4}
                 y={4}
@@ -124,28 +135,31 @@ export default function WhatIsPage(props: SetupPageProps) {
                 height={16}
                 rx={2}
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
               />
               <Path
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
                 strokeLinecap="round"
-                d="M9 9h6v6H9zM9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"
+                d="M9 9h6v6H9z"
               />
             </Svg>
           }
-          title="Chat, Vision & Voice Models"
-          description="Pick models optimized for your phone’s RAM."
+          title="Models"
+          description="Chat, vision, and voice packages"
         />
         <AppleInfoRow
+          showChevron
+          iconBg="#AF52DE"
+          trailingText="Step 6"
           icon={
-            <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"
@@ -155,13 +169,13 @@ export default function WhatIsPage(props: SetupPageProps) {
                 cy={7}
                 r={4}
                 fill="none"
-                stroke={accent}
-                strokeWidth={2}
+                stroke="#FFFFFF"
+                strokeWidth={2.2}
               />
             </Svg>
           }
           title="About You"
-          description="Personalize how Rivo responds to you."
+          description="Personalize your assistant"
         />
       </AppleCard>
     </SetupShell>
@@ -170,14 +184,13 @@ export default function WhatIsPage(props: SetupPageProps) {
 
 const styles = StyleSheet.create({
   sectionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.7,
+    fontSize: 11.5,
+    fontWeight: '600',
+    letterSpacing: 0.6,
     color: '#8E8E93',
-    paddingHorizontal: 6,
-    marginBottom: -8,
+    marginBottom: -10,
   },
   sectionLabelDark: {
-    color: '#94A3B8',
+    color: '#64748B',
   },
 });

@@ -44,22 +44,28 @@ export function AppleCard({ children }: AppleCardProps) {
 
 interface AppleInfoRowProps {
   icon: React.ReactNode;
+  iconBg?: string;
   title: string;
   description?: string;
+  trailingText?: string;
+  showChevron?: boolean;
   showDivider?: boolean;
 }
 
 export function AppleInfoRow({
   icon,
+  iconBg = '#007AFF',
   title,
   description,
+  trailingText,
+  showChevron = false,
   showDivider = false,
 }: AppleInfoRowProps) {
   const isDark = useColorScheme() === 'dark';
   return (
     <View>
       <View style={styles.infoRow}>
-        <View style={[styles.iconTile, isDark && styles.iconTileDark]}>
+        <View style={[styles.iconTile, { backgroundColor: iconBg }]}>
           {icon}
         </View>
         <View style={styles.infoTextWrap}>
@@ -67,11 +73,31 @@ export function AppleInfoRow({
             {title}
           </Text>
           {description ? (
-            <Text style={[styles.infoDesc, isDark && styles.mutedDark]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.infoDesc, isDark && styles.mutedDark]}
+            >
               {description}
             </Text>
           ) : null}
         </View>
+        {trailingText ? (
+          <Text style={[styles.trailingText, isDark && styles.mutedDark]}>
+            {trailingText}
+          </Text>
+        ) : null}
+        {showChevron ? (
+          <Svg width={14} height={14} viewBox="0 0 24 24">
+            <Path
+              fill="none"
+              stroke={isDark ? '#475569' : '#C7C7CC'}
+              strokeWidth={2.4}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M9 6l6 6-6 6"
+            />
+          </Svg>
+        ) : null}
       </View>
       {showDivider ? (
         <View style={[styles.divider, isDark && styles.dividerDark]} />
@@ -326,52 +352,51 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   appleCard: {
-    backgroundColor: '#F2F2F7',
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E5E5EA',
   },
   appleCardDark: {
-    backgroundColor: '#1B2B30',
+    borderColor: '#1F3136',
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingVertical: 12,
+    gap: 12,
+    paddingVertical: 10,
   },
   iconTile: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: 'rgba(0, 122, 255, 0.12)',
+    width: 30,
+    height: 30,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  iconTileDark: {
-    backgroundColor: 'rgba(10, 132, 255, 0.18)',
   },
   infoTextWrap: {
     flex: 1,
   },
   infoTitle: {
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '600',
     color: '#000000',
-    marginBottom: 2,
   },
   infoDesc: {
-    fontSize: 13.5,
-    lineHeight: 18.5,
+    fontSize: 12.5,
     color: '#8E8E93',
+    marginTop: 1,
+  },
+  trailingText: {
+    fontSize: 13.5,
+    color: '#8E8E93',
+    fontWeight: '500',
   },
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: '#E5E5EA',
-    marginLeft: 52,
+    marginLeft: 42,
   },
   dividerDark: {
-    backgroundColor: '#283C42',
+    backgroundColor: '#1F3136',
   },
   placeholderCard: {
     backgroundColor: '#F2F2F7',
