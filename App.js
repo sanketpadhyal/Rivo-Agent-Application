@@ -4,19 +4,30 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AuthScreen from './src/auth/auth';
 import { signOutGoogle, subscribeToAuthState } from './src/auth/google-auth';
+import SetupFlow from './src/setup-pages/setup';
+import {
+  clearUserProfile,
+  getNextPendingSetupIndex,
+  syncUserProfileFromAuth,
+} from './src/setup-pages/user-profile';
 import UniversalButton from './src/universalbutton';
 import UniversalLoader from './src/universal-loader';
 
-function SignedInView({ user }) {
+function SignedInView({ user, profile, onSignedOut }) {
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
   const [signingOut, setSigningOut] = useState(false);
+
+  const displayName = profile?.name || user.displayName || 'Rivo User';
+  const photoUrl = profile?.['profile-photo'] || user.photoURL || '';
 
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
     try {
+      await clearUserProfile();
       await signOutGoogle();
+      onSignedOut();
     } finally {
       setSigningOut(false);
     }
@@ -34,12 +45,8 @@ function SignedInView({ user }) {
         },
       ]}
     >
-      {user.photoURL ? (
-        <Image source={{ uri: user.photoURL }} style={styles.avatar} />
-      ) : null}
-      <Text style={[styles.name, isDark && styles.textLight]}>
-        {user.displayName || 'Rivo User'}
-      </Text>
+      {photoUrl ? <Image source={{ uri: photoUrl }} style={styles.avatar} /> : null}
+      <Text style={[styles.name, isDark && styles.textLight]}>{displayName}</Text>
       {user.email ? (
         <Text style={[styles.email, isDark && styles.textMutedDark]}>
           {user.email}
@@ -68,13 +75,33 @@ function RootNavigator() {
   const isDark = useColorScheme() === 'dark';
   const [initializing, setInitializing] = useState(true);
   const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
 
   useEffect(() => {
-    const unsubscribe = subscribeToAuthState((nextUser) => {
-      setUser(nextUser);
-      setInitializing(false);
+    let active = true;
+    const unsubscribe = subscribeToAuthState(async (nextUser) => {
+      if (!active) return;
+      if (!nextUser) {
+        setUser(null);
+        setProfile(null);
+        setInitializing(false);
+        return;
+      }
+
+      setInitializing(true);
+      try {
+        const synced = await syncUserProfileFromAuth(nextUser);
+        if (!active) return;
+        setUser(nextUser);
+        setProfile(synced);
+      } finally {
+        if (active) setInitializing(false);
+      }
     });
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   if (initializing) {
@@ -94,7 +121,21 @@ function RootNavigator() {
     );
   }
 
-  return user ? <SignedInView user={user} /> : <AuthScreen />;
+  if (!user || !profile) {
+    return <AuthScreen />;
+  }
+
+  if (getNextPendingSetupIndex(profile) !== -1) {
+    return <SetupFlow profile={profile} onComplete={setProfile} />;
+  }
+
+  return (
+    <SignedInView
+      user={user}
+      profile={profile}
+      onSignedOut={() => setProfile(null)}
+    />
+  );
 }
 
 export default function App() {
