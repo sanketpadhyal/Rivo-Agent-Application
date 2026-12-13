@@ -27,6 +27,7 @@ interface SetupShellProps extends SetupPageProps {
   icon?: React.ReactNode;
   children?: React.ReactNode;
   ctaLabel?: string;
+  nextDisabled?: boolean;
 }
 
 interface AppleCardProps {
@@ -123,6 +124,7 @@ export default function SetupShell({
   icon,
   children,
   ctaLabel,
+  nextDisabled = false,
   onNext,
   onBack,
 }: SetupShellProps) {
@@ -286,7 +288,13 @@ export default function SetupShell({
         onPress={onNext}
         pressedScale={0.96}
         pressedOpacity={0.88}
-        style={[styles.nextButton, isDark && styles.nextButtonDark]}
+        accessibilityRole="button"
+        disabled={nextDisabled}
+        style={[
+          styles.nextButton,
+          isDark && styles.nextButtonDark,
+          nextDisabled && styles.nextButtonDisabled,
+        ]}
       >
         <Text style={styles.nextButtonText}>
           {ctaLabel ?? (step === totalSteps ? 'Get Started' : 'Continue')}
@@ -477,6 +485,10 @@ const styles = StyleSheet.create({
   },
   nextButtonDark: {
     backgroundColor: '#0A84FF',
+  },
+  nextButtonDisabled: {
+    opacity: 0.42,
+    boxShadow: 'none',
   },
   nextButtonText: {
     color: '#FFFFFF',

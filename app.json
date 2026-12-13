@@ -9,6 +9,7 @@
     "icon": "./store/google-play/icon-512.png",
     "android": {
       "package": "com.rivoapp",
+      "permissions": ["android.permission.POST_NOTIFICATIONS"],
       "googleServicesFile": "./src/auth/firebase/google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/rivo.png",
@@ -17,6 +18,7 @@
       }
     },
     "plugins": [
+      "./plugins/with-setup-permissions",
       "expo-dev-client",
       [
         "expo-splash-screen",
