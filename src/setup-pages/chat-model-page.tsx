@@ -8,6 +8,7 @@ export default function ChatModelPage(props: SetupPageProps) {
       {...props}
       step={3}
       totalSteps={6}
+      showPlaceholder={false}
       title="Chat Model"
       subtitle="Choose a local chat model for your device."
       icon={

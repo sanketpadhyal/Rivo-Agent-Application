@@ -17,6 +17,7 @@ export interface SetupPageProps {
   profile: LocalUserProfile;
   onNext: () => void;
   onBack?: () => void;
+  onSkip?: () => void;
 }
 
 interface SetupShellProps extends SetupPageProps {
@@ -28,6 +29,7 @@ interface SetupShellProps extends SetupPageProps {
   children?: React.ReactNode;
   ctaLabel?: string;
   nextDisabled?: boolean;
+  showPlaceholder?: boolean;
 }
 
 interface AppleCardProps {
@@ -125,8 +127,10 @@ export default function SetupShell({
   children,
   ctaLabel,
   nextDisabled = false,
+  showPlaceholder = true,
   onNext,
   onBack,
+  onSkip,
 }: SetupShellProps) {
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
@@ -261,7 +265,7 @@ export default function SetupShell({
 
           {children ? (
             <View style={styles.cardWrap}>{children}</View>
-          ) : (
+          ) : showPlaceholder ? (
             <View style={[styles.placeholderCard, isDark && styles.placeholderCardDark]}>
               <View style={styles.placeholderRow}>
                 <View style={[styles.dot, { backgroundColor: isDark ? '#0A84FF' : '#007AFF' }]} />
@@ -280,7 +284,7 @@ export default function SetupShell({
                 </Svg>
               </View>
             </View>
-          )}
+          ) : null}
         </Animated.View>
       </ScrollView>
 
@@ -310,6 +314,18 @@ export default function SetupShell({
           />
         </Svg>
       </UniversalButton>
+      {onSkip ? (
+        <UniversalButton
+          onPress={onSkip}
+          accessibilityRole="button"
+          pressedScale={0.98}
+          style={[styles.skipButton, isDark && styles.skipButtonDark]}
+        >
+          <Text style={[styles.skipButtonText, isDark && styles.skipButtonTextDark]}>
+            Skip for now
+          </Text>
+        </UniversalButton>
+      ) : null}
     </View>
   );
 }
@@ -471,6 +487,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
     color: '#000000',
+  },
+  skipButton: {
+    minHeight: 46,
+    marginTop: 8,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    backgroundColor: '#F2F2F7',
+  },
+  skipButtonDark: {
+    backgroundColor: '#1B2B30',
+  },
+  skipButtonText: {
+    color: '#005CBD',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  skipButtonTextDark: {
+    color: '#92C5FF',
   },
   nextButton: {
     height: 52,

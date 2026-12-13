@@ -58,14 +58,14 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
     return () => subscription.remove();
   }, [activeIndex, canNavigate]);
 
-  const handleNext = useCallback(() => {
+  const advance = useCallback((status) => {
     if (!canNavigate()) return;
     const currentKey = SETUP_PAGE_KEYS[activeIndex];
-    const optimisticProfile = { ...profile, [currentKey]: 'done' };
+    const optimisticProfile = { ...profile, [currentKey]: status };
     setProfile(optimisticProfile);
 
     deferAfterTransition(() => {
-      markSetupPageDone(currentKey, 'done').catch(() => {});
+      markSetupPageDone(currentKey, status).catch(() => {});
     });
 
     if (activeIndex >= PAGES.length - 1) {
@@ -91,7 +91,8 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
       renderPage={(PageComponent, index) => (
         <PageComponent
           profile={profile}
-          onNext={handleNext}
+          onNext={() => advance('done')}
+          onSkip={PageComponent === ChatModelPage ? () => advance('skipped') : undefined}
           onBack={index > 0 ? handleBack : undefined}
         />
       )}
