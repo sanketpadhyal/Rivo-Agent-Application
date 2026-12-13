@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { AppState, Platform, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import UniversalButton from '../universalbutton';
 import SetupShell, { type SetupPageProps } from './setup-shell';
 import {
   enableBackgroundDownloads,
   readSetupPermissions,
+  requestBackgroundWork,
   requestDownloadNotifications,
   type SetupPermissionStatus,
 } from './setup-permissions';
@@ -33,8 +34,8 @@ const PERMISSIONS = [
     key: 'backgroundWork',
     title: 'Background App Work',
     description: 'Allow background tasks in Rivo’s battery settings.',
-    action: 'Settings',
-    onPress: Linking.openSettings,
+    action: 'Allow',
+    onPress: requestBackgroundWork,
     color: '#34A853',
     symbol: 'M20 10a8 8 0 0 0-13.3-4L4 9m0-5v5h5m-5 5a8 8 0 0 0 13.3 4L20 15m-5 0h5v5',
   },
@@ -140,9 +141,7 @@ export default function PermissionPage(props: SetupPageProps) {
         {PERMISSIONS.map(({ key, title, description, action, onPress, color, symbol }, index) => {
           const allowed = status?.[key] === true;
           const unavailable = Platform.OS !== 'android' && key !== 'backgroundDownloads';
-          const canManage = key !== 'backgroundDownloads';
           const buttonLabel = allowed ? 'On' : action;
-          const buttonAction = allowed ? Linking.openSettings : onPress;
           return (
             <View
               key={key}
@@ -177,10 +176,10 @@ export default function PermissionPage(props: SetupPageProps) {
               </View>
               {unavailable ? null : (
                 <UniversalButton
-                  onPress={() => void perform(buttonAction)}
+                  onPress={() => void perform(onPress)}
                   accessibilityRole="button"
-                  accessibilityLabel={allowed && canManage ? `Manage ${title}, on` : `${title}, ${buttonLabel}`}
-                  disabled={pending || (allowed && !canManage)}
+                  accessibilityLabel={`${title}, ${buttonLabel}`}
+                  disabled={pending || allowed}
                   style={[
                     styles.action,
                     isDark && styles.actionDark,
