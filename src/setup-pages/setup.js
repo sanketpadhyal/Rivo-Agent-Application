@@ -1,5 +1,12 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  BackHandler,
+  Platform,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import AboutYouPage from './about-you-page';
 import ChatModelPage from './chat-model-page';
 import ImageRecognisationPage from './image-recognisation-page';
@@ -21,10 +28,15 @@ const PAGES = [
   AboutYouPage,
 ];
 
-const TRANSITION_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+const SPRING_CONFIG = {
+  damping: 26,
+  stiffness: 190,
+  mass: 0.9,
+  useNativeDriver: true,
+};
 
 export default function SetupFlow({ profile: initialProfile, onComplete }) {
-  const { width } = useWindowDimensions();
+  const { width: screenWidth } = useWindowDimensions();
   const initialIndex = useMemo(() => {
     const pending = getNextPendingSetupIndex(initialProfile);
     return pending === -1 ? 0 : pending;
@@ -32,41 +44,37 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
 
   const [profile, setProfile] = useState(initialProfile);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
-  const [nextIndex, setNextIndex] = useState(null);
-  const [direction, setDirection] = useState('forward');
-  const animatingRef = useRef(false);
-  const progress = useRef(new Animated.Value(0)).current;
+  const screenX = useRef(new Animated.Value(-initialIndex * screenWidth)).current;
 
-  const animateTransition = useCallback(
-    (targetIndex, dir, updatedProfile) => {
-      if (animatingRef.current) return;
-      animatingRef.current = true;
-      setDirection(dir);
-      setNextIndex(targetIndex);
-      progress.setValue(0);
-
-      Animated.timing(progress, {
-        toValue: 1,
-        duration: 380,
-        easing: TRANSITION_EASING,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished) {
-          setCurrentIndex(targetIndex);
-          setNextIndex(null);
-          progress.setValue(0);
-          if (updatedProfile) {
-            setProfile(updatedProfile);
-          }
-        }
-        animatingRef.current = false;
-      });
+  const slideToIndex = useCallback(
+    (targetIndex) => {
+      setCurrentIndex(targetIndex);
+      screenX.stopAnimation();
+      Animated.spring(screenX, {
+        toValue: -targetIndex * screenWidth,
+        ...SPRING_CONFIG,
+      }).start();
     },
-    [progress],
+    [screenX, screenWidth],
   );
 
+  useEffect(() => {
+    screenX.setValue(-currentIndex * screenWidth);
+  }, [screenWidth]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (currentIndex > 0) {
+        slideToIndex(currentIndex - 1);
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [currentIndex, slideToIndex]);
+
   const handleNext = useCallback(async () => {
-    if (animatingRef.current) return;
     const currentKey = SETUP_PAGE_KEYS[currentIndex];
     const updatedProfile = await markSetupPageDone(currentKey, 'done');
     setProfile(updatedProfile);
@@ -76,91 +84,38 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
       return;
     }
 
-    animateTransition(currentIndex + 1, 'forward', updatedProfile);
-  }, [currentIndex, onComplete, animateTransition]);
+    slideToIndex(currentIndex + 1);
+  }, [currentIndex, onComplete, slideToIndex]);
 
   const handleBack = useCallback(() => {
-    if (animatingRef.current || currentIndex <= 0) return;
-    animateTransition(currentIndex - 1, 'back');
-  }, [currentIndex, animateTransition]);
-
-  const CurrentPage = PAGES[currentIndex];
-  const IncomingPage = nextIndex !== null ? PAGES[nextIndex] : null;
-
-  const isForward = direction === 'forward';
-  const currentTranslateX = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: isForward ? [0, -width * 0.28] : [0, width],
-  });
-  const currentOpacity = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: isForward ? [1, 0.88] : [1, 1],
-  });
-
-  const incomingTranslateX = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: isForward ? [width, 0] : [-width * 0.28, 0],
-  });
-  const incomingOpacity = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: isForward ? [1, 1] : [0.88, 1],
-  });
+    if (currentIndex <= 0) return;
+    slideToIndex(currentIndex - 1);
+  }, [currentIndex, slideToIndex]);
 
   return (
     <View style={styles.root}>
-      {IncomingPage && !isForward ? (
-        <Animated.View
-          style={[
-            styles.page,
-            {
-              opacity: incomingOpacity,
-              transform: [{ translateX: incomingTranslateX }],
-            },
-          ]}
-        >
-          <IncomingPage
-            profile={profile}
-            onNext={handleNext}
-            onBack={nextIndex > 0 ? handleBack : undefined}
-          />
-        </Animated.View>
-      ) : null}
-
       <Animated.View
         style={[
-          styles.page,
-          !isForward && IncomingPage ? styles.topCardShadow : null,
+          styles.sliderContainer,
           {
-            opacity: currentOpacity,
-            transform: [{ translateX: currentTranslateX }],
+            width: screenWidth * PAGES.length,
+            transform: [{ translateX: screenX }],
           },
         ]}
       >
-        <CurrentPage
-          profile={profile}
-          onNext={handleNext}
-          onBack={currentIndex > 0 ? handleBack : undefined}
-        />
+        {PAGES.map((PageComponent, index) => (
+          <View
+            key={SETUP_PAGE_KEYS[index]}
+            style={[styles.screenWrapper, { width: screenWidth }]}
+          >
+            <PageComponent
+              profile={profile}
+              onNext={handleNext}
+              onBack={index > 0 ? handleBack : undefined}
+            />
+          </View>
+        ))}
       </Animated.View>
-
-      {IncomingPage && isForward ? (
-        <Animated.View
-          style={[
-            styles.page,
-            styles.topCardShadow,
-            {
-              opacity: incomingOpacity,
-              transform: [{ translateX: incomingTranslateX }],
-            },
-          ]}
-        >
-          <IncomingPage
-            profile={profile}
-            onNext={handleNext}
-            onBack={nextIndex > 0 ? handleBack : undefined}
-          />
-        </Animated.View>
-      ) : null}
     </View>
   );
 }
@@ -170,14 +125,11 @@ const styles = StyleSheet.create({
     flex: 1,
     overflow: 'hidden',
   },
-  page: {
-    ...StyleSheet.absoluteFill,
+  sliderContainer: {
+    flex: 1,
+    flexDirection: 'row',
   },
-  topCardShadow: {
-    shadowColor: '#000000',
-    shadowOffset: { width: -6, height: 0 },
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    elevation: 12,
+  screenWrapper: {
+    height: '100%',
   },
 });
