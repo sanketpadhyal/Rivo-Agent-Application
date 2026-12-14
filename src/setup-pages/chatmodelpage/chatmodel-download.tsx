@@ -172,14 +172,10 @@ export const CHAT_MODELS: ChatModelItem[] = [
 
 interface ChatModelDownloadProps {
   visible: boolean;
-  onContinue: () => void;
-  onSkip?: () => void;
 }
 
 export default function ChatModelDownload({
   visible,
-  onContinue,
-  onSkip,
 }: ChatModelDownloadProps) {
   const isDark = useColorScheme() === 'dark';
   const [query, setQuery] = useState('');
@@ -483,40 +479,6 @@ export default function ChatModelDownload({
           </AppleCard>
         )}
       </ScrollView>
-
-      <View style={styles.footer}>
-        <UniversalButton
-          onPress={onContinue}
-          pressedScale={0.96}
-          pressedOpacity={0.88}
-          accessibilityRole="button"
-          style={[styles.nextButton, isDark && styles.nextButtonDark]}
-        >
-          <Text style={styles.nextButtonText}>Continue</Text>
-          <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-            <Path
-              d="M9 5l7 7-7 7"
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth={2.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        </UniversalButton>
-        {onSkip ? (
-          <UniversalButton
-            onPress={onSkip}
-            accessibilityRole="button"
-            pressedScale={0.98}
-            style={[styles.skipButton, isDark && styles.skipButtonDark]}
-          >
-            <Text style={[styles.skipButtonText, isDark && styles.skipButtonTextDark]}>
-              Skip for now
-            </Text>
-          </UniversalButton>
-        ) : null}
-      </View>
     </Animated.View>
   );
 }
@@ -729,46 +691,5 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     color: '#8E8E93',
     textAlign: 'center',
-  },
-  footer: {
-    paddingTop: 10,
-  },
-  nextButton: {
-    height: 52,
-    borderRadius: 999,
-    backgroundColor: '#007AFF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  nextButtonDark: {
-    backgroundColor: '#0A84FF',
-  },
-  nextButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  skipButton: {
-    height: 46,
-    borderRadius: 999,
-    backgroundColor: '#F2F2F7',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 10,
-  },
-  skipButtonDark: {
-    backgroundColor: '#1B2B30',
-  },
-  skipButtonText: {
-    color: '#007AFF',
-    fontSize: 16,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-  },
-  skipButtonTextDark: {
-    color: '#60A5FA',
   },
 });

@@ -158,6 +158,14 @@ export default function ChatModelPage({
     inputRange: [0, 1],
     outputRange: [0, 18],
   });
+  const stepOpacity = stageAnim.interpolate({
+    inputRange: [0, 0.45, 1],
+    outputRange: [1, 0, 0],
+  });
+  const doneOpacity = stageAnim.interpolate({
+    inputRange: [0, 0.45, 1],
+    outputRange: [0, 0, 1],
+  });
 
   const tileBg = isDark ? '#1E293B' : '#F2F2F7';
 
@@ -197,9 +205,29 @@ export default function ChatModelPage({
         ) : (
           <View style={styles.backPlaceholder} />
         )}
-        <Text style={[styles.stepText, isDark && styles.mutedDark]}>
-          3 / 6
-        </Text>
+        <View style={styles.topRightWrap}>
+          <Animated.Text
+            pointerEvents="none"
+            style={[styles.stepText, isDark && styles.mutedDark, { opacity: stepOpacity }]}
+          >
+            3 / 6
+          </Animated.Text>
+          <Animated.View
+            pointerEvents={showDownload ? 'auto' : 'none'}
+            style={[styles.doneWrap, { opacity: doneOpacity }]}
+          >
+            <UniversalButton
+              onPress={onNext}
+              accessibilityRole="button"
+              pressedScale={0.94}
+              style={styles.doneButton}
+            >
+              <Text style={[styles.doneText, isDark && styles.doneTextDark]}>
+                Done
+              </Text>
+            </UniversalButton>
+          </Animated.View>
+        </View>
       </View>
 
       <Animated.View
@@ -341,11 +369,7 @@ export default function ChatModelPage({
           pointerEvents={showDownload ? 'auto' : 'none'}
           style={styles.stageLayer}
         >
-          <ChatModelDownload
-            visible={showDownload}
-            onContinue={onNext}
-            onSkip={onSkip}
-          />
+          <ChatModelDownload visible={showDownload} />
         </View>
       </View>
     </View>
@@ -382,6 +406,27 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: '#8E8E93',
+  },
+  topRightWrap: {
+    minWidth: 52,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  doneWrap: {
+    position: 'absolute',
+    right: 0,
+  },
+  doneButton: {
+    paddingHorizontal: 4,
+    paddingVertical: 6,
+  },
+  doneText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  doneTextDark: {
+    color: '#0A84FF',
   },
   floatingIconWrap: {
     position: 'absolute',
