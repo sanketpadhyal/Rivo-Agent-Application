@@ -365,16 +365,26 @@ export default function ModelInfoView({
                   <Text style={[styles.rowLabel, isDark && styles.mutedDark]}>
                     {row.label}
                   </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.rowValue,
-                      isDark && styles.titleDark,
-                      row.accent ? { color: isDark ? '#60A5FA' : row.accent } : undefined,
-                    ]}
-                  >
-                    {row.value}
-                  </Text>
+                  <View style={styles.rowValueWrap}>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.rowValue,
+                        isDark && styles.titleDark,
+                        row.accent ? { color: isDark ? '#60A5FA' : row.accent } : undefined,
+                      ]}
+                    >
+                      {row.value}
+                    </Text>
+                    {row.label === 'Owned By' ? (
+                      <Image
+                        source={model.logo}
+                        accessibilityElementsHidden
+                        style={styles.ownerRowLogo}
+                        resizeMode="contain"
+                      />
+                    ) : null}
+                  </View>
                 </View>
                 {index < infoRows.length - 1 ? (
                   <View style={[styles.divider, isDark && styles.dividerDark]} />
@@ -620,13 +630,24 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     color: '#6E6E73',
   },
+  rowValueWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 7,
+    flexShrink: 1,
+    marginLeft: 12,
+  },
   rowValue: {
     fontSize: 14.5,
     fontWeight: '600',
     color: '#000000',
     flexShrink: 1,
     textAlign: 'right',
-    marginLeft: 12,
+  },
+  ownerRowLogo: {
+    width: 18,
+    height: 18,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
