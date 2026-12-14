@@ -186,39 +186,47 @@ export default function ModelInfoView({
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
+          stickyHeaderIndices={[1]}
           showsVerticalScrollIndicator={false}
         >
           <Text style={[styles.summary, isDark && styles.mutedDark]}>
             {model.summary}
           </Text>
 
-          <View style={[styles.deviceNote, isDark && styles.deviceNoteDark]}>
-            <View style={styles.deviceNoteHeader}>
-              <View
-                style={[
-                  styles.statusDot,
-                  {
-                    backgroundColor:
-                      model.compatTier === 'perfect'
-                        ? '#16A34A'
-                        : model.compatTier === 'tight'
-                          ? '#D97706'
-                          : '#DC2626',
-                  },
-                ]}
-              />
-              <Text
-                numberOfLines={1}
-                style={[styles.deviceNoteTitle, isDark && styles.titleDark]}
-              >
-                {model.phoneName}
+          <View
+            style={[
+              styles.stickyDeviceWrap,
+              { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
+            ]}
+          >
+            <View style={[styles.deviceNote, isDark && styles.deviceNoteDark]}>
+              <View style={styles.deviceNoteHeader}>
+                <View
+                  style={[
+                    styles.statusDot,
+                    {
+                      backgroundColor:
+                        model.compatTier === 'perfect'
+                          ? '#16A34A'
+                          : model.compatTier === 'tight'
+                            ? '#D97706'
+                            : '#DC2626',
+                    },
+                  ]}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[styles.deviceNoteTitle, isDark && styles.titleDark]}
+                >
+                  {model.phoneName}
+                </Text>
+              </View>
+              <Text style={[styles.deviceNoteText, isDark && styles.mutedDark]}>
+                {model.compatTier === 'perfect'
+                  ? `Runs smoothly on this device · ${model.responseTime} (${model.firstToken} first token)`
+                  : model.compatDetail}
               </Text>
             </View>
-            <Text style={[styles.deviceNoteText, isDark && styles.mutedDark]}>
-              {model.compatTier === 'perfect'
-                ? `Runs smoothly on this device · ${model.responseTime} (${model.firstToken} first token)`
-                : model.compatDetail}
-            </Text>
           </View>
 
           <AppleCard>
@@ -429,6 +437,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     paddingHorizontal: 12,
   },
+  stickyDeviceWrap: {
+    paddingBottom: 14,
+  },
   deviceNote: {
     borderRadius: 16,
     backgroundColor: '#F4F5F7',
@@ -436,7 +447,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(15, 23, 42, 0.08)',
     paddingHorizontal: 14,
     paddingVertical: 12,
-    marginBottom: 16,
   },
   deviceNoteDark: {
     backgroundColor: '#19282D',
