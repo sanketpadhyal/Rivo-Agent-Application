@@ -21,6 +21,7 @@ import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
+import ModelInfoView, { type ModelDetailData } from './model-info-view';
 
 const STORAGE_KEY = 'rivo_downloaded_chat_models';
 const ACTIVE_MODEL_KEY = 'rivo_selected_chat_model';
@@ -474,12 +475,41 @@ function extractQuant(filename: string): string {
     return match ? match[1].toUpperCase() : 'GGUF';
 }
 
-function parseSizeGb(size: string): number {
+function parseSizeGb(size: string, name?: string): number {
     const match = size.match(/([\d.]+)\s*(GB|MB)/i);
-    if (!match) return 1.5;
-    const val = parseFloat(match[1]);
-    if (Number.isNaN(val)) return 1.5;
-    return match[2].toUpperCase() === 'MB' ? val / 1024 : val;
+    if (match) {
+        const val = parseFloat(match[1]);
+        if (!Number.isNaN(val)) {
+            return match[2].toUpperCase() === 'MB' ? val / 1024 : val;
+        }
+    }
+    if (name) {
+        const paramMatch = name.match(/(\d+(?:\.\d+)?)\s*B\b/i);
+        if (paramMatch) {
+            const billions = parseFloat(paramMatch[1]);
+            if (!Number.isNaN(billions)) return Math.max(0.4, billions * 0.6);
+        }
+    }
+    return 1.5;
+}
+
+function estimateResponseMetrics(
+    sizeGb: number,
+    specs: DeviceSpecsInfo | null,
+): { responseTime: string; firstToken: string; speedRating: string } {
+    const cores = specs?.cpuCores || 6;
+    const coreBoost = Math.min(1.45, Math.max(0.7, cores / 6));
+    const tokPerSec = Math.max(2, Math.round((28 / Math.max(0.45, sizeGb)) * coreBoost));
+    const lowTok = Math.max(1, Math.round(tokPerSec * 0.8));
+    const highTok = Math.max(lowTok + 2, Math.round(tokPerSec * 1.15));
+    const ttftSec = Math.max(0.3, sizeGb * 0.65 / coreBoost).toFixed(1);
+    const speedRating =
+        tokPerSec >= 18 ? 'Very Fast' : tokPerSec >= 9 ? 'Smooth' : tokPerSec >= 5 ? 'Moderate' : 'Slow';
+    return {
+        responseTime: `~${lowTok}–${highTok} tok/s`,
+        firstToken: `~${ttftSec}s`,
+        speedRating,
+    };
 }
 
 function getMinRamGb(sizeGb: number): number {
@@ -500,7 +530,7 @@ function getModelCompatibility(
     item: ChatModelItem,
     specs: DeviceSpecsInfo | null,
 ): ModelCompat {
-    const sizeGb = parseSizeGb(item.size);
+    const sizeGb = parseSizeGb(item.size, item.name);
     const minRamGb = getMinRamGb(sizeGb);
     const totalRamGb = specs?.totalRamBytes ? specs.totalRamBytes / (1024 ** 3) : null;
     const availRomGb = specs?.availRomBytes ? specs.availRomBytes / (1024 ** 3) : null;
@@ -626,6 +656,8 @@ export default function ChatModelDownload({
     const [customModels, setCustomModels] = useState<ChatModelItem[]>([]);
     const [activeId, setActiveId] = useState<string | null>(null);
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
+    const [fetchingInfoId, setFetchingInfoId] = useState<string | null>(null);
+    const [selectedModelInfo, setSelectedModelInfo] = useState<ModelDetailData | null>(null);
     const [isFiltering, setIsFiltering] = useState(false);
     const [isEntering, setIsEntering] = useState(false);
     const [specsOpen, setSpecsOpen] = useState(false);
@@ -646,6 +678,7 @@ export default function ChatModelDownload({
 
     useEffect(() => {
         if (visible) {
+            setSelectedModelInfo(null);
             listRef.current?.scrollTo({ y: 0, animated: false });
             filterScrollRef.current?.scrollTo({ x: 0, animated: false });
             if (SUPPORTS_BLUR) {
@@ -898,13 +931,6 @@ export default function ChatModelDownload({
             ).catch(() => { });
         }
 
-        setDownloadedIds((prev) => {
-            const next = prev.includes(newId) ? prev : [...prev, newId];
-            AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => { });
-            return next;
-        });
-        setActiveId(newId);
-        AsyncStorage.setItem(ACTIVE_MODEL_KEY, newId).catch(() => { });
         setProvider('all');
         setQuery('');
         Keyboard.dismiss();
@@ -912,6 +938,77 @@ export default function ChatModelDownload({
         setTimeout(() => {
             listRef.current?.scrollTo({ y: 0, animated: true });
         }, 120);
+    };
+
+    const handleOpenModelInfo = async (item: ChatModelItem, compat: ModelCompat) => {
+        if (fetchingInfoId || downloadingId) return;
+        setFetchingInfoId(item.id);
+        let liveSize = item.size;
+        let liveDownloads = item.downloads;
+        let liveLikes: number | undefined;
+        let liveQuant = item.quant;
+        const isHfRepo = item.summary.includes('/');
+
+        try {
+            if (isHfRepo) {
+                const repo = item.summary;
+                const [metaRes, treeRes] = await Promise.all([
+                    fetch(`https://huggingface.co/api/models/${repo}`),
+                    fetch(`https://huggingface.co/api/models/${repo}/tree/main`),
+                ]);
+                if (metaRes.ok) {
+                    const meta = (await metaRes.json()) as {
+                        downloads?: number;
+                        likes?: number;
+                    };
+                    if (meta.downloads) liveDownloads = formatDownloads(meta.downloads);
+                    if (typeof meta.likes === 'number') liveLikes = meta.likes;
+                }
+                if (treeRes.ok) {
+                    const files = (await treeRes.json()) as { path?: string; size?: number }[];
+                    const ggufs = files.filter(
+                        (f) => f.path?.toLowerCase().endsWith('.gguf') && !NON_CHAT_PATTERN.test(f.path),
+                    );
+                    const preferred =
+                        ggufs.find((f) => /q4_k_m/i.test(f.path || '')) || ggufs[0];
+                    if (preferred) {
+                        if (preferred.size) liveSize = formatBytes(preferred.size);
+                        liveQuant = extractQuant(preferred.path || '');
+                    }
+                }
+            } else {
+                await new Promise((resolve) => setTimeout(resolve, 320));
+            }
+        } catch {
+        }
+
+        const effectiveSizeGb = parseSizeGb(liveSize, item.name);
+        const metrics = estimateResponseMetrics(effectiveSizeGb, deviceSpecs);
+        const updatedItem = { ...item, size: liveSize, quant: liveQuant };
+        const liveCompat = getModelCompatibility(updatedItem, deviceSpecs);
+
+        setFetchingInfoId(null);
+        setSelectedModelInfo({
+            id: item.id,
+            name: item.name,
+            ownedBy: item.company,
+            params: item.params,
+            quant: liveQuant,
+            size: liveSize,
+            downloads: liveDownloads,
+            likes: liveLikes,
+            summary: isHfRepo ? `Hugging Face repository ${item.summary}` : item.summary,
+            repo: isHfRepo ? item.summary : undefined,
+            reasoning: item.reasoning,
+            compatTier: liveCompat.tier,
+            compatLabel: liveCompat.pillLabel,
+            compatDetail: liveCompat.detail,
+            responseTime: metrics.responseTime,
+            firstToken: metrics.firstToken,
+            speedRating: metrics.speedRating,
+            phoneName,
+            logo: item.logo,
+        });
     };
 
     const handleModelAction = (modelId: string) => {
@@ -1061,7 +1158,17 @@ export default function ChatModelDownload({
                     isEntering && SUPPORTS_BLUR && { filter: [{ blur: enterBlur }] },
                 ]}
             >
-                <ScrollView
+                {selectedModelInfo ? (
+                    <ModelInfoView
+                        model={selectedModelInfo}
+                        isDownloaded={downloadedIds.includes(selectedModelInfo.id)}
+                        isDownloading={downloadingId === selectedModelInfo.id}
+                        onBack={() => setSelectedModelInfo(null)}
+                        onDownload={() => handleModelAction(selectedModelInfo.id)}
+                    />
+                ) : (
+                    <>
+                        <ScrollView
                     ref={listRef}
                     style={styles.list}
                     contentContainerStyle={styles.listContent}
@@ -1346,32 +1453,34 @@ export default function ChatModelDownload({
                                                 </View>
 
                                                 <UniversalButton
-                                                    onPress={() => handleModelAction(item.id)}
-                                                    disabled={isIncompatible}
+                                                    onPress={() => handleOpenModelInfo(item, compat)}
                                                     accessibilityRole="button"
                                                     pressedScale={0.93}
                                                     style={[
                                                         styles.actionBtn,
                                                         isDark && styles.actionBtnDark,
                                                         isIncompatible && (isDark ? styles.actionBtnDisabledDark : styles.actionBtnDisabled),
-                                                        isSelected && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
+                                                        isDownloaded && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
                                                     ]}
                                                 >
-                                                    {isDownloading ? (
+                                                    {fetchingInfoId === item.id || isDownloading ? (
                                                         <UniversalLoader
                                                             size="mini"
-                                                            color={isDark ? '#60A5FA' : '#007AFF'}
-                                                            label={`Downloading ${item.name}`}
+                                                            color={
+                                                                isDownloaded
+                                                                    ? '#FFFFFF'
+                                                                    : (isDark ? '#60A5FA' : '#007AFF')
+                                                            }
+                                                            label={`Loading ${item.name}`}
                                                         />
                                                     ) : isDownloaded ? (
                                                         <Text
                                                             style={[
                                                                 styles.actionText,
-                                                                isDark && styles.actionTextDark,
-                                                                isSelected && styles.actionTextSelected,
+                                                                styles.actionTextSelected,
                                                             ]}
                                                         >
-                                                            {isSelected ? 'Selected' : 'Ready'}
+                                                            Ready
                                                         </Text>
                                                     ) : isIncompatible ? (
                                                         <Text style={[styles.actionTextDisabled, isDark && styles.mutedDark]}>
@@ -1433,6 +1542,8 @@ export default function ChatModelDownload({
                         />
                     </UniversalButton>
                 </View>
+                    </>
+                )}
             </Animated.View>
 
             <BottomSheet
