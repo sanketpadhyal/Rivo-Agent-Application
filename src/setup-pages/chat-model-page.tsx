@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, StyleSheet, useColorScheme } from 'react-native';
+import { Image, StyleSheet, Text, useColorScheme } from 'react-native';
 import SetupShell, {
   AppleCard,
   AppleInfoRow,
@@ -69,6 +69,9 @@ export default function ChatModelPage(props: SetupPageProps) {
           />
         ))}
       </AppleCard>
+      <Text style={[styles.footerNote, isDark && styles.footerNoteDark]}>
+        Once you continue, you will be redirected to the model download page where you can download local chat models.
+      </Text>
     </SetupShell>
   );
 }
@@ -77,5 +80,14 @@ const styles = StyleSheet.create({
   logo: {
     width: 22,
     height: 22,
+  },
+  footerNote: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#8E8E93',
+    marginTop: 12,
+  },
+  footerNoteDark: {
+    color: '#94A3B8',
   },
 });
