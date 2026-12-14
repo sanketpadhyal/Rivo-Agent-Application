@@ -62,6 +62,7 @@ export default function ChatModelPage({
   const isDark = useColorScheme() === 'dark';
   const { width } = useWindowDimensions();
   const [showDownload, setShowDownload] = useState(false);
+  const [hasInstalledModel, setHasInstalledModel] = useState(false);
   const [showBlurredLayer, setShowBlurredLayer] = useState(true);
 
   const focusAnim = useRef(new Animated.Value(0)).current;
@@ -218,11 +219,19 @@ export default function ChatModelPage({
           >
             <UniversalButton
               onPress={onNext}
+              disabled={!hasInstalledModel}
               accessibilityRole="button"
+              accessibilityState={{ disabled: !hasInstalledModel }}
               pressedScale={0.94}
               style={styles.doneButton}
             >
-              <Text style={[styles.doneText, isDark && styles.doneTextDark]}>
+              <Text
+                style={[
+                  styles.doneText,
+                  isDark && styles.doneTextDark,
+                  !hasInstalledModel && styles.doneTextDisabled,
+                ]}
+              >
                 Done
               </Text>
             </UniversalButton>
@@ -369,7 +378,10 @@ export default function ChatModelPage({
           pointerEvents={showDownload ? 'auto' : 'none'}
           style={styles.stageLayer}
         >
-          <ChatModelDownload visible={showDownload} />
+          <ChatModelDownload
+            visible={showDownload}
+            onInstalledChange={setHasInstalledModel}
+          />
         </View>
       </View>
     </View>
@@ -427,6 +439,9 @@ const styles = StyleSheet.create({
   },
   doneTextDark: {
     color: '#0A84FF',
+  },
+  doneTextDisabled: {
+    opacity: 0.3,
   },
   floatingIconWrap: {
     position: 'absolute',

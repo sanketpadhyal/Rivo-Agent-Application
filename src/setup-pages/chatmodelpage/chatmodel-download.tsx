@@ -172,10 +172,12 @@ export const CHAT_MODELS: ChatModelItem[] = [
 
 interface ChatModelDownloadProps {
   visible: boolean;
+  onInstalledChange?: (hasInstalled: boolean) => void;
 }
 
 export default function ChatModelDownload({
   visible,
+  onInstalledChange,
 }: ChatModelDownloadProps) {
   const isDark = useColorScheme() === 'dark';
   const [query, setQuery] = useState('');
@@ -215,6 +217,10 @@ export default function ChatModelDownload({
       if (downloadTimerRef.current) clearTimeout(downloadTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    onInstalledChange?.(downloadedIds.length > 0);
+  }, [downloadedIds.length, onInstalledChange]);
 
   const filteredModels = useMemo(() => {
     const q = query.trim().toLowerCase();
