@@ -23,7 +23,7 @@ import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
 import ModelInfoView, { type ModelDetailData } from './model-info-view';
 
-const STORAGE_KEY = 'rivo_downloaded_chat_models';
+const STORAGE_KEY = 'rivo_downloaded_chat_models_v2';
 const ACTIVE_MODEL_KEY = 'rivo_selected_chat_model';
 const CUSTOM_MODELS_KEY = 'rivo_custom_chat_models';
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
