@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
+  type ImageSourcePropType,
   ScrollView,
   StyleSheet,
   Text,
@@ -26,6 +27,8 @@ interface SetupShellProps extends SetupPageProps {
   title: string;
   subtitle: string;
   icon?: React.ReactNode;
+  iconSource?: ImageSourcePropType;
+  iconLabel?: string;
   children?: React.ReactNode;
   ctaLabel?: string;
   nextDisabled?: boolean;
@@ -124,6 +127,8 @@ export default function SetupShell({
   title,
   subtitle,
   icon,
+  iconSource,
+  iconLabel,
   children,
   ctaLabel,
   nextDisabled = false,
@@ -221,7 +226,7 @@ export default function SetupShell({
             <View style={styles.heroLogoBox}>
               {showBlurredLayer ? (
                 <Animated.Image
-                  source={require('../assets/rivo.png')}
+                  source={iconSource ?? require('../assets/rivo.png')}
                   blurRadius={20}
                   accessibilityElementsHidden
                   importantForAccessibility="no"
@@ -237,8 +242,8 @@ export default function SetupShell({
                 />
               ) : null}
               <Animated.Image
-                source={require('../assets/rivo.png')}
-                accessibilityLabel="Rivo"
+                source={iconSource ?? require('../assets/rivo.png')}
+                accessibilityLabel={iconLabel ?? 'Rivo'}
                 style={[
                   styles.heroLogo,
                   {
