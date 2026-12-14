@@ -37,15 +37,20 @@ export interface ChatModelItem {
 
 type ProviderFilter = 'all' | 'google' | 'meta' | 'mistral' | 'qwen' | 'huggingface';
 
+const ALL_STACK_LOGOS = [
+  require('../../assets/model-logos/mistral.png'),
+  require('../../assets/model-logos/meta.png'),
+  require('../../assets/Google_Favicon_2025.svg.webp'),
+] as const;
+
 const PROVIDER_FILTERS: {
   key: ProviderFilter;
   label: string;
-  logo: ReturnType<typeof require>;
+  logo?: ReturnType<typeof require>;
 }[] = [
   {
     key: 'all',
     label: 'All',
-    logo: require('../../assets/rivo.png'),
   },
   {
     key: 'google',
@@ -460,12 +465,40 @@ export default function ChatModelDownload({
                 selected && (isDark ? styles.filterPillActiveDark : styles.filterPillActive),
               ]}
             >
-              <Image
-                source={item.logo}
-                accessibilityElementsHidden
-                style={styles.filterLogo}
-                resizeMode="contain"
-              />
+              {item.key === 'all' ? (
+                <View style={styles.allLogoStack}>
+                  {ALL_STACK_LOGOS.map((stackLogo, stackIndex) => (
+                    <View
+                      key={stackIndex}
+                      style={[
+                        styles.stackCircle,
+                        {
+                          marginLeft: stackIndex === 0 ? 0 : -6,
+                          zIndex: stackIndex + 1,
+                          backgroundColor: isDark ? '#19282D' : '#FFFFFF',
+                          borderColor: selected
+                            ? (isDark ? '#132C47' : '#EAF3FF')
+                            : (isDark ? '#19282D' : '#F4F5F7'),
+                        },
+                      ]}
+                    >
+                      <Image
+                        source={stackLogo}
+                        accessibilityElementsHidden
+                        style={styles.stackLogo}
+                        resizeMode="contain"
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Image
+                  source={item.logo}
+                  accessibilityElementsHidden
+                  style={styles.filterLogo}
+                  resizeMode="contain"
+                />
+              )}
               <Text
                 style={[
                   styles.filterText,
@@ -721,6 +754,23 @@ const styles = StyleSheet.create({
   filterLogo: {
     width: 16,
     height: 16,
+  },
+  allLogoStack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stackCircle: {
+    width: 17,
+    height: 17,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  stackLogo: {
+    width: 12,
+    height: 12,
   },
   filterText: {
     fontSize: 13,
