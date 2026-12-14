@@ -193,11 +193,31 @@ export default function ModelInfoView({
           </Text>
 
           <View style={[styles.deviceNote, isDark && styles.deviceNoteDark]}>
-            <Text style={[styles.deviceNoteTitle, isDark && styles.titleDark]}>
-              {model.phoneName}
-            </Text>
+            <View style={styles.deviceNoteHeader}>
+              <View
+                style={[
+                  styles.statusDot,
+                  {
+                    backgroundColor:
+                      model.compatTier === 'perfect'
+                        ? '#16A34A'
+                        : model.compatTier === 'tight'
+                          ? '#D97706'
+                          : '#DC2626',
+                  },
+                ]}
+              />
+              <Text
+                numberOfLines={1}
+                style={[styles.deviceNoteTitle, isDark && styles.titleDark]}
+              >
+                {model.phoneName}
+              </Text>
+            </View>
             <Text style={[styles.deviceNoteText, isDark && styles.mutedDark]}>
-              {model.compatDetail}
+              {model.compatTier === 'perfect'
+                ? `Runs smoothly on this device · ${model.responseTime} (${model.firstToken} first token)`
+                : model.compatDetail}
             </Text>
           </View>
 
@@ -280,7 +300,7 @@ const styles = StyleSheet.create({
   hero: {
     alignItems: 'center',
     paddingTop: 6,
-    paddingBottom: 18,
+    paddingBottom: 12,
   },
   bridgeWrap: {
     width: BRIDGE_WIDTH,
@@ -405,24 +425,39 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: '#8E8E93',
     textAlign: 'center',
-    marginTop: 10,
+    marginTop: 2,
+    marginBottom: 14,
     paddingHorizontal: 12,
   },
   deviceNote: {
     borderRadius: 16,
     backgroundColor: '#F4F5F7',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(15, 23, 42, 0.08)',
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginBottom: 16,
   },
   deviceNoteDark: {
     backgroundColor: '#19282D',
+    borderColor: 'rgba(255, 255, 255, 0.09)',
+  },
+  deviceNoteHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 3,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   deviceNoteTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     color: '#000000',
-    marginBottom: 2,
+    flexShrink: 1,
   },
   deviceNoteText: {
     fontSize: 13,
