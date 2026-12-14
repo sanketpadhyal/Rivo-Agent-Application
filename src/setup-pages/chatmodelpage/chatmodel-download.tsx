@@ -188,10 +188,16 @@ export default function ChatModelDownload({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const inputRef = useRef<TextInput>(null);
+  const listRef = useRef<ScrollView>(null);
+  const filterScrollRef = useRef<ScrollView>(null);
   const enterAnim = useRef(new Animated.Value(0)).current;
   const downloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (visible) {
+      listRef.current?.scrollTo({ y: 0, animated: false });
+      filterScrollRef.current?.scrollTo({ x: 0, animated: false });
+    }
     Animated.timing(enterAnim, {
       toValue: visible ? 1 : 0,
       duration: 280,
@@ -349,6 +355,7 @@ export default function ChatModelDownload({
       </Pressable>
 
       <ScrollView
+        ref={filterScrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.filterScroll}
@@ -360,7 +367,10 @@ export default function ChatModelDownload({
           return (
             <UniversalButton
               key={item.key}
-              onPress={() => setProvider(item.key)}
+              onPress={() => {
+                setProvider(item.key);
+                listRef.current?.scrollTo({ y: 0, animated: false });
+              }}
               accessibilityRole="button"
               pressedScale={0.95}
               style={[
@@ -384,6 +394,7 @@ export default function ChatModelDownload({
       </ScrollView>
 
       <ScrollView
+        ref={listRef}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
