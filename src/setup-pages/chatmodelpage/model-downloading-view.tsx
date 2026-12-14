@@ -44,7 +44,7 @@ const HF_REPO_MAP: Record<string, string> = {
   'llama-3.2-1b': 'bartowski/Llama-3.2-1B-Instruct-GGUF',
   'llama-3.2-3b': 'bartowski/Llama-3.2-3B-Instruct-GGUF',
   'llama-3.1-8b': 'bartowski/Meta-Llama-3.1-8B-Instruct-GGUF',
-  'ministral-3b': 'bartowski/Ministral-3B-Instruct-GGUF',
+  'ministral-3b': 'bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF',
   'mistral-7b-v0.3': 'bartowski/Mistral-7B-Instruct-v0.3-GGUF',
   'mathstral-7b': 'bartowski/mathstral-7B-v0.1-GGUF',
   'qwen-3.5-0.8b': 'Qwen/Qwen2.5-0.5B-Instruct-GGUF',
@@ -58,7 +58,7 @@ const HF_REPO_MAP: Record<string, string> = {
   'phi-3.5-mini': 'bartowski/Phi-3.5-mini-instruct-GGUF',
   'smollm2-360m': 'bartowski/SmolLM2-360M-Instruct-GGUF',
   'smollm2-1.7b': 'bartowski/SmolLM2-1.7B-Instruct-GGUF',
-  'smollm3-3b': 'bartowski/SmolLM3-3B-GGUF',
+  'smollm3-3b': 'bartowski/HuggingFaceTB_SmolLM3-3B-GGUF',
 };
 
 function parseTotalMb(size: string): number {
@@ -134,6 +134,47 @@ export default function ModelDownloadingView({
   }, [model.id, enterAnim, blurAnim]);
 
   useEffect(() => {
+    let active = true;
+    if (!isDownloaded || !RivoModelDownloader?.isDownloaded) return;
+    AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY)
+      .then(async (raw) => {
+        if (!active) return;
+        const map = raw
+          ? (JSON.parse(raw) as Record<
+              string,
+              { filename?: string; sizeBytes?: number }
+            >)
+          : {};
+        const entry = map[model.id];
+        if (!entry?.filename) {
+          setStage('idle');
+          setProgress(0);
+          return;
+        }
+        const check = await RivoModelDownloader.isDownloaded(
+          entry.filename,
+          entry.sizeBytes ?? 0,
+        );
+        if (!active) return;
+        if (check.exists) {
+          setResolvedFile(entry.filename);
+          if (check.sizeBytes > 0) {
+            setTotalMb(Math.max(1, check.sizeBytes / (1024 * 1024)));
+          }
+          setStage('done');
+          setProgress(100);
+        } else {
+          setStage('idle');
+          setProgress(0);
+        }
+      })
+      .catch(() => { });
+    return () => {
+      active = false;
+    };
+  }, [isDownloaded, model.id]);
+
+  useEffect(() => {
     if (!RivoModelDownloader) return;
     const emitter = new NativeEventEmitter(NativeModules.RivoModelDownloader);
     const sub = emitter.addListener(
@@ -189,7 +230,7 @@ export default function ModelDownloadingView({
 
     try {
       const treeRes = await fetch(
-        `https://huggingface.co/api/models/${hfRepo}/tree/main`,
+        `https://huggingface.co/api/models/${hfRepo}/tree/main?recursive=true`,
         { signal: controller.signal },
       );
       if (!treeRes.ok) {
@@ -197,9 +238,19 @@ export default function ModelDownloadingView({
       }
       const files = (await treeRes.json()) as { path?: string; size?: number }[];
       const ggufs = files.filter((f) => f.path?.toLowerCase().endsWith('.gguf'));
+      const exactPrefix = `hf-${hfRepo}/`;
+      const exactPath = model.id.startsWith(exactPrefix)
+        ? model.id.slice(exactPrefix.length)
+        : '';
+      const hasSpecificQuant =
+        Boolean(model.quant) && model.quant.toUpperCase() !== 'GGUF';
       const picked =
-        ggufs.find((f) => new RegExp(model.quant, 'i').test(f.path || '')) ||
+        (exactPath ? ggufs.find((f) => f.path === exactPath) : undefined) ||
+        (hasSpecificQuant
+          ? ggufs.find((f) => new RegExp(model.quant, 'i').test(f.path || ''))
+          : undefined) ||
         ggufs.find((f) => /q4_k_m/i.test(f.path || '')) ||
+        ggufs.find((f) => /q4_k_s|q4_0|q5_k_m/i.test(f.path || '')) ||
         ggufs[0];
 
       if (!picked?.path) {

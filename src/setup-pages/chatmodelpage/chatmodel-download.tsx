@@ -27,6 +27,7 @@ import ModelInfoView, { type ModelDetailData } from './model-info-view';
 const STORAGE_KEY = 'rivo_downloaded_chat_models_v2';
 const ACTIVE_MODEL_KEY = 'rivo_selected_chat_model';
 const CUSTOM_MODELS_KEY = 'rivo_custom_chat_models';
+const MODEL_FILES_STORAGE_KEY = '@rivo_downloaded_model_files';
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
 
 export interface ChatModelItem {
@@ -723,12 +724,50 @@ export default function ChatModelDownload({
             AsyncStorage.getItem(STORAGE_KEY),
             AsyncStorage.getItem(ACTIVE_MODEL_KEY),
             AsyncStorage.getItem(CUSTOM_MODELS_KEY),
+            AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY),
         ])
-            .then(([rawList, rawActive, rawCustom]) => {
+            .then(async ([rawList, rawActive, rawCustom, rawFiles]) => {
                 if (!mounted) return;
                 if (rawList) {
                     const parsed = JSON.parse(rawList);
-                    if (Array.isArray(parsed)) setDownloadedIds(parsed);
+                    if (Array.isArray(parsed)) {
+                        const downloader = NativeModules.RivoModelDownloader as
+                            | {
+                                isDownloaded?: (
+                                    filename: string,
+                                    expectedBytes: number,
+                                ) => Promise<{ exists: boolean }>;
+                            }
+                            | undefined;
+                        const fileMap = rawFiles
+                            ? (JSON.parse(rawFiles) as Record<
+                                string,
+                                { filename?: string; sizeBytes?: number }
+                            >)
+                            : {};
+                        if (downloader?.isDownloaded) {
+                            const verified: string[] = [];
+                            for (const id of parsed) {
+                                const meta = fileMap[id];
+                                if (!meta?.filename) continue;
+                                try {
+                                    const res = await downloader.isDownloaded(
+                                        meta.filename,
+                                        meta.sizeBytes ?? 0,
+                                    );
+                                    if (res.exists) verified.push(id);
+                                } catch {
+                                }
+                            }
+                            if (!mounted) return;
+                            setDownloadedIds(verified);
+                            if (verified.length !== parsed.length) {
+                                AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(verified)).catch(() => { });
+                            }
+                        } else {
+                            setDownloadedIds(parsed);
+                        }
+                    }
                 }
                 if (rawActive) setActiveId(rawActive);
                 if (rawCustom) {
@@ -829,7 +868,7 @@ export default function ChatModelDownload({
                         fetch(`https://huggingface.co/api/models/${directRepo}`, {
                             signal: controller.signal,
                         }),
-                        fetch(`https://huggingface.co/api/models/${directRepo}/tree/main`, {
+                        fetch(`https://huggingface.co/api/models/${directRepo}/tree/main?recursive=true`, {
                             signal: controller.signal,
                         }),
                     ]);
@@ -1014,7 +1053,7 @@ export default function ChatModelDownload({
                 const repo = item.summary;
                 const [metaRes, treeRes] = await Promise.all([
                     fetch(`https://huggingface.co/api/models/${repo}`),
-                    fetch(`https://huggingface.co/api/models/${repo}/tree/main`),
+                    fetch(`https://huggingface.co/api/models/${repo}/tree/main?recursive=true`),
                 ]);
                 if (metaRes.ok) {
                     const meta = (await metaRes.json()) as {
