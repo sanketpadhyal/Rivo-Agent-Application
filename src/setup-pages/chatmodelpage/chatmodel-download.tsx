@@ -1676,66 +1676,127 @@ export default function ChatModelDownload({
                         </Text>
                     ) : (
                         <AppleCard>
-                            {hfResults.map((hf, index) => {
-                                const imported = downloadedIds.includes(`hf-${hf.id}`);
-                                return (
-                                    <View key={hf.id}>
-                                        <View style={styles.modelRow}>
-                                            <View style={[styles.logoTile, { backgroundColor: tileBg }]}>
-                                                <Image
-                                                    source={require('../../assets/hugging-face.png')}
-                                                    accessibilityElementsHidden
-                                                    style={styles.logo}
-                                                    resizeMode="contain"
-                                                />
-                                            </View>
-                                            <View style={styles.modelInfo}>
-                                                <Text
-                                                    numberOfLines={1}
-                                                    style={[styles.modelName, isDark && styles.titleDark]}
-                                                >
-                                                    {hf.name}
-                                                </Text>
-                                                <Text
-                                                    numberOfLines={1}
-                                                    style={[styles.modelMeta, isDark && styles.mutedDark]}
-                                                >
-                                                    {hf.quant} · {hf.size} · ↓ {hf.downloads} · ♥ {hf.likes}
-                                                </Text>
-                                                <Text
-                                                    numberOfLines={1}
-                                                    style={[styles.modelSummary, isDark && styles.mutedDark]}
-                                                >
-                                                    {hf.repo}
-                                                </Text>
-                                            </View>
-                                            <UniversalButton
-                                                onPress={() => handleImportHfItem(hf)}
-                                                accessibilityRole="button"
-                                                pressedScale={0.93}
-                                                style={[
-                                                    styles.actionBtn,
-                                                    isDark && styles.actionBtnDark,
-                                                    imported && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
-                                                ]}
-                                            >
-                                                <Text
+                            {hfResults
+                                .map((hf) => ({
+                                    hf,
+                                    hfCompat: getModelCompatibility(
+                                        {
+                                            id: hf.id,
+                                            name: hf.name,
+                                            company: hf.repo.split('/')[0] || 'Hugging Face',
+                                            providerKey: 'huggingface',
+                                            params: hf.quant,
+                                            quant: hf.quant,
+                                            size: hf.size,
+                                            downloads: hf.downloads,
+                                            summary: hf.repo,
+                                            logo: require('../../assets/hugging-face.png'),
+                                        },
+                                        deviceSpecs,
+                                    ),
+                                }))
+                                .sort((a, b) => {
+                                    const rank: Record<CompatTier, number> = {
+                                        perfect: 0,
+                                        tight: 1,
+                                        incompatible: 2,
+                                    };
+                                    return rank[a.hfCompat.tier] - rank[b.hfCompat.tier];
+                                })
+                                .map(({ hf, hfCompat }, index) => {
+                                    const added = customModels.some((m) => m.id === `hf-${hf.id}`);
+                                    const hfIncompatible = hfCompat.tier === 'incompatible' && !added;
+                                    return (
+                                        <View key={hf.id}>
+                                            <View style={[styles.modelRow, hfIncompatible && styles.modelRowFaded]}>
+                                                <View style={[styles.logoTile, { backgroundColor: tileBg }]}>
+                                                    <Image
+                                                        source={require('../../assets/hugging-face.png')}
+                                                        accessibilityElementsHidden
+                                                        style={styles.logo}
+                                                        resizeMode="contain"
+                                                    />
+                                                </View>
+                                                <View style={styles.modelInfo}>
+                                                    <View style={styles.nameRow}>
+                                                        <Text
+                                                            numberOfLines={1}
+                                                            style={[styles.modelName, isDark && styles.titleDark]}
+                                                        >
+                                                            {hf.name}
+                                                        </Text>
+                                                        {hfCompat.tier === 'tight' ? (
+                                                            <View
+                                                                style={[
+                                                                    styles.tightBadge,
+                                                                    isDark && styles.tightBadgeDark,
+                                                                ]}
+                                                            >
+                                                                <Text
+                                                                    style={[
+                                                                        styles.tightBadgeText,
+                                                                        isDark && styles.tightBadgeTextDark,
+                                                                    ]}
+                                                                >
+                                                                    Heavy
+                                                                </Text>
+                                                            </View>
+                                                        ) : null}
+                                                    </View>
+                                                    <Text
+                                                        numberOfLines={1}
+                                                        style={[styles.modelMeta, isDark && styles.mutedDark]}
+                                                    >
+                                                        {hf.quant} · {hf.size} · ↓ {hf.downloads} · ♥ {hf.likes}
+                                                    </Text>
+                                                    <Text
+                                                        numberOfLines={1}
+                                                        style={[
+                                                            styles.modelSummary,
+                                                            isDark && styles.mutedDark,
+                                                            hfIncompatible && styles.incompatibleDetail,
+                                                        ]}
+                                                    >
+                                                        {hfIncompatible || hfCompat.tier === 'tight'
+                                                            ? hfCompat.detail
+                                                            : hf.repo}
+                                                    </Text>
+                                                </View>
+                                                <UniversalButton
+                                                    onPress={() => handleImportHfItem(hf)}
+                                                    disabled={hfIncompatible}
+                                                    accessibilityRole="button"
+                                                    pressedScale={0.93}
                                                     style={[
-                                                        styles.actionText,
-                                                        isDark && styles.actionTextDark,
-                                                        imported && styles.actionTextSelected,
+                                                        styles.actionBtn,
+                                                        isDark && styles.actionBtnDark,
+                                                        hfIncompatible && (isDark ? styles.actionBtnDisabledDark : styles.actionBtnDisabled),
+                                                        added && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
                                                     ]}
                                                 >
-                                                    {imported ? 'Added' : 'Import'}
-                                                </Text>
-                                            </UniversalButton>
+                                                    {hfIncompatible ? (
+                                                        <Text style={[styles.actionTextDisabled, isDark && styles.mutedDark]}>
+                                                            {hfCompat.pillLabel}
+                                                        </Text>
+                                                    ) : (
+                                                        <Text
+                                                            style={[
+                                                                styles.actionText,
+                                                                isDark && styles.actionTextDark,
+                                                                added && styles.actionTextSelected,
+                                                            ]}
+                                                        >
+                                                            {added ? 'Added' : 'Import'}
+                                                        </Text>
+                                                    )}
+                                                </UniversalButton>
+                                            </View>
+                                            {index < hfResults.length - 1 ? (
+                                                <View style={[styles.divider, isDark && styles.dividerDark]} />
+                                            ) : null}
                                         </View>
-                                        {index < hfResults.length - 1 ? (
-                                            <View style={[styles.divider, isDark && styles.dividerDark]} />
-                                        ) : null}
-                                    </View>
-                                );
-                            })}
+                                    );
+                                })}
                         </AppleCard>
                     )}
                 </View>
