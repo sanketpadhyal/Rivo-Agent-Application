@@ -168,7 +168,7 @@ export default function ChatModelPage({
     });
     const iconTranslateY = stageAnim.interpolate({
         inputRange: [0, 1, 2],
-        outputRange: [0, -100, 60.8],
+        outputRange: [0, -100, 28.8],
     });
     const iconDockScale = stageAnim.interpolate({
         inputRange: [0, 1, 2],
