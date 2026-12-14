@@ -316,13 +316,9 @@ export default function ModelInfoView({
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
-          stickyHeaderIndices={[1]}
+          stickyHeaderIndices={[0]}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={[styles.summary, isDark && styles.mutedDark]}>
-            {model.summary}
-          </Text>
-
           <View
             style={[
               styles.stickyDeviceWrap,
@@ -571,15 +567,6 @@ const styles = StyleSheet.create({
   compatPillText: {
     fontSize: 12,
     fontWeight: '700',
-  },
-  summary: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#8E8E93',
-    textAlign: 'center',
-    marginTop: 2,
-    marginBottom: 14,
-    paddingHorizontal: 12,
   },
   stickyDeviceWrap: {
     paddingBottom: 14,
