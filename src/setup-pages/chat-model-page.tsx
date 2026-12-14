@@ -46,6 +46,6 @@ const styles = StyleSheet.create({
   illustrationWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -6,
+    marginTop: 22,
   },
 });
