@@ -10,6 +10,7 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
+import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
@@ -57,28 +58,7 @@ export default function ModelInfoView({
   const [isEntering, setIsEntering] = useState(SUPPORTS_BLUR);
   const enterAnim = useRef(new Animated.Value(0)).current;
   const blurAnim = useRef(new Animated.Value(0)).current;
-  const livePulse = useRef(new Animated.Value(0.45)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(livePulse, {
-          toValue: 1,
-          duration: 850,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(livePulse, {
-          toValue: 0.45,
-          duration: 850,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [livePulse]);
+  const stampAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     enterAnim.setValue(0);
@@ -88,6 +68,17 @@ export default function ModelInfoView({
       easing: Easing.bezier(0.22, 1, 0.36, 1),
       useNativeDriver: true,
     }).start();
+
+    stampAnim.setValue(0);
+    Animated.sequence([
+      Animated.delay(190),
+      Animated.spring(stampAnim, {
+        toValue: 1,
+        tension: 190,
+        friction: 11,
+        useNativeDriver: true,
+      }),
+    ]).start();
 
     if (SUPPORTS_BLUR) {
       blurAnim.setValue(0);
@@ -101,7 +92,20 @@ export default function ModelInfoView({
         if (finished) setIsEntering(false);
       });
     }
-  }, [model.id, enterAnim, blurAnim]);
+  }, [model.id, enterAnim, blurAnim, stampAnim]);
+
+  const stampScale = stampAnim.interpolate({
+    inputRange: [0, 0.65, 1],
+    outputRange: [2.7, 0.92, 1],
+  });
+  const stampRotate = stampAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['-28deg', '-12deg'],
+  });
+  const stampOpacity = stampAnim.interpolate({
+    inputRange: [0, 0.25, 1],
+    outputRange: [0, 0.95, 0.92],
+  });
 
   const translateY = enterAnim.interpolate({
     inputRange: [0, 1],
@@ -147,43 +151,124 @@ export default function ModelInfoView({
         ]}
       >
         <View style={styles.hero}>
-          <View
+          <Animated.View
+            pointerEvents="none"
             style={[
-              styles.liveStamp,
-              model.compatTier === 'perfect'
-                ? (isDark ? styles.compatGoodDark : styles.compatGood)
-                : model.compatTier === 'tight'
-                  ? (isDark ? styles.compatTightDark : styles.compatTight)
-                  : (isDark ? styles.compatBadDark : styles.compatBad),
+              styles.stampWrap,
+              {
+                opacity: stampOpacity,
+                transform: [{ scale: stampScale }, { rotate: stampRotate }],
+              },
             ]}
           >
-            <Animated.View
-              style={[
-                styles.liveDot,
-                {
-                  opacity: livePulse,
-                  backgroundColor:
-                    model.compatTier === 'perfect'
-                      ? (isDark ? '#4ADE80' : '#16A34A')
-                      : model.compatTier === 'tight'
-                        ? (isDark ? '#FBBF24' : '#D97706')
-                        : (isDark ? '#F87171' : '#DC2626'),
-                },
-              ]}
-            />
-            <Text
-              style={[
-                styles.compatPillText,
+            {(() => {
+              const stampColor =
                 model.compatTier === 'perfect'
-                  ? (isDark ? styles.compatGoodTextDark : styles.compatGoodText)
+                  ? (isDark ? '#22C55E' : '#16A34A')
                   : model.compatTier === 'tight'
-                    ? (isDark ? styles.compatTightTextDark : styles.compatTightText)
-                    : (isDark ? styles.compatBadTextDark : styles.compatBadText),
-              ]}
-            >
-              {model.compatLabel}
-            </Text>
-          </View>
+                    ? (isDark ? '#F59E0B' : '#D97706')
+                    : (isDark ? '#EF4444' : '#DC2626');
+              const bannerText =
+                model.compatTier === 'perfect'
+                  ? 'WORKS GREAT'
+                  : model.compatTier === 'tight'
+                    ? 'TIGHT FIT'
+                    : 'TOO HEAVY';
+              const topArcText =
+                model.compatTier === 'perfect' ? 'VERIFIED' : 'CHECKED';
+              return (
+                <Svg width={78} height={78} viewBox="0 0 100 100" accessible={false}>
+                  <Circle
+                    cx={50}
+                    cy={50}
+                    r={45}
+                    fill="none"
+                    stroke={stampColor}
+                    strokeWidth={3.2}
+                  />
+                  <Circle
+                    cx={50}
+                    cy={50}
+                    r={40}
+                    fill="none"
+                    stroke={stampColor}
+                    strokeWidth={1.2}
+                    strokeDasharray="3 2"
+                  />
+                  <Circle
+                    cx={50}
+                    cy={50}
+                    r={25}
+                    fill="none"
+                    stroke={stampColor}
+                    strokeWidth={1.3}
+                  />
+                  <SvgText
+                    x={50}
+                    y={23}
+                    fill={stampColor}
+                    fontSize={9}
+                    fontWeight="800"
+                    letterSpacing={1}
+                    textAnchor="middle"
+                  >
+                    {topArcText}
+                  </SvgText>
+                  <SvgText
+                    x={50}
+                    y={84}
+                    fill={stampColor}
+                    fontSize={8.5}
+                    fontWeight="800"
+                    letterSpacing={1.2}
+                    textAnchor="middle"
+                  >
+                    RIVO AI
+                  </SvgText>
+                  <Path
+                    d="M23 35l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4Z"
+                    fill={stampColor}
+                  />
+                  <Path
+                    d="M77 35l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4Z"
+                    fill={stampColor}
+                  />
+                  <G>
+                    <Rect
+                      x={4}
+                      y={39}
+                      width={92}
+                      height={22}
+                      rx={3.5}
+                      fill={stampColor}
+                    />
+                    <Rect
+                      x={6.5}
+                      y={41.5}
+                      width={87}
+                      height={17}
+                      rx={2}
+                      fill="none"
+                      stroke={isDark ? '#131F22' : '#FFFFFF'}
+                      strokeWidth={1}
+                      opacity={0.45}
+                    />
+                    <SvgText
+                      x={50}
+                      y={53.8}
+                      fill={isDark ? '#0B1416' : '#FFFFFF'}
+                      fontSize={bannerText.length > 9 ? 10.2 : 11.5}
+                      fontWeight="900"
+                      letterSpacing={0.6}
+                      textAnchor="middle"
+                    >
+                      {bannerText}
+                    </SvgText>
+                  </G>
+                </Svg>
+              );
+            })()}
+          </Animated.View>
 
           <View style={styles.bridgeWrap}>
             <Image
@@ -441,27 +526,11 @@ const styles = StyleSheet.create({
   reasonPillTextDark: {
     color: '#C084FC',
   },
-  compatPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  liveStamp: {
+  stampWrap: {
     position: 'absolute',
     right: 0,
-    top: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    zIndex: 2,
-  },
-  liveDot: {
-    width: 6.5,
-    height: 6.5,
-    borderRadius: 3.5,
+    top: 2,
+    zIndex: 4,
   },
   compatGood: {
     backgroundColor: '#DCFCE7',
