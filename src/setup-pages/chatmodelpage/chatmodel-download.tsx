@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -186,6 +187,7 @@ export default function ChatModelDownload({
   const [downloadedIds, setDownloadedIds] = useState<string[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const inputRef = useRef<TextInput>(null);
   const enterAnim = useRef(new Animated.Value(0)).current;
   const downloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -289,7 +291,8 @@ export default function ChatModelDownload({
         Pick a local GGUF model to run offline on your phone.
       </Text>
 
-      <View
+      <Pressable
+        onPress={() => inputRef.current?.focus()}
         style={[
           styles.searchBox,
           isDark && styles.searchBoxDark,
@@ -311,6 +314,7 @@ export default function ChatModelDownload({
           />
         </Svg>
         <TextInput
+          ref={inputRef}
           value={query}
           onChangeText={setQuery}
           onFocus={() => setSearchFocused(true)}
@@ -319,6 +323,7 @@ export default function ChatModelDownload({
           placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
           selectionColor={isDark ? '#0A84FF' : '#007AFF'}
           returnKeyType="search"
+          blurOnSubmit={false}
           autoCorrect={false}
           autoCapitalize="none"
           style={[styles.searchInput, isDark && styles.titleDark]}
@@ -341,7 +346,7 @@ export default function ChatModelDownload({
             </Svg>
           </UniversalButton>
         ) : null}
-      </View>
+      </Pressable>
 
       <ScrollView
         horizontal
@@ -531,7 +536,7 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 999,
     backgroundColor: '#F4F5F7',
-    borderWidth: 1,
+    borderWidth: 1.2,
     borderColor: 'rgba(15, 23, 42, 0.08)',
     paddingHorizontal: 14,
     flexDirection: 'row',
@@ -546,11 +551,6 @@ const styles = StyleSheet.create({
   searchBoxFocused: {
     backgroundColor: '#FFFFFF',
     borderColor: '#007AFF',
-    shadowColor: '#007AFF',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 2,
   },
   searchBoxFocusedDark: {
     backgroundColor: '#1E3036',

@@ -4,6 +4,7 @@ import {
     BackHandler,
     Easing,
     Image,
+    Keyboard,
     Platform,
     ScrollView,
     StyleSheet,
@@ -90,6 +91,7 @@ export default function ChatModelPage({
     }, [stageAnim]);
 
     const closeDownload = useCallback(() => {
+        Keyboard.dismiss();
         setShowDownload(false);
         Animated.timing(stageAnim, {
             toValue: 0,
@@ -300,6 +302,7 @@ export default function ChatModelPage({
                         style={styles.scroll}
                         contentContainerStyle={styles.scrollContent}
                         showsVerticalScrollIndicator={false}
+                        keyboardShouldPersistTaps="handled"
                     >
                         <View style={styles.heroSpacer} />
                         <Animated.View
