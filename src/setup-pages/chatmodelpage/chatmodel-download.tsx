@@ -379,14 +379,30 @@ export default function ChatModelDownload({
           isEntering && SUPPORTS_BLUR && { filter: [{ blur: enterBlur }] },
         ]}
       >
-        <Text style={[styles.title, isDark && styles.titleDark]}>
-        Download Chat Model
-      </Text>
-      <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-        Pick a local GGUF model to run offline on your phone.
-      </Text>
+        <ScrollView
+          ref={listRef}
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          stickyHeaderIndices={[1]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View>
+            <Text style={[styles.title, isDark && styles.titleDark]}>
+              Download Chat Model
+            </Text>
+            <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
+              Pick a local GGUF model to run offline on your phone.
+            </Text>
+          </View>
 
-      <Pressable
+          <View
+            style={[
+              styles.stickyControls,
+              { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
+            ]}
+          >
+            <Pressable
         onPress={() => inputRef.current?.focus()}
         style={[
           styles.searchBox,
@@ -512,23 +528,18 @@ export default function ChatModelDownload({
           );
         })}
       </ScrollView>
+          </View>
 
       <Animated.View
-        style={[
-          styles.list,
-          isFiltering && {
-            opacity: resultsOpacity,
-            filter: SUPPORTS_BLUR ? [{ blur: resultsBlur }] : undefined,
-          },
-        ]}
+        style={
+          isFiltering
+            ? {
+                opacity: resultsOpacity,
+                filter: SUPPORTS_BLUR ? [{ blur: resultsBlur }] : undefined,
+              }
+            : undefined
+        }
       >
-        <ScrollView
-          ref={listRef}
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
         {filteredModels.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Text style={[styles.emptyTitle, isDark && styles.titleDark]}>
@@ -643,8 +654,8 @@ export default function ChatModelDownload({
             })}
           </AppleCard>
         )}
-        </ScrollView>
       </Animated.View>
+        </ScrollView>
       </Animated.View>
     </Animated.View>
   );
@@ -657,6 +668,10 @@ const styles = StyleSheet.create({
   },
   blurWrap: {
     flex: 1,
+  },
+  stickyControls: {
+    paddingTop: 4,
+    paddingBottom: 8,
   },
   title: {
     fontSize: 25,
@@ -721,7 +736,6 @@ const styles = StyleSheet.create({
   },
   filterScroll: {
     flexGrow: 0,
-    marginBottom: 12,
   },
   filterContent: {
     gap: 8,
