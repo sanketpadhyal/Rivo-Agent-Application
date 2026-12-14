@@ -281,7 +281,7 @@ export default function ModelInfoView({
               <Image
                 source={require('../../assets/rivo.png')}
                 accessibilityLabel="Rivo"
-                style={styles.holeLogo}
+                style={styles.rivoHoleLogo}
                 resizeMode="contain"
               />
             </View>
@@ -450,15 +450,14 @@ const styles = StyleSheet.create({
   },
   topHoleLogoWrap: {
     position: 'absolute',
-    left: BRIDGE_WIDTH / 2 - 20,
-    top: 27.2,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    left: BRIDGE_WIDTH / 2 - 22,
+    top: 24.2,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
   rightHoleLogoWrap: {
     position: 'absolute',
@@ -478,6 +477,10 @@ const styles = StyleSheet.create({
   holeLogo: {
     width: 32,
     height: 32,
+  },
+  rivoHoleLogo: {
+    width: 56,
+    height: 56,
   },
   name: {
     fontSize: 22,
