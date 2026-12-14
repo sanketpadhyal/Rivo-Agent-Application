@@ -1,9 +1,13 @@
 import React from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import SetupShell, { type SetupPageProps } from './setup-shell';
 
 export default function ChatModelPage(props: SetupPageProps) {
+  const { height } = useWindowDimensions();
+  const illustrationHeight = Math.min(310, Math.max(190, Math.round(height * 0.35)));
+  const illustrationWidth = Math.round(illustrationHeight * (642 / 966));
+
   return (
     <SetupShell
       {...props}
@@ -30,7 +34,7 @@ export default function ChatModelPage(props: SetupPageProps) {
         <Image
           source={require('../assets/illustration.png')}
           accessibilityLabel="Supported local AI models"
-          style={styles.illustration}
+          style={{ width: illustrationWidth, height: illustrationHeight }}
           resizeMode="contain"
         />
       </View>
@@ -42,12 +46,6 @@ const styles = StyleSheet.create({
   illustrationWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 4,
-    paddingBottom: 8,
-  },
-  illustration: {
-    width: '100%',
-    maxWidth: 260,
-    aspectRatio: 642 / 966,
+    marginTop: -6,
   },
 });
