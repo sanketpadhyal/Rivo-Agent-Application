@@ -678,6 +678,7 @@ export default function ChatModelDownload({
     const enterAnim = useRef(new Animated.Value(0)).current;
     const enterBlurAnim = useRef(new Animated.Value(1)).current;
     const resultsAnim = useRef(new Animated.Value(1)).current;
+    const prevViewingRef = useRef(false);
     const downloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
@@ -748,7 +749,31 @@ export default function ChatModelDownload({
 
     useEffect(() => {
         onViewingModelChange?.(Boolean(selectedModelInfo));
-    }, [selectedModelInfo, onViewingModelChange]);
+        const isViewing = Boolean(selectedModelInfo);
+        if (prevViewingRef.current && !isViewing && visible) {
+            enterAnim.setValue(0.55);
+            Animated.timing(enterAnim, {
+                toValue: 1,
+                duration: 280,
+                easing: Easing.bezier(0.22, 1, 0.36, 1),
+                useNativeDriver: true,
+            }).start();
+            if (SUPPORTS_BLUR) {
+                enterBlurAnim.stopAnimation();
+                enterBlurAnim.setValue(0);
+                setIsEntering(true);
+                Animated.timing(enterBlurAnim, {
+                    toValue: 1,
+                    duration: 300,
+                    easing: Easing.bezier(0.22, 1, 0.36, 1),
+                    useNativeDriver: false,
+                }).start(({ finished }) => {
+                    if (finished) setIsEntering(false);
+                });
+            }
+        }
+        prevViewingRef.current = isViewing;
+    }, [selectedModelInfo, visible, onViewingModelChange, enterAnim, enterBlurAnim]);
 
     useEffect(() => {
         if (!closeModelRef) return undefined;
