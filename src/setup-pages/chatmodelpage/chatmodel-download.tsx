@@ -1249,7 +1249,7 @@ export default function ChatModelDownload({
                             showsVerticalScrollIndicator={false}
                             keyboardShouldPersistTaps="handled"
                         >
-                            <View>
+                            <View style={styles.catalogInset}>
                                 <Text style={[styles.title, isDark && styles.titleDark]}>
                                     Download Chat Model
                                 </Text>
@@ -1393,14 +1393,13 @@ export default function ChatModelDownload({
                             </View>
 
                             <Animated.View
-                                style={
-                                    isFiltering
-                                        ? {
-                                            opacity: resultsOpacity,
-                                            filter: SUPPORTS_BLUR ? [{ blur: resultsBlur }] : undefined,
-                                        }
-                                        : undefined
-                                }
+                                style={[
+                                    styles.catalogInset,
+                                    isFiltering && {
+                                        opacity: resultsOpacity,
+                                        filter: SUPPORTS_BLUR ? [{ blur: resultsBlur }] : undefined,
+                                    },
+                                ]}
                             >
                                 {filteredModels.length === 0 ? (
                                     <View style={styles.emptyWrap}>
@@ -1910,6 +1909,7 @@ const styles = StyleSheet.create({
         color: '#94A3B8',
     },
     searchBox: {
+        marginHorizontal: 22,
         height: 44,
         borderRadius: 999,
         backgroundColor: '#F4F5F7',
@@ -1953,7 +1953,6 @@ const styles = StyleSheet.create({
     },
     filterScroll: {
         flexGrow: 0,
-        marginHorizontal: -22,
     },
     filterContent: {
         gap: 8,
@@ -2021,6 +2020,10 @@ const styles = StyleSheet.create({
     },
     list: {
         flex: 1,
+        marginHorizontal: -22,
+    },
+    catalogInset: {
+        paddingHorizontal: 22,
     },
     listContent: {
         paddingBottom: 78,
