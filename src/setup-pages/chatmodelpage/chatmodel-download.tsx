@@ -35,13 +35,37 @@ export interface ChatModelItem {
 
 type ProviderFilter = 'all' | 'google' | 'meta' | 'mistral' | 'qwen' | 'huggingface';
 
-const PROVIDER_FILTERS: { key: ProviderFilter; label: string }[] = [
+const PROVIDER_FILTERS: {
+  key: ProviderFilter;
+  label: string;
+  logo?: ReturnType<typeof require>;
+}[] = [
   { key: 'all', label: 'All' },
-  { key: 'google', label: 'Google' },
-  { key: 'meta', label: 'Meta' },
-  { key: 'mistral', label: 'Mistral' },
-  { key: 'qwen', label: 'Qwen' },
-  { key: 'huggingface', label: 'Hugging Face' },
+  {
+    key: 'google',
+    label: 'Google',
+    logo: require('../../assets/Google_Favicon_2025.svg.webp'),
+  },
+  {
+    key: 'meta',
+    label: 'Meta',
+    logo: require('../../assets/model-logos/meta.png'),
+  },
+  {
+    key: 'mistral',
+    label: 'Mistral',
+    logo: require('../../assets/model-logos/mistral.png'),
+  },
+  {
+    key: 'qwen',
+    label: 'Qwen',
+    logo: require('../../assets/model-logos/qwen.png'),
+  },
+  {
+    key: 'huggingface',
+    label: 'Hugging Face',
+    logo: require('../../assets/hugging-face.png'),
+  },
 ];
 
 export const CHAT_MODELS: ChatModelItem[] = [
@@ -379,11 +403,33 @@ export default function ChatModelDownload({
                 selected && (isDark ? styles.filterPillActiveDark : styles.filterPillActive),
               ]}
             >
+              {item.logo ? (
+                <Image
+                  source={item.logo}
+                  accessibilityElementsHidden
+                  style={styles.filterLogo}
+                  resizeMode="contain"
+                />
+              ) : (
+                <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
+                  <Path
+                    d="M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h6v6h-6v-6Z"
+                    fill="none"
+                    stroke={
+                      selected
+                        ? (isDark ? '#60A5FA' : '#007AFF')
+                        : (isDark ? '#94A3B8' : '#64748B')
+                    }
+                    strokeWidth={2}
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              )}
               <Text
                 style={[
                   styles.filterText,
                   isDark && styles.filterTextDark,
-                  selected && styles.filterTextActive,
+                  selected && (isDark ? styles.filterTextActiveDark : styles.filterTextActive),
                 ]}
               >
                 {item.label}
@@ -594,32 +640,47 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   filterPill: {
-    height: 32,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: '#F2F2F7',
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: '#F4F5F7',
+    borderWidth: 1,
+    borderColor: 'rgba(15, 23, 42, 0.08)',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
   filterPillDark: {
-    backgroundColor: '#1B2B30',
+    backgroundColor: '#19282D',
+    borderColor: 'rgba(255, 255, 255, 0.09)',
   },
   filterPillActive: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#EAF3FF',
+    borderColor: '#007AFF',
   },
   filterPillActiveDark: {
-    backgroundColor: '#0A84FF',
+    backgroundColor: '#132C47',
+    borderColor: '#0A84FF',
+  },
+  filterLogo: {
+    width: 16,
+    height: 16,
   },
   filterText: {
     fontSize: 13,
     fontWeight: '600',
+    letterSpacing: -0.1,
     color: '#3A3A3C',
   },
   filterTextDark: {
     color: '#CBD5E1',
   },
   filterTextActive: {
-    color: '#FFFFFF',
+    color: '#007AFF',
+  },
+  filterTextActiveDark: {
+    color: '#60A5FA',
   },
   list: {
     flex: 1,
