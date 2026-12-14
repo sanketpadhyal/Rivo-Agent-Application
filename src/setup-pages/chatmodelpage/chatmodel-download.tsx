@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,6 +20,7 @@ import { AppleCard } from '../setup-shell';
 
 const STORAGE_KEY = 'rivo_downloaded_chat_models';
 const ACTIVE_MODEL_KEY = 'rivo_selected_chat_model';
+const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
 
 export interface ChatModelItem {
   id: string;
@@ -211,10 +213,12 @@ export default function ChatModelDownload({
   const [downloadedIds, setDownloadedIds] = useState<string[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [isFiltering, setIsFiltering] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const listRef = useRef<ScrollView>(null);
   const filterScrollRef = useRef<ScrollView>(null);
   const enterAnim = useRef(new Animated.Value(0)).current;
+  const resultsAnim = useRef(new Animated.Value(1)).current;
   const downloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -300,6 +304,31 @@ export default function ChatModelDownload({
     inputRange: [0, 1],
     outputRange: [26, 0],
   });
+  const resultsOpacity = resultsAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.55, 1],
+  });
+  const resultsBlur = resultsAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [10, 0],
+  });
+
+  const handleSelectProvider = (nextProvider: ProviderFilter) => {
+    if (nextProvider === provider) return;
+    setProvider(nextProvider);
+    listRef.current?.scrollTo({ y: 0, animated: false });
+    resultsAnim.stopAnimation();
+    resultsAnim.setValue(0);
+    setIsFiltering(true);
+    Animated.timing(resultsAnim, {
+      toValue: 1,
+      duration: 240,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: !SUPPORTS_BLUR,
+    }).start(({ finished }) => {
+      if (finished) setIsFiltering(false);
+    });
+  };
 
   const tileBg = isDark ? '#1E293B' : '#F2F2F7';
 
@@ -391,10 +420,7 @@ export default function ChatModelDownload({
           return (
             <UniversalButton
               key={item.key}
-              onPress={() => {
-                setProvider(item.key);
-                listRef.current?.scrollTo({ y: 0, animated: false });
-              }}
+              onPress={() => handleSelectProvider(item.key)}
               accessibilityRole="button"
               pressedScale={0.95}
               style={[
@@ -439,13 +465,22 @@ export default function ChatModelDownload({
         })}
       </ScrollView>
 
-      <ScrollView
-        ref={listRef}
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+      <Animated.View
+        style={[
+          styles.list,
+          isFiltering && {
+            opacity: resultsOpacity,
+            filter: SUPPORTS_BLUR ? [{ blur: resultsBlur }] : undefined,
+          },
+        ]}
       >
+        <ScrollView
+          ref={listRef}
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
         {filteredModels.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Text style={[styles.emptyTitle, isDark && styles.titleDark]}>
@@ -560,7 +595,8 @@ export default function ChatModelDownload({
             })}
           </AppleCard>
         )}
-      </ScrollView>
+        </ScrollView>
+      </Animated.View>
     </Animated.View>
   );
 }
