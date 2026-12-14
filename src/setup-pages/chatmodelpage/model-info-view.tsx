@@ -302,7 +302,7 @@ export default function ModelInfoView({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    paddingTop: 6,
+    paddingTop: 0,
   },
   inner: {
     flex: 1,
@@ -315,15 +315,16 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignItems: 'center',
-    paddingTop: 6,
-    paddingBottom: 12,
+    paddingTop: 0,
+    paddingBottom: 10,
   },
   bridgeWrap: {
     width: BRIDGE_WIDTH,
     height: BRIDGE_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginTop: -16,
+    marginBottom: 8,
   },
   bridgeImage: {
     width: BRIDGE_WIDTH,
