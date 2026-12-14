@@ -12,14 +12,17 @@ import {
   TextInput,
   View,
   useColorScheme,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
 
 const STORAGE_KEY = 'rivo_downloaded_chat_models';
 const ACTIVE_MODEL_KEY = 'rivo_selected_chat_model';
+const CUSTOM_MODELS_KEY = 'rivo_custom_chat_models';
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
 
 export interface ChatModelItem {
@@ -216,14 +219,21 @@ export default function ChatModelDownload({
   onInstalledChange,
 }: ChatModelDownloadProps) {
   const isDark = useColorScheme() === 'dark';
+  const { width, height } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [provider, setProvider] = useState<ProviderFilter>('all');
   const [downloadedIds, setDownloadedIds] = useState<string[]>([]);
+  const [customModels, setCustomModels] = useState<ChatModelItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [isFiltering, setIsFiltering] = useState(false);
   const [isEntering, setIsEntering] = useState(false);
+  const [specsOpen, setSpecsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importRepo, setImportRepo] = useState('');
+  const [importName, setImportName] = useState('');
+  const [importError, setImportError] = useState('');
   const inputRef = useRef<TextInput>(null);
   const listRef = useRef<ScrollView>(null);
   const filterScrollRef = useRef<ScrollView>(null);
@@ -265,14 +275,26 @@ export default function ChatModelDownload({
     Promise.all([
       AsyncStorage.getItem(STORAGE_KEY),
       AsyncStorage.getItem(ACTIVE_MODEL_KEY),
+      AsyncStorage.getItem(CUSTOM_MODELS_KEY),
     ])
-      .then(([rawList, rawActive]) => {
+      .then(([rawList, rawActive, rawCustom]) => {
         if (!mounted) return;
         if (rawList) {
           const parsed = JSON.parse(rawList);
           if (Array.isArray(parsed)) setDownloadedIds(parsed);
         }
         if (rawActive) setActiveId(rawActive);
+        if (rawCustom) {
+          const parsedCustom = JSON.parse(rawCustom);
+          if (Array.isArray(parsedCustom)) {
+            setCustomModels(
+              parsedCustom.map((item) => ({
+                ...item,
+                logo: require('../../assets/hugging-face.png'),
+              })),
+            );
+          }
+        }
       })
       .catch(() => {});
     return () => {
@@ -287,7 +309,8 @@ export default function ChatModelDownload({
 
   const filteredModels = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return CHAT_MODELS.filter((item) => {
+    const allModels = [...customModels, ...CHAT_MODELS];
+    return allModels.filter((item) => {
       if (provider !== 'all' && item.providerKey !== provider) return false;
       if (!q) return true;
       return (
@@ -297,7 +320,49 @@ export default function ChatModelDownload({
         item.summary.toLowerCase().includes(q)
       );
     });
-  }, [query, provider]);
+  }, [query, provider, customModels]);
+
+  const handleImportModel = () => {
+    const repo = importRepo.trim();
+    if (!repo) {
+      setImportError('Enter a Hugging Face repo or GGUF link.');
+      return;
+    }
+    const cleanName =
+      importName.trim() ||
+      repo.split('/').pop()?.replace(/\.gguf$/i, '') ||
+      'Custom GGUF';
+    const newId = `custom-${Date.now()}`;
+    const newModel: ChatModelItem = {
+      id: newId,
+      name: cleanName,
+      company: 'Hugging Face',
+      providerKey: 'huggingface',
+      params: 'Custom',
+      quant: 'GGUF',
+      size: 'Imported',
+      summary: repo,
+      logo: require('../../assets/hugging-face.png'),
+    };
+    const nextCustom = [newModel, ...customModels];
+    setCustomModels(nextCustom);
+    AsyncStorage.setItem(
+      CUSTOM_MODELS_KEY,
+      JSON.stringify(nextCustom.map(({ logo: _logo, ...rest }) => rest)),
+    ).catch(() => {});
+
+    setDownloadedIds((prev) => {
+      const next = prev.includes(newId) ? prev : [...prev, newId];
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+    setActiveId(newId);
+    AsyncStorage.setItem(ACTIVE_MODEL_KEY, newId).catch(() => {});
+    setImportRepo('');
+    setImportName('');
+    setImportError('');
+    setImportOpen(false);
+  };
 
   const handleModelAction = (modelId: string) => {
     if (downloadingId === modelId) {
@@ -656,7 +721,169 @@ export default function ChatModelDownload({
         )}
       </Animated.View>
         </ScrollView>
+
+        <View style={styles.floatingDock}>
+          <UniversalButton
+            onPress={() => {
+              setImportError('');
+              setImportOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Import model from Hugging Face"
+            pressedScale={0.92}
+            style={[styles.dockButton, isDark && styles.dockButtonDark]}
+          >
+            <Image
+              source={require('../../assets/hugging-face.png')}
+              accessibilityElementsHidden
+              style={styles.dockHfIcon}
+              resizeMode="contain"
+            />
+          </UniversalButton>
+          <UniversalButton
+            onPress={() => setSpecsOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="System specs"
+            pressedScale={0.92}
+            style={[styles.dockButton, isDark && styles.dockButtonDark]}
+          >
+            <Image
+              source={require('../../assets/setup-icons/system-specs.png')}
+              accessibilityElementsHidden
+              style={styles.dockSpecsIcon}
+              resizeMode="contain"
+            />
+          </UniversalButton>
+        </View>
       </Animated.View>
+
+      <BottomSheet
+        visible={specsOpen}
+        onClose={() => setSpecsOpen(false)}
+        header={
+          <View style={styles.sheetHeader}>
+            <Image
+              source={require('../../assets/setup-icons/system-specs.png')}
+              accessibilityElementsHidden
+              style={styles.sheetHeaderIcon}
+              resizeMode="contain"
+            />
+            <View style={styles.sheetHeaderText}>
+              <Text style={[styles.sheetTitle, isDark && styles.titleDark]}>
+                System Specs
+              </Text>
+              <Text style={[styles.sheetSubtitle, isDark && styles.mutedDark]}>
+                Device guidance for local GGUF models
+              </Text>
+            </View>
+          </View>
+        }
+      >
+        <AppleCard>
+          <View style={styles.specRow}>
+            <Text style={[styles.specLabel, isDark && styles.mutedDark]}>
+              Platform
+            </Text>
+            <Text style={[styles.specValue, isDark && styles.titleDark]}>
+              {Platform.OS === 'android'
+                ? `Android API ${Platform.Version}`
+                : `iOS ${Platform.Version}`}
+            </Text>
+          </View>
+          <View style={[styles.specDivider, isDark && styles.dividerDark]} />
+          <View style={styles.specRow}>
+            <Text style={[styles.specLabel, isDark && styles.mutedDark]}>
+              Display
+            </Text>
+            <Text style={[styles.specValue, isDark && styles.titleDark]}>
+              {Math.round(width)} × {Math.round(height)} pt
+            </Text>
+          </View>
+          <View style={[styles.specDivider, isDark && styles.dividerDark]} />
+          <View style={styles.specRow}>
+            <Text style={[styles.specLabel, isDark && styles.mutedDark]}>
+              Recommended Models
+            </Text>
+            <Text style={[styles.specValue, isDark && styles.titleDark]}>
+              0.8B – 3B (Q4_K_M)
+            </Text>
+          </View>
+          <View style={[styles.specDivider, isDark && styles.dividerDark]} />
+          <View style={styles.specRow}>
+            <Text style={[styles.specLabel, isDark && styles.mutedDark]}>
+              Inference Engine
+            </Text>
+            <Text style={[styles.specValue, isDark && styles.titleDark]}>
+              llama.cpp · On-device
+            </Text>
+          </View>
+        </AppleCard>
+      </BottomSheet>
+
+      <BottomSheet
+        visible={importOpen}
+        onClose={() => setImportOpen(false)}
+        header={
+          <View style={styles.sheetHeader}>
+            <Image
+              source={require('../../assets/hugging-face.png')}
+              accessibilityElementsHidden
+              style={styles.sheetHeaderIcon}
+              resizeMode="contain"
+            />
+            <View style={styles.sheetHeaderText}>
+              <Text style={[styles.sheetTitle, isDark && styles.titleDark]}>
+                Import Model
+              </Text>
+              <Text style={[styles.sheetSubtitle, isDark && styles.mutedDark]}>
+                Add a Hugging Face GGUF repo or direct link
+              </Text>
+            </View>
+          </View>
+        }
+        footer={
+          <UniversalButton
+            onPress={handleImportModel}
+            accessibilityRole="button"
+            pressedScale={0.96}
+            style={[styles.importButton, isDark && styles.importButtonDark]}
+          >
+            <Text style={styles.importButtonText}>Import Model</Text>
+          </UniversalButton>
+        }
+      >
+        <View style={styles.importForm}>
+          <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
+            Hugging Face Repo or GGUF URL
+          </Text>
+          <TextInput
+            value={importRepo}
+            onChangeText={(value) => {
+              setImportRepo(value);
+              if (importError) setImportError('');
+            }}
+            placeholder="e.g. Qwen/Qwen2.5-1.5B-Instruct-GGUF"
+            placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={[styles.sheetInput, isDark && styles.sheetInputDark]}
+          />
+          <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
+            Display Name (Optional)
+          </Text>
+          <TextInput
+            value={importName}
+            onChangeText={setImportName}
+            placeholder="e.g. Qwen 2.5 1.5B Custom"
+            placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
+            autoCorrect={false}
+            style={[styles.sheetInput, isDark && styles.sheetInputDark]}
+          />
+          {importError ? (
+            <Text style={styles.importError}>{importError}</Text>
+          ) : null}
+        </View>
+      </BottomSheet>
     </Animated.View>
   );
 }
@@ -805,7 +1032,128 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingBottom: 12,
+    paddingBottom: 78,
+  },
+  floatingDock: {
+    position: 'absolute',
+    right: 0,
+    bottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  dockButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: 'rgba(15, 23, 42, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  dockButtonDark: {
+    backgroundColor: '#19282D',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  dockHfIcon: {
+    width: 28,
+    height: 28,
+  },
+  dockSpecsIcon: {
+    width: 32,
+    height: 32,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  sheetHeaderIcon: {
+    width: 36,
+    height: 36,
+  },
+  sheetHeaderText: {
+    flex: 1,
+  },
+  sheetTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: '#000000',
+  },
+  sheetSubtitle: {
+    fontSize: 13.5,
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  specRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+  },
+  specLabel: {
+    fontSize: 14.5,
+    color: '#6E6E73',
+  },
+  specValue: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: '#000000',
+  },
+  specDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E5E5EA',
+  },
+  importForm: {
+    gap: 8,
+  },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6E6E73',
+    marginTop: 4,
+  },
+  sheetInput: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#F4F5F7',
+    borderWidth: 1,
+    borderColor: 'rgba(15, 23, 42, 0.08)',
+    paddingHorizontal: 14,
+    fontSize: 15,
+    color: '#000000',
+  },
+  sheetInputDark: {
+    backgroundColor: '#19282D',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    color: '#F8FAFC',
+  },
+  importError: {
+    fontSize: 13,
+    color: '#FF3B30',
+    marginTop: 2,
+  },
+  importButton: {
+    height: 50,
+    borderRadius: 999,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  importButtonDark: {
+    backgroundColor: '#0A84FF',
+  },
+  importButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   modelRow: {
     flexDirection: 'row',
