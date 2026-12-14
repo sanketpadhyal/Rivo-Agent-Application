@@ -15,8 +15,8 @@ import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
 
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
-export const BRIDGE_WIDTH = 240;
-export const BRIDGE_HEIGHT = 175;
+export const BRIDGE_WIDTH = 200;
+export const BRIDGE_HEIGHT = 181;
 
 export interface ModelDetailData {
   id: string;
@@ -132,11 +132,19 @@ export default function ModelInfoView({
               style={styles.bridgeImage}
               resizeMode="contain"
             />
-            <View style={[styles.rightHoleLogoWrap, isDark && styles.rightHoleLogoWrapDark]}>
+            <View style={[styles.topHoleLogoWrap, isDark && styles.holeLogoWrapDark]}>
+              <Image
+                source={require('../../assets/rivo.png')}
+                accessibilityLabel="Rivo"
+                style={styles.holeLogo}
+                resizeMode="contain"
+              />
+            </View>
+            <View style={[styles.rightHoleLogoWrap, isDark && styles.holeLogoWrapDark]}>
               <Image
                 source={model.logo}
                 accessibilityLabel={model.ownedBy}
-                style={styles.rightHoleLogo}
+                style={styles.holeLogo}
                 resizeMode="contain"
               />
             </View>
@@ -321,22 +329,34 @@ const styles = StyleSheet.create({
     width: BRIDGE_WIDTH,
     height: BRIDGE_HEIGHT,
   },
-  rightHoleLogoWrap: {
+  topHoleLogoWrap: {
     position: 'absolute',
-    left: BRIDGE_WIDTH / 2 + 84.3 - 19,
-    top: BRIDGE_HEIGHT / 2 - 19,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    left: BRIDGE_WIDTH / 2 - 20,
+    top: 15.8,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  rightHoleLogoWrapDark: {
+  rightHoleLogoWrap: {
+    position: 'absolute',
+    left: BRIDGE_WIDTH / 2 + 63.6 - 20,
+    top: 124.8,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  holeLogoWrapDark: {
     backgroundColor: '#19282D',
   },
-  rightHoleLogo: {
+  holeLogo: {
     width: 28,
     height: 28,
   },
