@@ -54,7 +54,7 @@ export const CHAT_MODELS: ChatModelItem[] = [
     size: '1.5 GB',
     summary: 'Fast everyday reasoning & multimodal-ready chat',
     recommended: true,
-    logo: require('../../assets/model-logos/google-deepmind.png'),
+    logo: require('../../assets/Google_Favicon_2025.svg.webp'),
   },
   {
     id: 'gemma-4-e4b',
@@ -65,7 +65,7 @@ export const CHAT_MODELS: ChatModelItem[] = [
     quant: 'Q4_K_M',
     size: '2.8 GB',
     summary: 'Higher accuracy for complex writing & coding',
-    logo: require('../../assets/model-logos/google-deepmind.png'),
+    logo: require('../../assets/Google_Favicon_2025.svg.webp'),
   },
   {
     id: 'llama-3.2-1b',
