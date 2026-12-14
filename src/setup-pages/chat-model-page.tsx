@@ -56,7 +56,6 @@ export default function ChatModelPage(props: SetupPageProps) {
             key={company}
             title={company}
             description={model}
-            trailingText="Local"
             iconBg={tileBg}
             showDivider={index < CHAT_PROVIDERS.length - 1}
             icon={
