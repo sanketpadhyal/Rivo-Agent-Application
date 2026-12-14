@@ -434,10 +434,31 @@ function extractRepoFromInput(raw: string): string | null {
 }
 
 const NON_CHAT_PATTERN =
-  /\b(audio|whisper|tts|speech|kokoro|bark|embed|bge|rerank|diffusion|flux|sdxl|stable-diffusion|ocr|vad|diarization|vision-only)\b/i;
+  /(audio|whisper|tts|speech|kokoro|bark|embed|bge-|rerank|diffusion|flux|sdxl|stable-diffusion|ocr|vad|diarization|mmproj|clip|vae|lora|controlnet)/i;
+const NON_CHAT_TAGS = new Set([
+  'text-to-image',
+  'image-to-image',
+  'text-to-audio',
+  'text-to-speech',
+  'automatic-speech-recognition',
+  'audio-to-audio',
+  'feature-extraction',
+  'sentence-similarity',
+  'diffusers',
+  'stable-diffusion',
+]);
 
-function isChatModelRepo(id: string, pipelineTag?: string): boolean {
+function isChatModelRepo(
+  id: string,
+  pipelineTag?: string,
+  tags?: string[],
+  requirePipelineTag = false,
+): boolean {
+  if (requirePipelineTag && !pipelineTag) return false;
   if (pipelineTag && pipelineTag !== 'text-generation' && pipelineTag !== 'conversational') {
+    return false;
+  }
+  if (tags?.some((tag) => NON_CHAT_TAGS.has(tag.toLowerCase()))) {
     return false;
   }
   return !NON_CHAT_PATTERN.test(id);
@@ -654,42 +675,37 @@ export default function ChatModelDownload({
             downloads?: number;
             likes?: number;
             pipeline_tag?: string;
+            tags?: string[];
           };
-          if (!isChatModelRepo(directRepo, meta.pipeline_tag)) {
-            throw new Error('Only text chat GGUF models can be imported here.');
+          if (!isChatModelRepo(directRepo, meta.pipeline_tag, meta.tags, true)) {
+            throw new Error('Only text-generation chat GGUF models can be imported.');
           }
           const files = treeRes.ok
             ? ((await treeRes.json()) as { path?: string; size?: number }[])
             : [];
           const ggufFiles = files
-            .filter((f) => f.path?.toLowerCase().endsWith('.gguf'))
+            .filter(
+              (f) =>
+                f.path?.toLowerCase().endsWith('.gguf') &&
+                !NON_CHAT_PATTERN.test(f.path),
+            )
             .slice(0, 12);
 
-          if (ggufFiles.length > 0) {
-            setHfResults(
-              ggufFiles.map((f) => ({
-                id: `${directRepo}/${f.path}`,
-                name: f.path?.split('/').pop()?.replace(/\.gguf$/i, '') || directRepo,
-                repo: directRepo,
-                quant: extractQuant(f.path || ''),
-                size: formatBytes(f.size),
-                downloads: formatDownloads(meta.downloads),
-                likes: meta.likes ?? 0,
-              })),
-            );
-          } else {
-            setHfResults([
-              {
-                id: directRepo,
-                name: directRepo.split('/').pop() || directRepo,
-                repo: directRepo,
-                quant: 'GGUF',
-                size: 'Repo',
-                downloads: formatDownloads(meta.downloads),
-                likes: meta.likes ?? 0,
-              },
-            ]);
+          if (ggufFiles.length === 0) {
+            throw new Error('No chat GGUF files found in this repository.');
           }
+
+          setHfResults(
+            ggufFiles.map((f) => ({
+              id: `${directRepo}/${f.path}`,
+              name: f.path?.split('/').pop()?.replace(/\.gguf$/i, '') || directRepo,
+              repo: directRepo,
+              quant: extractQuant(f.path || ''),
+              size: formatBytes(f.size),
+              downloads: formatDownloads(meta.downloads),
+              likes: meta.likes ?? 0,
+            })),
+          );
         } else {
           const searchTerm = trimmed || 'gguf';
           const res = await fetch(
@@ -702,10 +718,15 @@ export default function ChatModelDownload({
             downloads?: number;
             likes?: number;
             pipeline_tag?: string;
+            tags?: string[];
           }[];
           setHfResults(
             rows
-              .filter((r) => Boolean(r.id) && isChatModelRepo(r.id as string, r.pipeline_tag))
+              .filter(
+                (r) =>
+                  Boolean(r.id) &&
+                  isChatModelRepo(r.id as string, r.pipeline_tag, r.tags),
+              )
               .slice(0, 12)
               .map((r) => ({
                 id: r.id as string,
@@ -756,6 +777,10 @@ export default function ChatModelDownload({
   }, [query, provider, customModels]);
 
   const handleImportHfItem = (hf: HfFetchedItem) => {
+    if (!isChatModelRepo(hf.repo) || NON_CHAT_PATTERN.test(hf.name)) {
+      setImportError('Only chat GGUF models can be imported.');
+      return;
+    }
     const newId = `hf-${hf.id}`;
     const existing = customModels.find((m) => m.id === newId);
     if (!existing) {
