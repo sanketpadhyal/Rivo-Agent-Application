@@ -75,7 +75,11 @@ const PROVIDER_FILTERS: {
     logo?: ReturnType<typeof require>;
 }[] = [
         { key: 'all', label: 'All' },
-        { key: 'reasoning', label: 'Reasoning' },
+        {
+            key: 'reasoning',
+            label: 'Reasoning',
+            logo: require('../../assets/model-logos/reasoning.png'),
+        },
         {
             key: 'google',
             label: 'Google',
@@ -1174,21 +1178,6 @@ export default function ChatModelDownload({
                                                     </View>
                                                 ))}
                                             </View>
-                                        ) : item.key === 'reasoning' ? (
-                                            <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
-                                                <Path
-                                                    d="M9.5 3a3.5 3.5 0 0 0-3.3 4.6A3.5 3.5 0 0 0 4 11c0 1.4.8 2.6 2 3.2V16a3 3 0 0 0 3 3h2V3H9.5Zm5 0H13v16h2a3 3 0 0 0 3-3v-1.8A3.5 3.5 0 0 0 20 11a3.5 3.5 0 0 0-2.2-3.4A3.5 3.5 0 0 0 14.5 3Z"
-                                                    fill="none"
-                                                    stroke={
-                                                        selected
-                                                            ? (isDark ? '#60A5FA' : '#007AFF')
-                                                            : (isDark ? '#94A3B8' : '#64748B')
-                                                    }
-                                                    strokeWidth={1.9}
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                />
-                                            </Svg>
                                         ) : (
                                             <Image
                                                 source={item.logo}
