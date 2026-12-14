@@ -323,8 +323,8 @@ const styles = StyleSheet.create({
     height: BRIDGE_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -48,
-    marginBottom: 6,
+    marginTop: -12,
+    marginBottom: 8,
   },
   bridgeImage: {
     width: BRIDGE_WIDTH,
