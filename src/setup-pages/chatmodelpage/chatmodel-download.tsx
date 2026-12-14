@@ -466,14 +466,15 @@ export default function ChatModelDownload({
               ) : (
                 <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
                   <Path
-                    d="M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h6v6h-6v-6Z"
+                    d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Zm6.5 12 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"
                     fill="none"
                     stroke={
                       selected
                         ? (isDark ? '#60A5FA' : '#007AFF')
                         : (isDark ? '#94A3B8' : '#64748B')
                     }
-                    strokeWidth={2}
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </Svg>
