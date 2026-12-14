@@ -16,8 +16,8 @@ import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
 
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
-export const BRIDGE_WIDTH = 200;
-export const BRIDGE_HEIGHT = 181;
+export const BRIDGE_WIDTH = 190;
+export const BRIDGE_HEIGHT = 190;
 
 export interface ModelDetailData {
   id: string;
@@ -450,11 +450,11 @@ const styles = StyleSheet.create({
   },
   topHoleLogoWrap: {
     position: 'absolute',
-    left: BRIDGE_WIDTH / 2 - 20,
-    top: 15.8,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    left: BRIDGE_WIDTH / 2 - 19,
+    top: 27.2,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -462,11 +462,11 @@ const styles = StyleSheet.create({
   },
   rightHoleLogoWrap: {
     position: 'absolute',
-    left: BRIDGE_WIDTH / 2 + 63.6 - 20,
-    top: 124.8,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    left: BRIDGE_WIDTH / 2 + 53.7 - 19,
+    top: 119.6,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
