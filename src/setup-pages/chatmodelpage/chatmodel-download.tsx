@@ -433,6 +433,16 @@ function extractRepoFromInput(raw: string): string | null {
   return null;
 }
 
+const NON_CHAT_PATTERN =
+  /\b(audio|whisper|tts|speech|kokoro|bark|embed|bge|rerank|diffusion|flux|sdxl|stable-diffusion|ocr|vad|diarization|vision-only)\b/i;
+
+function isChatModelRepo(id: string, pipelineTag?: string): boolean {
+  if (pipelineTag && pipelineTag !== 'text-generation' && pipelineTag !== 'conversational') {
+    return false;
+  }
+  return !NON_CHAT_PATTERN.test(id);
+}
+
 function extractQuant(filename: string): string {
   const match = filename.match(/(Q\d+_[A-Z0-9_]+|F16|BF16|IQ\d+_[A-Z0-9_]+)/i);
   return match ? match[1].toUpperCase() : 'GGUF';
@@ -643,7 +653,11 @@ export default function ChatModelDownload({
             id?: string;
             downloads?: number;
             likes?: number;
+            pipeline_tag?: string;
           };
+          if (!isChatModelRepo(directRepo, meta.pipeline_tag)) {
+            throw new Error('Only text chat GGUF models can be imported here.');
+          }
           const files = treeRes.ok
             ? ((await treeRes.json()) as { path?: string; size?: number }[])
             : [];
@@ -679,7 +693,7 @@ export default function ChatModelDownload({
         } else {
           const searchTerm = trimmed || 'gguf';
           const res = await fetch(
-            `https://huggingface.co/api/models?search=${encodeURIComponent(searchTerm)}&filter=gguf&sort=downloads&direction=-1&limit=10`,
+            `https://huggingface.co/api/models?search=${encodeURIComponent(searchTerm)}&pipeline_tag=text-generation&filter=gguf&sort=downloads&direction=-1&limit=20`,
             { signal: controller.signal },
           );
           if (!res.ok) throw new Error('Could not reach Hugging Face.');
@@ -687,10 +701,12 @@ export default function ChatModelDownload({
             id?: string;
             downloads?: number;
             likes?: number;
+            pipeline_tag?: string;
           }[];
           setHfResults(
             rows
-              .filter((r) => Boolean(r.id))
+              .filter((r) => Boolean(r.id) && isChatModelRepo(r.id as string, r.pipeline_tag))
+              .slice(0, 12)
               .map((r) => ({
                 id: r.id as string,
                 name: (r.id as string).split('/').pop() || (r.id as string),
