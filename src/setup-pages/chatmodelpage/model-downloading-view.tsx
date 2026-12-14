@@ -237,7 +237,11 @@ export default function ModelDownloadingView({
         >
           <View style={styles.gifHero}>
             <Image
-              source={require('../../assets/setup-icons/10-30-23-258_512.gif')}
+              source={
+                stage === 'resolving' || stage === 'downloading'
+                  ? require('../../assets/setup-icons/10-30-23-258_512.gif')
+                  : require('../../assets/setup-icons/orb-static.png')
+              }
               accessibilityLabel="Downloading model animation"
               style={styles.gifImage}
               resizeMode="contain"
