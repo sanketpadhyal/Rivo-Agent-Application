@@ -12,6 +12,7 @@ import {
   StyleSheet,
   View,
   useColorScheme,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -40,6 +41,7 @@ export default function BottomSheet({
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
+  const { height: windowHeight } = useWindowDimensions();
   const [mounted, setMounted] = useState(visible);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
@@ -228,10 +230,10 @@ export default function BottomSheet({
             {
               maxHeight:
                 keyboardHeight > 0
-                  ? Math.max(240, SCREEN_HEIGHT - keyboardHeight - insets.top - 24)
-                  : SCREEN_HEIGHT * 0.84,
+                  ? Math.max(260, windowHeight - keyboardHeight - insets.top - 16)
+                  : windowHeight * 0.86,
               paddingBottom:
-                (keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 16)) + 8,
+                (keyboardHeight > 0 ? 10 : Math.max(insets.bottom, 16)) + 8,
               transform: [{ translateY }, { scale: sheetScale }],
             },
           ]}
@@ -269,6 +271,7 @@ export default function BottomSheet({
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             scrollEventThrottle={16}
             onScroll={(e) => {
               scrollOffsetRef.current = e.nativeEvent.contentOffset.y;

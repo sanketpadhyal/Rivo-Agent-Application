@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Image,
+  Keyboard,
   NativeModules,
   Platform,
   Pressable,
@@ -532,6 +533,7 @@ export default function ChatModelDownload({
   const [importError, setImportError] = useState('');
   const [hfResults, setHfResults] = useState<HfFetchedItem[]>([]);
   const inputRef = useRef<TextInput>(null);
+  const hfInputRef = useRef<TextInput>(null);
   const listRef = useRef<ScrollView>(null);
   const filterScrollRef = useRef<ScrollView>(null);
   const enterAnim = useRef(new Animated.Value(0)).current;
@@ -1310,68 +1312,79 @@ export default function ChatModelDownload({
 
       <BottomSheet
         visible={importOpen}
-        onClose={() => setImportOpen(false)}
+        onClose={() => {
+          Keyboard.dismiss();
+          setImportOpen(false);
+        }}
         header={
-          <View style={styles.sheetHeader}>
-            <Image
-              source={require('../../assets/hugging-face.png')}
-              accessibilityElementsHidden
-              style={styles.sheetHeaderIcon}
-              resizeMode="contain"
-            />
-            <View style={styles.sheetHeaderText}>
-              <Text style={[styles.sheetTitle, isDark && styles.titleDark]}>
-                Hugging Face GGUF
-              </Text>
-              <Text style={[styles.sheetSubtitle, isDark && styles.mutedDark]}>
-                Search or paste a repo to fetch live downloads
-              </Text>
+          <View style={styles.hfSheetHeader}>
+            <View style={[styles.sheetHeader, styles.hfHeaderTitleRow]}>
+              <Image
+                source={require('../../assets/hugging-face.png')}
+                accessibilityElementsHidden
+                style={styles.sheetHeaderIcon}
+                resizeMode="contain"
+              />
+              <View style={styles.sheetHeaderText}>
+                <Text style={[styles.sheetTitle, isDark && styles.titleDark]}>
+                  Hugging Face GGUF
+                </Text>
+                <Text style={[styles.sheetSubtitle, isDark && styles.mutedDark]}>
+                  Search or paste a repo to fetch live downloads
+                </Text>
+              </View>
             </View>
+            <Pressable
+              onPress={() => hfInputRef.current?.focus()}
+              style={[styles.hfSearchBox, isDark && styles.hfSearchBoxDark]}
+            >
+              <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                <Path
+                  d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
+                  fill="none"
+                  stroke={isDark ? '#94A3B8' : '#8E8E93'}
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+              <TextInput
+                ref={hfInputRef}
+                value={importRepo}
+                onChangeText={setImportRepo}
+                placeholder="Search Hugging Face or paste owner/repo"
+                placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
+                selectionColor={isDark ? '#0A84FF' : '#007AFF'}
+                returnKeyType="search"
+                onSubmitEditing={() => Keyboard.dismiss()}
+                autoCapitalize="none"
+                autoCorrect={false}
+                blurOnSubmit={false}
+                style={[styles.hfSearchInput, isDark && styles.titleDark]}
+              />
+              {importRepo.length > 0 ? (
+                <UniversalButton
+                  onPress={() => setImportRepo('')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear Hugging Face query"
+                  style={[styles.clearBtn, isDark && styles.clearBtnDark]}
+                >
+                  <Svg width={11} height={11} viewBox="0 0 24 24" accessible={false}>
+                    <Path
+                      d="M18 6 6 18M6 6l12 12"
+                      fill="none"
+                      stroke={isDark ? '#E2E8F0' : '#FFFFFF'}
+                      strokeWidth={2.6}
+                      strokeLinecap="round"
+                    />
+                  </Svg>
+                </UniversalButton>
+              ) : null}
+            </Pressable>
           </View>
         }
       >
         <View style={styles.importForm}>
-          <View style={[styles.hfSearchBox, isDark && styles.hfSearchBoxDark]}>
-            <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-              <Path
-                d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
-                fill="none"
-                stroke={isDark ? '#94A3B8' : '#8E8E93'}
-                strokeWidth={2.2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-            <TextInput
-              value={importRepo}
-              onChangeText={setImportRepo}
-              placeholder="Search Hugging Face or paste owner/repo"
-              placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
-              selectionColor={isDark ? '#0A84FF' : '#007AFF'}
-              autoCapitalize="none"
-              autoCorrect={false}
-              blurOnSubmit={false}
-              style={[styles.hfSearchInput, isDark && styles.titleDark]}
-            />
-            {importRepo.length > 0 ? (
-              <UniversalButton
-                onPress={() => setImportRepo('')}
-                accessibilityRole="button"
-                accessibilityLabel="Clear Hugging Face query"
-                style={[styles.clearBtn, isDark && styles.clearBtnDark]}
-              >
-                <Svg width={11} height={11} viewBox="0 0 24 24" accessible={false}>
-                  <Path
-                    d="M18 6 6 18M6 6l12 12"
-                    fill="none"
-                    stroke={isDark ? '#E2E8F0' : '#FFFFFF'}
-                    strokeWidth={2.6}
-                    strokeLinecap="round"
-                  />
-                </Svg>
-              </UniversalButton>
-            ) : null}
-          </View>
 
           {importLoading ? (
             <SkeletonRows isDark={isDark} />
@@ -1678,6 +1691,14 @@ const styles = StyleSheet.create({
   },
   importForm: {
     gap: 12,
+    minHeight: 220,
+  },
+  hfSheetHeader: {
+    width: '100%',
+    gap: 12,
+  },
+  hfHeaderTitleRow: {
+    paddingRight: 40,
   },
   hfSearchBox: {
     height: 42,
