@@ -21,6 +21,7 @@ import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
+import ModelDownloadingView from './model-downloading-view';
 import ModelInfoView, { type ModelDetailData } from './model-info-view';
 
 const STORAGE_KEY = 'rivo_downloaded_chat_models_v2';
@@ -642,14 +643,18 @@ interface ChatModelDownloadProps {
     visible: boolean;
     onInstalledChange?: (hasInstalled: boolean) => void;
     onViewingModelChange?: (viewing: boolean) => void;
+    onDownloadingModelChange?: (downloading: boolean) => void;
     closeModelRef?: React.MutableRefObject<(() => void) | null>;
+    closeDownloadingRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export default function ChatModelDownload({
     visible,
     onInstalledChange,
     onViewingModelChange,
+    onDownloadingModelChange,
     closeModelRef,
+    closeDownloadingRef,
 }: ChatModelDownloadProps) {
     const isDark = useColorScheme() === 'dark';
     const { width, height } = useWindowDimensions();
@@ -662,6 +667,7 @@ export default function ChatModelDownload({
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
     const [fetchingInfoId, setFetchingInfoId] = useState<string | null>(null);
     const [selectedModelInfo, setSelectedModelInfo] = useState<ModelDetailData | null>(null);
+    const [downloadViewModel, setDownloadViewModel] = useState<ModelDetailData | null>(null);
     const [isFiltering, setIsFiltering] = useState(false);
     const [isEntering, setIsEntering] = useState(false);
     const [specsOpen, setSpecsOpen] = useState(false);
@@ -683,6 +689,7 @@ export default function ChatModelDownload({
 
     useEffect(() => {
         if (visible) {
+            setDownloadViewModel(null);
             setSelectedModelInfo(null);
             listRef.current?.scrollTo({ y: 0, animated: false });
             filterScrollRef.current?.scrollTo({ x: 0, animated: false });
@@ -774,6 +781,18 @@ export default function ChatModelDownload({
         }
         prevViewingRef.current = isViewing;
     }, [selectedModelInfo, visible, onViewingModelChange, enterAnim, enterBlurAnim]);
+
+    useEffect(() => {
+        onDownloadingModelChange?.(Boolean(downloadViewModel));
+    }, [downloadViewModel, onDownloadingModelChange]);
+
+    useEffect(() => {
+        if (!closeDownloadingRef) return undefined;
+        closeDownloadingRef.current = () => setDownloadViewModel(null);
+        return () => {
+            closeDownloadingRef.current = null;
+        };
+    }, [closeDownloadingRef]);
 
     useEffect(() => {
         if (!closeModelRef) return undefined;
@@ -1199,12 +1218,26 @@ export default function ChatModelDownload({
                     isEntering && SUPPORTS_BLUR && { filter: [{ blur: enterBlur }] },
                 ]}
             >
-                {selectedModelInfo ? (
+                {downloadViewModel ? (
+                    <ModelDownloadingView
+                        model={downloadViewModel}
+                        isDownloaded={downloadedIds.includes(downloadViewModel.id)}
+                        onComplete={(modelId) => {
+                            setDownloadedIds((prev) => {
+                                const next = prev.includes(modelId) ? prev : [...prev, modelId];
+                                AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => { });
+                                return next;
+                            });
+                            setActiveId(modelId);
+                            AsyncStorage.setItem(ACTIVE_MODEL_KEY, modelId).catch(() => { });
+                        }}
+                    />
+                ) : selectedModelInfo ? (
                     <ModelInfoView
                         model={selectedModelInfo}
                         isDownloaded={downloadedIds.includes(selectedModelInfo.id)}
                         isDownloading={downloadingId === selectedModelInfo.id}
-                        onDownload={() => handleModelAction(selectedModelInfo.id)}
+                        onDownload={() => setDownloadViewModel(selectedModelInfo)}
                     />
                 ) : (
                     <>

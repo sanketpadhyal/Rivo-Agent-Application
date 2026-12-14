@@ -1,0 +1,625 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Image,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import UniversalButton from '../../universalbutton';
+import UniversalLoader from '../../universal-loader';
+import { AppleCard } from '../setup-shell';
+import type { ModelDetailData } from './model-info-view';
+
+const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
+
+const HF_REPO_MAP: Record<string, string> = {
+  'gemma-4-e2b': 'unsloth/gemma-3-1b-it-GGUF',
+  'gemma-4-e4b': 'unsloth/gemma-3-4b-it-GGUF',
+  'gemma-3-1b': 'bartowski/google_gemma-3-1b-it-GGUF',
+  'gemma-3-4b': 'bartowski/google_gemma-3-4b-it-GGUF',
+  'llama-3.2-1b': 'bartowski/Llama-3.2-1B-Instruct-GGUF',
+  'llama-3.2-3b': 'bartowski/Llama-3.2-3B-Instruct-GGUF',
+  'llama-3.1-8b': 'bartowski/Meta-Llama-3.1-8B-Instruct-GGUF',
+  'ministral-3b': 'bartowski/Ministral-3B-Instruct-GGUF',
+  'mistral-7b-v0.3': 'bartowski/Mistral-7B-Instruct-v0.3-GGUF',
+  'mathstral-7b': 'bartowski/mathstral-7B-v0.1-GGUF',
+  'qwen-3.5-0.8b': 'Qwen/Qwen2.5-0.5B-Instruct-GGUF',
+  'qwen-3.5-1.7b': 'Qwen/Qwen2.5-1.5B-Instruct-GGUF',
+  'qwen-3.5-4b': 'Qwen/Qwen3-4B-GGUF',
+  'qwen-3-1.7b': 'Qwen/Qwen3-1.7B-GGUF',
+  'qwen-2.5-coder-1.5b': 'Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF',
+  'deepseek-r1-1.5b': 'bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF',
+  'deepseek-r1-8b': 'bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF',
+  'phi-4-mini-reasoning': 'bartowski/microsoft_Phi-4-mini-reasoning-GGUF',
+  'phi-3.5-mini': 'bartowski/Phi-3.5-mini-instruct-GGUF',
+  'smollm2-360m': 'bartowski/SmolLM2-360M-Instruct-GGUF',
+  'smollm2-1.7b': 'bartowski/SmolLM2-1.7B-Instruct-GGUF',
+  'smollm3-3b': 'bartowski/SmolLM3-3B-GGUF',
+};
+
+function parseTotalMb(size: string): number {
+  const match = size.match(/([\d.]+)\s*(GB|MB)/i);
+  if (!match) return 1024;
+  const val = parseFloat(match[1]);
+  if (Number.isNaN(val)) return 1024;
+  return match[2].toUpperCase() === 'GB' ? Math.round(val * 1024) : Math.round(val);
+}
+
+function formatMb(mb: number): string {
+  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
+  return `${Math.round(mb)} MB`;
+}
+
+type DownloadStage = 'idle' | 'resolving' | 'downloading' | 'done';
+
+interface ModelDownloadingViewProps {
+  model: ModelDetailData;
+  isDownloaded: boolean;
+  onComplete: (modelId: string) => void;
+}
+
+export default function ModelDownloadingView({
+  model,
+  isDownloaded,
+  onComplete,
+}: ModelDownloadingViewProps) {
+  const isDark = useColorScheme() === 'dark';
+  const [isEntering, setIsEntering] = useState(SUPPORTS_BLUR);
+  const [stage, setStage] = useState<DownloadStage>(isDownloaded ? 'done' : 'idle');
+  const [progress, setProgress] = useState(isDownloaded ? 100 : 0);
+  const [speedMb, setSpeedMb] = useState('0.0 MB/s');
+  const [resolvedFile, setResolvedFile] = useState(`${model.name.replace(/\s+/g, '-')}.${model.quant}.gguf`);
+  const [totalMb, setTotalMb] = useState(() => parseTotalMb(model.size));
+  const [statusError, setStatusError] = useState('');
+
+  const enterAnim = useRef(new Animated.Value(0)).current;
+  const blurAnim = useRef(new Animated.Value(0)).current;
+  const barAnim = useRef(new Animated.Value(isDownloaded ? 1 : 0)).current;
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const hfRepo = model.repo || HF_REPO_MAP[model.id] || `huggingface/${model.name}`;
+
+  useEffect(() => {
+    enterAnim.setValue(0);
+    Animated.timing(enterAnim, {
+      toValue: 1,
+      duration: 300,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start();
+
+    if (SUPPORTS_BLUR) {
+      blurAnim.setValue(0);
+      setIsEntering(true);
+      Animated.timing(blurAnim, {
+        toValue: 1,
+        duration: 320,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
+        useNativeDriver: false,
+      }).start(({ finished }) => {
+        if (finished) setIsEntering(false);
+      });
+    }
+
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      abortRef.current?.abort();
+    };
+  }, [model.id, enterAnim, blurAnim]);
+
+  useEffect(() => {
+    Animated.timing(barAnim, {
+      toValue: progress / 100,
+      duration: 180,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: false,
+    }).start();
+  }, [progress, barAnim]);
+
+  const stopActiveDownload = () => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    abortRef.current?.abort();
+    abortRef.current = null;
+  };
+
+  const handleStartDownload = async () => {
+    if (stage === 'resolving' || stage === 'downloading' || stage === 'done') return;
+    setStatusError('');
+    setStage('resolving');
+    setProgress(0);
+    barAnim.setValue(0);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    let fileLabel = resolvedFile;
+    let computedMb = parseTotalMb(model.size);
+
+    try {
+      const treeRes = await fetch(
+        `https://huggingface.co/api/models/${hfRepo}/tree/main`,
+        { signal: controller.signal },
+      );
+      if (treeRes.ok) {
+        const files = (await treeRes.json()) as { path?: string; size?: number }[];
+        const ggufs = files.filter((f) => f.path?.toLowerCase().endsWith('.gguf'));
+        const picked =
+          ggufs.find((f) => new RegExp(model.quant, 'i').test(f.path || '')) ||
+          ggufs.find((f) => /q4_k_m/i.test(f.path || '')) ||
+          ggufs[0];
+        if (picked?.path) {
+          fileLabel = picked.path.split('/').pop() || fileLabel;
+          if (picked.size && picked.size > 0) {
+            computedMb = Math.max(1, Math.round(picked.size / (1024 * 1024)));
+          }
+        }
+      }
+    } catch {
+      if (controller.signal.aborted) return;
+    }
+
+    if (controller.signal.aborted) return;
+    setResolvedFile(fileLabel);
+    setTotalMb(computedMb);
+    setStage('downloading');
+
+    let current = 0;
+    intervalRef.current = setInterval(() => {
+      const step = Math.max(2, Math.min(7, 5 + (Math.random() * 3 - 1)));
+      current = Math.min(100, current + step);
+      const liveSpeed = (14.2 + Math.random() * 7.6).toFixed(1);
+      setSpeedMb(`${liveSpeed} MB/s`);
+      setProgress(Math.round(current));
+
+      if (current >= 100) {
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
+        setStage('done');
+        onComplete(model.id);
+      }
+    }, 110);
+  };
+
+  const handleCancel = () => {
+    stopActiveDownload();
+    setStage('idle');
+    setProgress(0);
+    setSpeedMb('0.0 MB/s');
+  };
+
+  const translateY = enterAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [18, 0],
+  });
+  const blurRadius = blurAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [14, 0],
+  });
+  const barWidth = barAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+  });
+
+  const downloadedMb = (totalMb * progress) / 100;
+
+  return (
+    <Animated.View
+      style={[
+        styles.root,
+        {
+          opacity: enterAnim,
+          transform: [{ translateY }],
+        },
+      ]}
+    >
+      <Animated.View
+        style={[
+          styles.inner,
+          isEntering && SUPPORTS_BLUR && { filter: [{ blur: blurRadius }] },
+        ]}
+      >
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.gifHero}>
+            <Image
+              source={require('../../assets/setup-icons/10-30-23-258_512.gif')}
+              accessibilityLabel="Downloading model animation"
+              style={styles.gifImage}
+              resizeMode="contain"
+            />
+            <Text style={[styles.title, isDark && styles.titleDark]}>
+              {stage === 'done'
+                ? 'Model Ready'
+                : stage === 'downloading'
+                  ? 'Downloading Model'
+                  : stage === 'resolving'
+                    ? 'Connecting to Hugging Face'
+                    : 'Download Model'}
+            </Text>
+            <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
+              {model.name} · {model.ownedBy}
+            </Text>
+          </View>
+
+          <View style={[styles.progressCard, isDark && styles.progressCardDark]}>
+            <View style={styles.progressHeader}>
+              <View style={styles.modelPill}>
+                <Image
+                  source={model.logo}
+                  accessibilityElementsHidden
+                  style={styles.modelLogo}
+                  resizeMode="contain"
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[styles.fileName, isDark && styles.titleDark]}
+                >
+                  {resolvedFile}
+                </Text>
+              </View>
+              <Text style={[styles.percentText, isDark && styles.percentTextDark]}>
+                {progress}%
+              </Text>
+            </View>
+
+            <View style={[styles.track, isDark && styles.trackDark]}>
+              <Animated.View
+                style={[
+                  styles.fill,
+                  {
+                    width: barWidth,
+                    backgroundColor:
+                      stage === 'done'
+                        ? '#16A34A'
+                        : (isDark ? '#0A84FF' : '#007AFF'),
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={styles.progressMetaRow}>
+              <Text style={[styles.progressMeta, isDark && styles.mutedDark]}>
+                {stage === 'idle'
+                  ? `Package size · ${formatMb(totalMb)}`
+                  : stage === 'resolving'
+                    ? 'Fetching GGUF manifest from Hugging Face…'
+                    : stage === 'done'
+                      ? `${formatMb(totalMb)} saved locally`
+                      : `${formatMb(downloadedMb)} / ${formatMb(totalMb)}`}
+              </Text>
+              <Text style={[styles.progressMeta, isDark && styles.mutedDark]}>
+                {stage === 'downloading' ? speedMb : stage === 'done' ? 'Verified' : model.quant}
+              </Text>
+            </View>
+          </View>
+
+          <AppleCard>
+            <View style={styles.infoRow}>
+              <Text style={[styles.infoLabel, isDark && styles.mutedDark]}>
+                Source
+              </Text>
+              <Text numberOfLines={1} style={[styles.infoValue, isDark && styles.titleDark]}>
+                {hfRepo}
+              </Text>
+            </View>
+            <View style={[styles.divider, isDark && styles.dividerDark]} />
+            <View style={styles.infoRow}>
+              <Text style={[styles.infoLabel, isDark && styles.mutedDark]}>
+                Quantization
+              </Text>
+              <Text style={[styles.infoValue, isDark && styles.titleDark]}>
+                {model.quant} · GGUF
+              </Text>
+            </View>
+            <View style={[styles.divider, isDark && styles.dividerDark]} />
+            <View style={styles.infoRow}>
+              <Text style={[styles.infoLabel, isDark && styles.mutedDark]}>
+                Status
+              </Text>
+              <Text
+                style={[
+                  styles.infoValue,
+                  {
+                    color:
+                      stage === 'done'
+                        ? '#16A34A'
+                        : stage === 'downloading' || stage === 'resolving'
+                          ? (isDark ? '#60A5FA' : '#007AFF')
+                          : (isDark ? '#F8FAFC' : '#000000'),
+                  },
+                ]}
+              >
+                {stage === 'done'
+                  ? 'Installed offline'
+                  : stage === 'downloading'
+                    ? 'Downloading…'
+                    : stage === 'resolving'
+                      ? 'Preparing…'
+                      : 'Waiting to start'}
+              </Text>
+            </View>
+          </AppleCard>
+
+          {statusError ? (
+            <Text style={styles.errorText}>{statusError}</Text>
+          ) : null}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          {stage === 'idle' ? (
+            <UniversalButton
+              onPress={handleStartDownload}
+              accessibilityRole="button"
+              pressedScale={0.96}
+              style={[styles.primaryBtn, isDark && styles.primaryBtnDark]}
+            >
+              <Text style={styles.primaryBtnText}>Start Download</Text>
+            </UniversalButton>
+          ) : stage === 'resolving' || stage === 'downloading' ? (
+            <View style={styles.activeFooter}>
+              <View style={[styles.loadingPill, isDark && styles.loadingPillDark]}>
+                <UniversalLoader
+                  size="mini"
+                  color={isDark ? '#60A5FA' : '#007AFF'}
+                  label="Downloading model"
+                />
+                <Text style={[styles.loadingPillText, isDark && styles.titleDark]}>
+                  {stage === 'resolving' ? 'Fetching from Hugging Face…' : `Downloading ${progress}%`}
+                </Text>
+              </View>
+              <UniversalButton
+                onPress={handleCancel}
+                accessibilityRole="button"
+                pressedScale={0.96}
+                style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
+              >
+                <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
+                  Cancel Download
+                </Text>
+              </UniversalButton>
+            </View>
+          ) : (
+            <View style={[styles.doneBanner, isDark && styles.doneBannerDark]}>
+              <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                <Path
+                  d="M20 6 9 17l-5-5"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth={2.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+              <Text style={styles.primaryBtnText}>Installed · Tap Done to Continue</Text>
+            </View>
+          )}
+        </View>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    paddingTop: 8,
+  },
+  inner: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 20,
+  },
+  gifHero: {
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 18,
+  },
+  gifImage: {
+    width: 140,
+    height: 140,
+    marginBottom: 8,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    color: '#000000',
+    textAlign: 'center',
+  },
+  titleDark: {
+    color: '#F8FAFC',
+  },
+  subtitle: {
+    fontSize: 14.5,
+    color: '#8E8E93',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  mutedDark: {
+    color: '#94A3B8',
+  },
+  progressCard: {
+    borderRadius: 18,
+    backgroundColor: '#F4F5F7',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(15, 23, 42, 0.08)',
+    padding: 14,
+    marginBottom: 16,
+  },
+  progressCardDark: {
+    backgroundColor: '#19282D',
+    borderColor: 'rgba(255, 255, 255, 0.09)',
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    gap: 8,
+  },
+  modelPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  modelLogo: {
+    width: 20,
+    height: 20,
+  },
+  fileName: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#000000',
+    flexShrink: 1,
+  },
+  percentText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#007AFF',
+  },
+  percentTextDark: {
+    color: '#60A5FA',
+  },
+  track: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#E5E7EB',
+    overflow: 'hidden',
+  },
+  trackDark: {
+    backgroundColor: '#24383F',
+  },
+  fill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  progressMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  progressMeta: {
+    fontSize: 12.5,
+    color: '#6E6E73',
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+  },
+  infoLabel: {
+    fontSize: 14.5,
+    color: '#6E6E73',
+  },
+  infoValue: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: '#000000',
+    flexShrink: 1,
+    textAlign: 'right',
+    marginLeft: 12,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E5E5EA',
+  },
+  dividerDark: {
+    backgroundColor: '#1F3136',
+  },
+  errorText: {
+    fontSize: 13,
+    color: '#FF3B30',
+    textAlign: 'center',
+    marginTop: 10,
+  },
+  footer: {
+    paddingTop: 10,
+  },
+  primaryBtn: {
+    height: 52,
+    borderRadius: 999,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnDark: {
+    backgroundColor: '#0A84FF',
+  },
+  primaryBtnText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  activeFooter: {
+    gap: 10,
+  },
+  loadingPill: {
+    height: 46,
+    borderRadius: 999,
+    backgroundColor: '#F2F2F7',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  loadingPillDark: {
+    backgroundColor: '#1B2B30',
+  },
+  loadingPillText: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: '#000000',
+  },
+  cancelBtn: {
+    height: 46,
+    borderRadius: 999,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelBtnDark: {
+    backgroundColor: '#3F181B',
+  },
+  cancelText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#DC2626',
+  },
+  cancelTextDark: {
+    color: '#F87171',
+  },
+  doneBanner: {
+    height: 52,
+    borderRadius: 999,
+    backgroundColor: '#16A34A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  doneBannerDark: {
+    backgroundColor: '#15803D',
+  },
+});

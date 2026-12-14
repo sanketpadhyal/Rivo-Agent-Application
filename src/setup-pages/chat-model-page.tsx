@@ -64,9 +64,11 @@ export default function ChatModelPage({
     const { width } = useWindowDimensions();
     const [showDownload, setShowDownload] = useState(false);
     const [viewingModel, setViewingModel] = useState(false);
+    const [downloadingModel, setDownloadingModel] = useState(false);
     const [hasInstalledModel, setHasInstalledModel] = useState(false);
     const [showBlurredLayer, setShowBlurredLayer] = useState(true);
     const closeModelRef = useRef<(() => void) | null>(null);
+    const closeDownloadingRef = useRef<(() => void) | null>(null);
 
     const focusAnim = useRef(new Animated.Value(0)).current;
     const stageAnim = useRef(new Animated.Value(0)).current;
@@ -94,6 +96,8 @@ export default function ChatModelPage({
 
     const closeDownload = useCallback(() => {
         Keyboard.dismiss();
+        setDownloadingModel(false);
+        closeDownloadingRef.current?.();
         setViewingModel(false);
         closeModelRef.current?.();
         setShowDownload(false);
@@ -107,17 +111,22 @@ export default function ChatModelPage({
 
     useEffect(() => {
         if (!showDownload) return;
+        const targetStage = downloadingModel ? 3 : viewingModel ? 2 : 1;
         Animated.timing(stageAnim, {
-            toValue: viewingModel ? 2 : 1,
+            toValue: targetStage,
             duration: 340,
             easing: Easing.bezier(0.22, 1, 0.36, 1),
             useNativeDriver: true,
         }).start();
-    }, [showDownload, viewingModel, stageAnim]);
+    }, [showDownload, viewingModel, downloadingModel, stageAnim]);
 
     useEffect(() => {
         if (Platform.OS !== 'android' || !showDownload) return undefined;
         const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            if (downloadingModel) {
+                closeDownloadingRef.current?.();
+                return true;
+            }
             if (viewingModel) {
                 closeModelRef.current?.();
                 return true;
@@ -126,9 +135,13 @@ export default function ChatModelPage({
             return true;
         });
         return () => subscription.remove();
-    }, [showDownload, viewingModel, closeDownload]);
+    }, [showDownload, viewingModel, downloadingModel, closeDownload]);
 
     const handleTopBack = useCallback(() => {
+        if (downloadingModel) {
+            closeDownloadingRef.current?.();
+            return;
+        }
         if (viewingModel) {
             closeModelRef.current?.();
             return;
@@ -138,7 +151,7 @@ export default function ChatModelPage({
             return;
         }
         onBack?.();
-    }, [viewingModel, showDownload, closeDownload, onBack]);
+    }, [downloadingModel, viewingModel, showDownload, closeDownload, onBack]);
 
     const focusScale = focusAnim.interpolate({
         inputRange: [0, 1],
@@ -163,33 +176,33 @@ export default function ChatModelPage({
 
     const targetCenterX = 22 + 38 + 10 + (ICON_SIZE * TARGET_SCALE) / 2;
     const iconTranslateX = stageAnim.interpolate({
-        inputRange: [0, 1, 2],
-        outputRange: [0, targetCenterX - width / 2, -55.5],
+        inputRange: [0, 1, 2, 3],
+        outputRange: [0, targetCenterX - width / 2, -55.5, targetCenterX - width / 2],
     });
     const iconTranslateY = stageAnim.interpolate({
-        inputRange: [0, 1, 2],
-        outputRange: [0, -100, 75.5],
+        inputRange: [0, 1, 2, 3],
+        outputRange: [0, -100, 75.5, -100],
     });
     const iconDockScale = stageAnim.interpolate({
-        inputRange: [0, 1, 2],
-        outputRange: [1, TARGET_SCALE, 0.45],
+        inputRange: [0, 1, 2, 3],
+        outputRange: [1, TARGET_SCALE, 0.45, TARGET_SCALE],
     });
 
     const overviewOpacity = stageAnim.interpolate({
-        inputRange: [0, 0.6, 1, 2],
-        outputRange: [1, 0, 0, 0],
+        inputRange: [0, 0.6, 1, 2, 3],
+        outputRange: [1, 0, 0, 0, 0],
     });
     const overviewTranslateY = stageAnim.interpolate({
-        inputRange: [0, 1, 2],
-        outputRange: [0, 18, 18],
+        inputRange: [0, 1, 2, 3],
+        outputRange: [0, 18, 18, 18],
     });
     const stepOpacity = stageAnim.interpolate({
-        inputRange: [0, 0.45, 1, 2],
-        outputRange: [1, 0, 0, 0],
+        inputRange: [0, 0.45, 1, 2, 3],
+        outputRange: [1, 0, 0, 0, 0],
     });
     const doneOpacity = stageAnim.interpolate({
-        inputRange: [0, 0.45, 1, 2],
-        outputRange: [0, 0, 1, 1],
+        inputRange: [0, 0.45, 1, 2, 3],
+        outputRange: [0, 0, 1, 1, 1],
     });
 
     const tileBg = isDark ? '#1E293B' : '#F2F2F7';
@@ -407,7 +420,9 @@ export default function ChatModelPage({
                         visible={showDownload}
                         onInstalledChange={setHasInstalledModel}
                         onViewingModelChange={setViewingModel}
+                        onDownloadingModelChange={setDownloadingModel}
                         closeModelRef={closeModelRef}
+                        closeDownloadingRef={closeDownloadingRef}
                     />
                 </View>
             </View>
