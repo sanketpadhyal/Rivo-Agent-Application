@@ -298,13 +298,16 @@ export default function ModelInfoView({
           <Text style={[styles.name, isDark && styles.titleDark]}>
             {model.name}
           </Text>
-          <Text style={[styles.owner, isDark && styles.mutedDark]}>
-            Owned by {model.ownedBy}
-          </Text>
 
           {model.reasoning ? (
             <View style={styles.badgeRow}>
               <View style={[styles.reasonPill, isDark && styles.reasonPillDark]}>
+                <Image
+                  source={require('../../assets/model-logos/reasoning.png')}
+                  accessibilityElementsHidden
+                  style={styles.reasonIcon}
+                  resizeMode="contain"
+                />
                 <Text style={[styles.reasonPillText, isDark && styles.reasonPillTextDark]}>
                   Reasoning
                 </Text>
@@ -492,13 +495,6 @@ const styles = StyleSheet.create({
   titleDark: {
     color: '#F8FAFC',
   },
-  owner: {
-    fontSize: 14.5,
-    fontWeight: '500',
-    color: '#6E6E73',
-    marginTop: 4,
-    textAlign: 'center',
-  },
   mutedDark: {
     color: '#94A3B8',
   },
@@ -506,13 +502,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 10,
+    marginTop: 8,
   },
   reasonPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
     backgroundColor: '#F3E8FF',
+  },
+  reasonIcon: {
+    width: 13,
+    height: 13,
   },
   reasonPillDark: {
     backgroundColor: '#2E1A47',
