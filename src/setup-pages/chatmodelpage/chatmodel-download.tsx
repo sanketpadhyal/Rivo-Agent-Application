@@ -40,9 +40,13 @@ type ProviderFilter = 'all' | 'google' | 'meta' | 'mistral' | 'qwen' | 'huggingf
 const PROVIDER_FILTERS: {
   key: ProviderFilter;
   label: string;
-  logo?: ReturnType<typeof require>;
+  logo: ReturnType<typeof require>;
 }[] = [
-  { key: 'all', label: 'All' },
+  {
+    key: 'all',
+    label: 'All',
+    logo: require('../../assets/rivo.png'),
+  },
   {
     key: 'google',
     label: 'Google',
@@ -456,29 +460,12 @@ export default function ChatModelDownload({
                 selected && (isDark ? styles.filterPillActiveDark : styles.filterPillActive),
               ]}
             >
-              {item.logo ? (
-                <Image
-                  source={item.logo}
-                  accessibilityElementsHidden
-                  style={styles.filterLogo}
-                  resizeMode="contain"
-                />
-              ) : (
-                <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
-                  <Path
-                    d="M12 3 3 8l9 5 9-5-9-5ZM3 12.5l9 5 9-5M3 17l9 5 9-5"
-                    fill="none"
-                    stroke={
-                      selected
-                        ? (isDark ? '#60A5FA' : '#007AFF')
-                        : (isDark ? '#94A3B8' : '#64748B')
-                    }
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
-              )}
+              <Image
+                source={item.logo}
+                accessibilityElementsHidden
+                style={styles.filterLogo}
+                resizeMode="contain"
+              />
               <Text
                 style={[
                   styles.filterText,
