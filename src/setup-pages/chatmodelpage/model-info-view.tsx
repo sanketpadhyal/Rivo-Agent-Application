@@ -57,6 +57,28 @@ export default function ModelInfoView({
   const [isEntering, setIsEntering] = useState(SUPPORTS_BLUR);
   const enterAnim = useRef(new Animated.Value(0)).current;
   const blurAnim = useRef(new Animated.Value(0)).current;
+  const livePulse = useRef(new Animated.Value(0.45)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(livePulse, {
+          toValue: 1,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(livePulse, {
+          toValue: 0.45,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [livePulse]);
 
   useEffect(() => {
     enterAnim.setValue(0);
@@ -125,6 +147,44 @@ export default function ModelInfoView({
         ]}
       >
         <View style={styles.hero}>
+          <View
+            style={[
+              styles.liveStamp,
+              model.compatTier === 'perfect'
+                ? (isDark ? styles.compatGoodDark : styles.compatGood)
+                : model.compatTier === 'tight'
+                  ? (isDark ? styles.compatTightDark : styles.compatTight)
+                  : (isDark ? styles.compatBadDark : styles.compatBad),
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.liveDot,
+                {
+                  opacity: livePulse,
+                  backgroundColor:
+                    model.compatTier === 'perfect'
+                      ? (isDark ? '#4ADE80' : '#16A34A')
+                      : model.compatTier === 'tight'
+                        ? (isDark ? '#FBBF24' : '#D97706')
+                        : (isDark ? '#F87171' : '#DC2626'),
+                },
+              ]}
+            />
+            <Text
+              style={[
+                styles.compatPillText,
+                model.compatTier === 'perfect'
+                  ? (isDark ? styles.compatGoodTextDark : styles.compatGoodText)
+                  : model.compatTier === 'tight'
+                    ? (isDark ? styles.compatTightTextDark : styles.compatTightText)
+                    : (isDark ? styles.compatBadTextDark : styles.compatBadText),
+              ]}
+            >
+              {model.compatLabel}
+            </Text>
+          </View>
+
           <View style={styles.bridgeWrap}>
             <Image
               source={require('../../assets/setup-icons/model-bridge.png')}
@@ -157,38 +217,15 @@ export default function ModelInfoView({
             Owned by {model.ownedBy}
           </Text>
 
-          <View style={styles.badgeRow}>
-            {model.reasoning ? (
+          {model.reasoning ? (
+            <View style={styles.badgeRow}>
               <View style={[styles.reasonPill, isDark && styles.reasonPillDark]}>
                 <Text style={[styles.reasonPillText, isDark && styles.reasonPillTextDark]}>
                   Reasoning
                 </Text>
               </View>
-            ) : null}
-            <View
-              style={[
-                styles.compatPill,
-                model.compatTier === 'perfect'
-                  ? (isDark ? styles.compatGoodDark : styles.compatGood)
-                  : model.compatTier === 'tight'
-                    ? (isDark ? styles.compatTightDark : styles.compatTight)
-                    : (isDark ? styles.compatBadDark : styles.compatBad),
-              ]}
-            >
-              <Text
-                style={[
-                  styles.compatPillText,
-                  model.compatTier === 'perfect'
-                    ? (isDark ? styles.compatGoodTextDark : styles.compatGoodText)
-                    : model.compatTier === 'tight'
-                      ? (isDark ? styles.compatTightTextDark : styles.compatTightText)
-                      : (isDark ? styles.compatBadTextDark : styles.compatBadText),
-                ]}
-              >
-                {model.compatLabel}
-              </Text>
             </View>
-          </View>
+          ) : null}
         </View>
 
         <ScrollView
@@ -408,6 +445,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
+  },
+  liveStamp: {
+    position: 'absolute',
+    right: 0,
+    top: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    zIndex: 2,
+  },
+  liveDot: {
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.5,
   },
   compatGood: {
     backgroundColor: '#DCFCE7',
