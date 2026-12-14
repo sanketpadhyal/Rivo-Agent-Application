@@ -29,6 +29,7 @@ interface SetupShellProps extends SetupPageProps {
   icon?: React.ReactNode;
   iconSource?: ImageSourcePropType;
   iconLabel?: string;
+  iconSize?: number;
   children?: React.ReactNode;
   ctaLabel?: string;
   nextDisabled?: boolean;
@@ -129,6 +130,7 @@ export default function SetupShell({
   icon,
   iconSource,
   iconLabel,
+  iconSize = 116,
   children,
   ctaLabel,
   nextDisabled = false,
@@ -234,6 +236,8 @@ export default function SetupShell({
                     styles.heroLogo,
                     styles.heroLogoOverlay,
                     {
+                      width: iconSize,
+                      height: iconSize,
                       opacity: blurredOpacity,
                       transform: [{ scale: logoScale }],
                     },
@@ -247,6 +251,8 @@ export default function SetupShell({
                 style={[
                   styles.heroLogo,
                   {
+                    width: iconSize,
+                    height: iconSize,
                     opacity: sharpOpacity,
                     transform: [{ scale: logoScale }],
                   },

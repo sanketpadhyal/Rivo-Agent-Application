@@ -17,6 +17,7 @@ export default function ChatModelPage(props: SetupPageProps) {
       subtitle="Choose a local chat model for your device."
       iconSource={require('../assets/setup-icons/chat-model.png')}
       iconLabel="Chat Model"
+      iconSize={72}
     >
       <View style={styles.illustrationWrap}>
         <Image
