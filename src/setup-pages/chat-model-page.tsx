@@ -164,15 +164,15 @@ export default function ChatModelPage({
     const targetCenterX = 22 + 38 + 10 + (ICON_SIZE * TARGET_SCALE) / 2;
     const iconTranslateX = stageAnim.interpolate({
         inputRange: [0, 1, 2],
-        outputRange: [0, targetCenterX - width / 2, -55.4],
+        outputRange: [0, targetCenterX - width / 2, -54.5],
     });
     const iconTranslateY = stageAnim.interpolate({
         inputRange: [0, 1, 2],
-        outputRange: [0, -100, 70.6],
+        outputRange: [0, -100, 73.5],
     });
     const iconDockScale = stageAnim.interpolate({
         inputRange: [0, 1, 2],
-        outputRange: [1, TARGET_SCALE, 0.528],
+        outputRange: [1, TARGET_SCALE, 0.5],
     });
 
     const overviewOpacity = stageAnim.interpolate({

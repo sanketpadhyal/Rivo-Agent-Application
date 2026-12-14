@@ -450,11 +450,11 @@ const styles = StyleSheet.create({
   },
   topHoleLogoWrap: {
     position: 'absolute',
-    left: BRIDGE_WIDTH / 2 - 19,
+    left: BRIDGE_WIDTH / 2 - 20,
     top: 27.2,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
   rightHoleLogoWrap: {
     position: 'absolute',
     left: BRIDGE_WIDTH / 2 + 53.7 - 19,
-    top: 119.6,
+    top: 122.0,
     width: 38,
     height: 38,
     borderRadius: 19,
@@ -476,8 +476,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#19282D',
   },
   holeLogo: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
   },
   name: {
     fontSize: 22,
@@ -524,8 +524,8 @@ const styles = StyleSheet.create({
   },
   stampWrap: {
     position: 'absolute',
-    right: 0,
-    top: 2,
+    right: 6,
+    top: 4,
     zIndex: 4,
   },
   compatGood: {
