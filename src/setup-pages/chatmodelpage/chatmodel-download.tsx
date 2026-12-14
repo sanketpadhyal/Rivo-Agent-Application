@@ -15,7 +15,7 @@ import {
   useColorScheme,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
@@ -232,24 +232,6 @@ function formatBytes(bytes?: number): string {
   if (gb >= 1) return `${gb.toFixed(gb >= 10 ? 1 : 2)} GB`;
   const mb = bytes / (1024 * 1024);
   return `${Math.round(mb)} MB`;
-}
-
-function PhoneIcon({ size = 36 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 36 48" accessible={false}>
-      <Rect x={4} y={2} width={28} height={44} rx={5.5} fill="#232B30" />
-      <Rect x={14} y={5} width={8} height={1.8} rx={0.9} fill="#8E969B" />
-      <Rect x={6.5} y={9} width={23} height={29} fill="#FFFFFF" />
-      <Circle
-        cx={18}
-        cy={42}
-        r={2.4}
-        fill="none"
-        stroke="#8E969B"
-        strokeWidth={1.6}
-      />
-    </Svg>
-  );
 }
 
 interface ChatModelDownloadProps {
@@ -886,7 +868,12 @@ export default function ChatModelDownload({
         onClose={() => setSpecsOpen(false)}
         header={
           <View style={styles.sheetHeader}>
-            <PhoneIcon size={36} />
+            <Image
+              source={require('../../assets/setup-icons/phone-preview.png')}
+              accessibilityElementsHidden
+              style={styles.phoneHeaderIcon}
+              resizeMode="contain"
+            />
             <View style={styles.sheetHeaderText}>
               <Text style={[styles.sheetTitle, isDark && styles.titleDark]}>
                 {phoneName}
@@ -1172,6 +1159,10 @@ const styles = StyleSheet.create({
   sheetHeaderIcon: {
     width: 36,
     height: 36,
+  },
+  phoneHeaderIcon: {
+    width: 24,
+    height: 44,
   },
   sheetHeaderText: {
     flex: 1,
