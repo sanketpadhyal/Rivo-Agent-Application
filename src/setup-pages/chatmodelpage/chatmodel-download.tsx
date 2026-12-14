@@ -1880,10 +1880,11 @@ const styles = StyleSheet.create({
     },
     filterScroll: {
         flexGrow: 0,
+        marginHorizontal: -22,
     },
     filterContent: {
         gap: 8,
-        paddingRight: 8,
+        paddingHorizontal: 22,
     },
     filterPill: {
         height: 34,
