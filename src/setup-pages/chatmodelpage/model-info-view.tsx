@@ -10,12 +10,13 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
 
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
+export const BRIDGE_WIDTH = 240;
+export const BRIDGE_HEIGHT = 175;
 
 export interface ModelDetailData {
   id: string;
@@ -43,7 +44,6 @@ interface ModelInfoViewProps {
   model: ModelDetailData;
   isDownloaded: boolean;
   isDownloading: boolean;
-  onBack: () => void;
   onDownload: () => void;
 }
 
@@ -51,7 +51,6 @@ export default function ModelInfoView({
   model,
   isDownloaded,
   isDownloading,
-  onBack,
   onDownload,
 }: ModelInfoViewProps) {
   const isDark = useColorScheme() === 'dark';
@@ -125,27 +124,63 @@ export default function ModelInfoView({
           isEntering && SUPPORTS_BLUR && { filter: [{ blur: blurRadius }] },
         ]}
       >
-        <View style={styles.navBar}>
-          <UniversalButton
-            onPress={onBack}
-            accessibilityRole="button"
-            pressedScale={0.94}
-            style={[styles.backBtn, isDark && styles.backBtnDark]}
-          >
-            <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-              <Path
-                d="M15 6l-6 6 6 6"
-                fill="none"
-                stroke={isDark ? '#60A5FA' : '#007AFF'}
-                strokeWidth={2.4}
-                strokeLinecap="round"
-                strokeLinejoin="round"
+        <View style={styles.hero}>
+          <View style={styles.bridgeWrap}>
+            <Image
+              source={require('../../assets/setup-icons/model-bridge.png')}
+              accessibilityElementsHidden
+              style={styles.bridgeImage}
+              resizeMode="contain"
+            />
+            <View style={[styles.rightHoleLogoWrap, isDark && styles.rightHoleLogoWrapDark]}>
+              <Image
+                source={model.logo}
+                accessibilityLabel={model.ownedBy}
+                style={styles.rightHoleLogo}
+                resizeMode="contain"
               />
-            </Svg>
-            <Text style={[styles.backText, isDark && styles.backTextDark]}>
-              All Models
-            </Text>
-          </UniversalButton>
+            </View>
+          </View>
+
+          <Text style={[styles.name, isDark && styles.titleDark]}>
+            {model.name}
+          </Text>
+          <Text style={[styles.owner, isDark && styles.mutedDark]}>
+            Owned by {model.ownedBy}
+          </Text>
+
+          <View style={styles.badgeRow}>
+            {model.reasoning ? (
+              <View style={[styles.reasonPill, isDark && styles.reasonPillDark]}>
+                <Text style={[styles.reasonPillText, isDark && styles.reasonPillTextDark]}>
+                  Reasoning
+                </Text>
+              </View>
+            ) : null}
+            <View
+              style={[
+                styles.compatPill,
+                model.compatTier === 'perfect'
+                  ? (isDark ? styles.compatGoodDark : styles.compatGood)
+                  : model.compatTier === 'tight'
+                    ? (isDark ? styles.compatTightDark : styles.compatTight)
+                    : (isDark ? styles.compatBadDark : styles.compatBad),
+              ]}
+            >
+              <Text
+                style={[
+                  styles.compatPillText,
+                  model.compatTier === 'perfect'
+                    ? (isDark ? styles.compatGoodTextDark : styles.compatGoodText)
+                    : model.compatTier === 'tight'
+                      ? (isDark ? styles.compatTightTextDark : styles.compatTightText)
+                      : (isDark ? styles.compatBadTextDark : styles.compatBadText),
+                ]}
+              >
+                {model.compatLabel}
+              </Text>
+            </View>
+          </View>
         </View>
 
         <ScrollView
@@ -153,59 +188,9 @@ export default function ModelInfoView({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.hero}>
-            <View style={[styles.logoCard, isDark && styles.logoCardDark]}>
-              <Image
-                source={model.logo}
-                accessibilityLabel={model.ownedBy}
-                style={styles.logo}
-                resizeMode="contain"
-              />
-            </View>
-            <Text style={[styles.name, isDark && styles.titleDark]}>
-              {model.name}
-            </Text>
-            <Text style={[styles.owner, isDark && styles.mutedDark]}>
-              Owned by {model.ownedBy}
-            </Text>
-
-            <View style={styles.badgeRow}>
-              {model.reasoning ? (
-                <View style={[styles.reasonPill, isDark && styles.reasonPillDark]}>
-                  <Text style={[styles.reasonPillText, isDark && styles.reasonPillTextDark]}>
-                    Reasoning
-                  </Text>
-                </View>
-              ) : null}
-              <View
-                style={[
-                  styles.compatPill,
-                  model.compatTier === 'perfect'
-                    ? (isDark ? styles.compatGoodDark : styles.compatGood)
-                    : model.compatTier === 'tight'
-                      ? (isDark ? styles.compatTightDark : styles.compatTight)
-                      : (isDark ? styles.compatBadDark : styles.compatBad),
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.compatPillText,
-                    model.compatTier === 'perfect'
-                      ? (isDark ? styles.compatGoodTextDark : styles.compatGoodText)
-                      : model.compatTier === 'tight'
-                        ? (isDark ? styles.compatTightTextDark : styles.compatTightText)
-                        : (isDark ? styles.compatBadTextDark : styles.compatBadText),
-                  ]}
-                >
-                  {model.compatLabel}
-                </Text>
-              </View>
-            </View>
-
-            <Text style={[styles.summary, isDark && styles.mutedDark]}>
-              {model.summary}
-            </Text>
-          </View>
+          <Text style={[styles.summary, isDark && styles.mutedDark]}>
+            {model.summary}
+          </Text>
 
           <View style={[styles.deviceNote, isDark && styles.deviceNoteDark]}>
             <Text style={[styles.deviceNoteTitle, isDark && styles.titleDark]}>
@@ -281,35 +266,10 @@ export default function ModelInfoView({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    paddingTop: 8,
+    paddingTop: 6,
   },
   inner: {
     flex: 1,
-  },
-  navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: '#F2F2F7',
-  },
-  backBtnDark: {
-    backgroundColor: '#1B2B30',
-  },
-  backText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#007AFF',
-  },
-  backTextDark: {
-    color: '#60A5FA',
   },
   scroll: {
     flex: 1,
@@ -319,27 +279,38 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignItems: 'center',
-    paddingTop: 8,
+    paddingTop: 6,
     paddingBottom: 18,
   },
-  logoCard: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    backgroundColor: '#F4F5F7',
-    borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.08)',
+  bridgeWrap: {
+    width: BRIDGE_WIDTH,
+    height: BRIDGE_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: 10,
   },
-  logoCardDark: {
+  bridgeImage: {
+    width: BRIDGE_WIDTH,
+    height: BRIDGE_HEIGHT,
+  },
+  rightHoleLogoWrap: {
+    position: 'absolute',
+    left: BRIDGE_WIDTH / 2 + 84.3 - 19,
+    top: BRIDGE_HEIGHT / 2 - 19,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  rightHoleLogoWrapDark: {
     backgroundColor: '#19282D',
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
-  logo: {
-    width: 44,
-    height: 44,
+  rightHoleLogo: {
+    width: 28,
+    height: 28,
   },
   name: {
     fontSize: 22,

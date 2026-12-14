@@ -63,8 +63,10 @@ export default function ChatModelPage({
     const isDark = useColorScheme() === 'dark';
     const { width } = useWindowDimensions();
     const [showDownload, setShowDownload] = useState(false);
+    const [viewingModel, setViewingModel] = useState(false);
     const [hasInstalledModel, setHasInstalledModel] = useState(false);
     const [showBlurredLayer, setShowBlurredLayer] = useState(true);
+    const closeModelRef = useRef<(() => void) | null>(null);
 
     const focusAnim = useRef(new Animated.Value(0)).current;
     const stageAnim = useRef(new Animated.Value(0)).current;
@@ -92,6 +94,8 @@ export default function ChatModelPage({
 
     const closeDownload = useCallback(() => {
         Keyboard.dismiss();
+        setViewingModel(false);
+        closeModelRef.current?.();
         setShowDownload(false);
         Animated.timing(stageAnim, {
             toValue: 0,
@@ -102,21 +106,39 @@ export default function ChatModelPage({
     }, [stageAnim]);
 
     useEffect(() => {
+        if (!showDownload) return;
+        Animated.timing(stageAnim, {
+            toValue: viewingModel ? 2 : 1,
+            duration: 340,
+            easing: Easing.bezier(0.22, 1, 0.36, 1),
+            useNativeDriver: true,
+        }).start();
+    }, [showDownload, viewingModel, stageAnim]);
+
+    useEffect(() => {
         if (Platform.OS !== 'android' || !showDownload) return undefined;
         const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            if (viewingModel) {
+                closeModelRef.current?.();
+                return true;
+            }
             closeDownload();
             return true;
         });
         return () => subscription.remove();
-    }, [showDownload, closeDownload]);
+    }, [showDownload, viewingModel, closeDownload]);
 
     const handleTopBack = useCallback(() => {
+        if (viewingModel) {
+            closeModelRef.current?.();
+            return;
+        }
         if (showDownload) {
             closeDownload();
             return;
         }
         onBack?.();
-    }, [showDownload, closeDownload, onBack]);
+    }, [viewingModel, showDownload, closeDownload, onBack]);
 
     const focusScale = focusAnim.interpolate({
         inputRange: [0, 1],
@@ -141,33 +163,33 @@ export default function ChatModelPage({
 
     const targetCenterX = 22 + 38 + 10 + (ICON_SIZE * TARGET_SCALE) / 2;
     const iconTranslateX = stageAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0, targetCenterX - width / 2],
+        inputRange: [0, 1, 2],
+        outputRange: [0, targetCenterX - width / 2, -84.5],
     });
     const iconTranslateY = stageAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0, -100],
+        inputRange: [0, 1, 2],
+        outputRange: [0, -100, 31.5],
     });
     const iconDockScale = stageAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [1, TARGET_SCALE],
+        inputRange: [0, 1, 2],
+        outputRange: [1, TARGET_SCALE, 0.52],
     });
 
     const overviewOpacity = stageAnim.interpolate({
-        inputRange: [0, 0.6, 1],
-        outputRange: [1, 0, 0],
+        inputRange: [0, 0.6, 1, 2],
+        outputRange: [1, 0, 0, 0],
     });
     const overviewTranslateY = stageAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0, 18],
+        inputRange: [0, 1, 2],
+        outputRange: [0, 18, 18],
     });
     const stepOpacity = stageAnim.interpolate({
-        inputRange: [0, 0.45, 1],
-        outputRange: [1, 0, 0],
+        inputRange: [0, 0.45, 1, 2],
+        outputRange: [1, 0, 0, 0],
     });
     const doneOpacity = stageAnim.interpolate({
-        inputRange: [0, 0.45, 1],
-        outputRange: [0, 0, 1],
+        inputRange: [0, 0.45, 1, 2],
+        outputRange: [0, 0, 1, 1],
     });
 
     const tileBg = isDark ? '#1E293B' : '#F2F2F7';
@@ -384,6 +406,8 @@ export default function ChatModelPage({
                     <ChatModelDownload
                         visible={showDownload}
                         onInstalledChange={setHasInstalledModel}
+                        onViewingModelChange={setViewingModel}
+                        closeModelRef={closeModelRef}
                     />
                 </View>
             </View>

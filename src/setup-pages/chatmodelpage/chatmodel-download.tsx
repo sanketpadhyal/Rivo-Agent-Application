@@ -641,11 +641,15 @@ function SkeletonRows({ isDark }: { isDark: boolean }) {
 interface ChatModelDownloadProps {
     visible: boolean;
     onInstalledChange?: (hasInstalled: boolean) => void;
+    onViewingModelChange?: (viewing: boolean) => void;
+    closeModelRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export default function ChatModelDownload({
     visible,
     onInstalledChange,
+    onViewingModelChange,
+    closeModelRef,
 }: ChatModelDownloadProps) {
     const isDark = useColorScheme() === 'dark';
     const { width, height } = useWindowDimensions();
@@ -741,6 +745,18 @@ export default function ChatModelDownload({
     useEffect(() => {
         onInstalledChange?.(downloadedIds.length > 0);
     }, [downloadedIds.length, onInstalledChange]);
+
+    useEffect(() => {
+        onViewingModelChange?.(Boolean(selectedModelInfo));
+    }, [selectedModelInfo, onViewingModelChange]);
+
+    useEffect(() => {
+        if (!closeModelRef) return undefined;
+        closeModelRef.current = () => setSelectedModelInfo(null);
+        return () => {
+            closeModelRef.current = null;
+        };
+    }, [closeModelRef]);
 
     useEffect(() => {
         const nativeSpecs = NativeModules.RivoDeviceSpecs as
@@ -1163,385 +1179,384 @@ export default function ChatModelDownload({
                         model={selectedModelInfo}
                         isDownloaded={downloadedIds.includes(selectedModelInfo.id)}
                         isDownloading={downloadingId === selectedModelInfo.id}
-                        onBack={() => setSelectedModelInfo(null)}
                         onDownload={() => handleModelAction(selectedModelInfo.id)}
                     />
                 ) : (
                     <>
                         <ScrollView
-                    ref={listRef}
-                    style={styles.list}
-                    contentContainerStyle={styles.listContent}
-                    stickyHeaderIndices={[1]}
-                    showsVerticalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                >
-                    <View>
-                        <Text style={[styles.title, isDark && styles.titleDark]}>
-                            Download Chat Model
-                        </Text>
-                        <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-                            Pick a local GGUF model to run offline on your phone.
-                        </Text>
-                    </View>
-
-                    <View
-                        style={[
-                            styles.stickyControls,
-                            { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
-                        ]}
-                    >
-                        <Pressable
-                            onPress={() => inputRef.current?.focus()}
-                            style={[
-                                styles.searchBox,
-                                isDark && styles.searchBoxDark,
-                                searchFocused && (isDark ? styles.searchBoxFocusedDark : styles.searchBoxFocused),
-                            ]}
-                        >
-                            <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-                                <Path
-                                    d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
-                                    fill="none"
-                                    stroke={
-                                        searchFocused
-                                            ? (isDark ? '#0A84FF' : '#007AFF')
-                                            : (isDark ? '#94A3B8' : '#8E8E93')
-                                    }
-                                    strokeWidth={2.2}
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                />
-                            </Svg>
-                            <TextInput
-                                ref={inputRef}
-                                value={query}
-                                onChangeText={setQuery}
-                                onFocus={() => setSearchFocused(true)}
-                                onBlur={() => setSearchFocused(false)}
-                                placeholder="Search models or providers"
-                                placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
-                                selectionColor={isDark ? '#0A84FF' : '#007AFF'}
-                                returnKeyType="search"
-                                blurOnSubmit={false}
-                                autoCorrect={false}
-                                autoCapitalize="none"
-                                style={[styles.searchInput, isDark && styles.titleDark]}
-                            />
-                            {query.length > 0 ? (
-                                <UniversalButton
-                                    onPress={() => setQuery('')}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Clear search"
-                                    style={[styles.clearBtn, isDark && styles.clearBtnDark]}
-                                >
-                                    <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
-                                        <Path
-                                            d="M18 6 6 18M6 6l12 12"
-                                            fill="none"
-                                            stroke={isDark ? '#E2E8F0' : '#FFFFFF'}
-                                            strokeWidth={2.6}
-                                            strokeLinecap="round"
-                                        />
-                                    </Svg>
-                                </UniversalButton>
-                            ) : null}
-                        </Pressable>
-
-                        <ScrollView
-                            ref={filterScrollRef}
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            style={styles.filterScroll}
-                            contentContainerStyle={styles.filterContent}
+                            ref={listRef}
+                            style={styles.list}
+                            contentContainerStyle={styles.listContent}
+                            stickyHeaderIndices={[1]}
+                            showsVerticalScrollIndicator={false}
                             keyboardShouldPersistTaps="handled"
                         >
-                            {PROVIDER_FILTERS.map((item) => {
-                                const selected = provider === item.key;
-                                return (
-                                    <UniversalButton
-                                        key={item.key}
-                                        onPress={() => handleSelectProvider(item.key)}
-                                        accessibilityRole="button"
-                                        pressedScale={0.95}
-                                        style={[
-                                            styles.filterPill,
-                                            isDark && styles.filterPillDark,
-                                            selected && (isDark ? styles.filterPillActiveDark : styles.filterPillActive),
-                                        ]}
-                                    >
-                                        {item.key === 'all' ? (
-                                            <View style={styles.allLogoStack}>
-                                                {ALL_STACK_LOGOS.map((stackLogo, stackIndex) => (
-                                                    <View
-                                                        key={stackIndex}
-                                                        style={[
-                                                            styles.stackCircle,
-                                                            {
-                                                                marginLeft: stackIndex === 0 ? 0 : -6,
-                                                                zIndex: stackIndex + 1,
-                                                                backgroundColor: isDark ? '#19282D' : '#FFFFFF',
-                                                                borderColor: selected
-                                                                    ? (isDark ? '#132C47' : '#EAF3FF')
-                                                                    : (isDark ? '#19282D' : '#F4F5F7'),
-                                                            },
-                                                        ]}
-                                                    >
-                                                        <Image
-                                                            source={stackLogo}
-                                                            accessibilityElementsHidden
-                                                            style={styles.stackLogo}
-                                                            resizeMode="contain"
-                                                        />
-                                                    </View>
-                                                ))}
-                                            </View>
-                                        ) : (
-                                            <Image
-                                                source={item.logo}
-                                                accessibilityElementsHidden
-                                                style={styles.filterLogo}
-                                                resizeMode="contain"
-                                            />
-                                        )}
-                                        <Text
-                                            style={[
-                                                styles.filterText,
-                                                isDark && styles.filterTextDark,
-                                                selected && (isDark ? styles.filterTextActiveDark : styles.filterTextActive),
-                                            ]}
-                                        >
-                                            {item.label}
-                                        </Text>
-                                    </UniversalButton>
-                                );
-                            })}
-                        </ScrollView>
-                    </View>
-
-                    <Animated.View
-                        style={
-                            isFiltering
-                                ? {
-                                    opacity: resultsOpacity,
-                                    filter: SUPPORTS_BLUR ? [{ blur: resultsBlur }] : undefined,
-                                }
-                                : undefined
-                        }
-                    >
-                        {filteredModels.length === 0 ? (
-                            <View style={styles.emptyWrap}>
-                                <Text style={[styles.emptyTitle, isDark && styles.titleDark]}>
-                                    No matching models
+                            <View>
+                                <Text style={[styles.title, isDark && styles.titleDark]}>
+                                    Download Chat Model
                                 </Text>
-                                <Text style={[styles.emptySubtitle, isDark && styles.mutedDark]}>
-                                    Try searching by model name, provider, or parameter size.
+                                <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
+                                    Pick a local GGUF model to run offline on your phone.
                                 </Text>
                             </View>
-                        ) : (
-                            <AppleCard>
-                                {filteredModels.map(({ item, compat }, index) => {
-                                    const isDownloaded = downloadedIds.includes(item.id);
-                                    const isDownloading = downloadingId === item.id;
-                                    const isSelected = activeId === item.id;
-                                    const isIncompatible = compat.tier === 'incompatible' && !isDownloaded;
 
-                                    return (
-                                        <View key={item.id}>
-                                            <View style={[styles.modelRow, isIncompatible && styles.modelRowFaded]}>
-                                                <View style={[styles.logoTile, { backgroundColor: tileBg }]}>
+                            <View
+                                style={[
+                                    styles.stickyControls,
+                                    { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
+                                ]}
+                            >
+                                <Pressable
+                                    onPress={() => inputRef.current?.focus()}
+                                    style={[
+                                        styles.searchBox,
+                                        isDark && styles.searchBoxDark,
+                                        searchFocused && (isDark ? styles.searchBoxFocusedDark : styles.searchBoxFocused),
+                                    ]}
+                                >
+                                    <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                        <Path
+                                            d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
+                                            fill="none"
+                                            stroke={
+                                                searchFocused
+                                                    ? (isDark ? '#0A84FF' : '#007AFF')
+                                                    : (isDark ? '#94A3B8' : '#8E8E93')
+                                            }
+                                            strokeWidth={2.2}
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </Svg>
+                                    <TextInput
+                                        ref={inputRef}
+                                        value={query}
+                                        onChangeText={setQuery}
+                                        onFocus={() => setSearchFocused(true)}
+                                        onBlur={() => setSearchFocused(false)}
+                                        placeholder="Search models or providers"
+                                        placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
+                                        selectionColor={isDark ? '#0A84FF' : '#007AFF'}
+                                        returnKeyType="search"
+                                        blurOnSubmit={false}
+                                        autoCorrect={false}
+                                        autoCapitalize="none"
+                                        style={[styles.searchInput, isDark && styles.titleDark]}
+                                    />
+                                    {query.length > 0 ? (
+                                        <UniversalButton
+                                            onPress={() => setQuery('')}
+                                            accessibilityRole="button"
+                                            accessibilityLabel="Clear search"
+                                            style={[styles.clearBtn, isDark && styles.clearBtnDark]}
+                                        >
+                                            <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
+                                                <Path
+                                                    d="M18 6 6 18M6 6l12 12"
+                                                    fill="none"
+                                                    stroke={isDark ? '#E2E8F0' : '#FFFFFF'}
+                                                    strokeWidth={2.6}
+                                                    strokeLinecap="round"
+                                                />
+                                            </Svg>
+                                        </UniversalButton>
+                                    ) : null}
+                                </Pressable>
+
+                                <ScrollView
+                                    ref={filterScrollRef}
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    style={styles.filterScroll}
+                                    contentContainerStyle={styles.filterContent}
+                                    keyboardShouldPersistTaps="handled"
+                                >
+                                    {PROVIDER_FILTERS.map((item) => {
+                                        const selected = provider === item.key;
+                                        return (
+                                            <UniversalButton
+                                                key={item.key}
+                                                onPress={() => handleSelectProvider(item.key)}
+                                                accessibilityRole="button"
+                                                pressedScale={0.95}
+                                                style={[
+                                                    styles.filterPill,
+                                                    isDark && styles.filterPillDark,
+                                                    selected && (isDark ? styles.filterPillActiveDark : styles.filterPillActive),
+                                                ]}
+                                            >
+                                                {item.key === 'all' ? (
+                                                    <View style={styles.allLogoStack}>
+                                                        {ALL_STACK_LOGOS.map((stackLogo, stackIndex) => (
+                                                            <View
+                                                                key={stackIndex}
+                                                                style={[
+                                                                    styles.stackCircle,
+                                                                    {
+                                                                        marginLeft: stackIndex === 0 ? 0 : -6,
+                                                                        zIndex: stackIndex + 1,
+                                                                        backgroundColor: isDark ? '#19282D' : '#FFFFFF',
+                                                                        borderColor: selected
+                                                                            ? (isDark ? '#132C47' : '#EAF3FF')
+                                                                            : (isDark ? '#19282D' : '#F4F5F7'),
+                                                                    },
+                                                                ]}
+                                                            >
+                                                                <Image
+                                                                    source={stackLogo}
+                                                                    accessibilityElementsHidden
+                                                                    style={styles.stackLogo}
+                                                                    resizeMode="contain"
+                                                                />
+                                                            </View>
+                                                        ))}
+                                                    </View>
+                                                ) : (
                                                     <Image
                                                         source={item.logo}
-                                                        accessibilityLabel={item.company}
-                                                        style={styles.logo}
+                                                        accessibilityElementsHidden
+                                                        style={styles.filterLogo}
                                                         resizeMode="contain"
                                                     />
-                                                </View>
-
-                                                <View style={styles.modelInfo}>
-                                                    <View style={styles.nameRow}>
-                                                        <Text
-                                                            numberOfLines={1}
-                                                            style={[styles.modelName, isDark && styles.titleDark]}
-                                                        >
-                                                            {item.name}
-                                                        </Text>
-                                                        {item.imported || item.id.startsWith('hf-') ? (
-                                                            <View
-                                                                style={[
-                                                                    styles.importedBadge,
-                                                                    isDark && styles.importedBadgeDark,
-                                                                ]}
-                                                            >
-                                                                <Text
-                                                                    style={[
-                                                                        styles.importedBadgeText,
-                                                                        isDark && styles.importedBadgeTextDark,
-                                                                    ]}
-                                                                >
-                                                                    Imported
-                                                                </Text>
-                                                            </View>
-                                                        ) : null}
-                                                        {item.reasoning ? (
-                                                            <View
-                                                                style={[
-                                                                    styles.reasonBadge,
-                                                                    isDark && styles.reasonBadgeDark,
-                                                                ]}
-                                                            >
-                                                                <Text
-                                                                    style={[
-                                                                        styles.reasonBadgeText,
-                                                                        isDark && styles.reasonBadgeTextDark,
-                                                                    ]}
-                                                                >
-                                                                    Reasoning
-                                                                </Text>
-                                                            </View>
-                                                        ) : null}
-                                                        {compat.tier === 'perfect' && item.recommended ? (
-                                                            <View
-                                                                style={[
-                                                                    styles.badge,
-                                                                    isDark && styles.badgeDark,
-                                                                ]}
-                                                            >
-                                                                <Text
-                                                                    style={[
-                                                                        styles.badgeText,
-                                                                        isDark && styles.badgeTextDark,
-                                                                    ]}
-                                                                >
-                                                                    Recommended
-                                                                </Text>
-                                                            </View>
-                                                        ) : compat.tier === 'tight' ? (
-                                                            <View
-                                                                style={[
-                                                                    styles.tightBadge,
-                                                                    isDark && styles.tightBadgeDark,
-                                                                ]}
-                                                            >
-                                                                <Text
-                                                                    style={[
-                                                                        styles.tightBadgeText,
-                                                                        isDark && styles.tightBadgeTextDark,
-                                                                    ]}
-                                                                >
-                                                                    Heavy
-                                                                </Text>
-                                                            </View>
-                                                        ) : null}
-                                                    </View>
-                                                    <Text
-                                                        numberOfLines={1}
-                                                        style={[styles.modelMeta, isDark && styles.mutedDark]}
-                                                    >
-                                                        {item.company} · {item.params} · {item.size} · ↓ {item.downloads}
-                                                    </Text>
-                                                    <Text
-                                                        numberOfLines={1}
-                                                        style={[
-                                                            styles.modelSummary,
-                                                            isDark && styles.mutedDark,
-                                                            isIncompatible && styles.incompatibleDetail,
-                                                        ]}
-                                                    >
-                                                        {compat.detail}
-                                                    </Text>
-                                                </View>
-
-                                                <UniversalButton
-                                                    onPress={() => handleOpenModelInfo(item, compat)}
-                                                    accessibilityRole="button"
-                                                    pressedScale={0.93}
+                                                )}
+                                                <Text
                                                     style={[
-                                                        styles.actionBtn,
-                                                        isDark && styles.actionBtnDark,
-                                                        isIncompatible && (isDark ? styles.actionBtnDisabledDark : styles.actionBtnDisabled),
-                                                        isDownloaded && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
+                                                        styles.filterText,
+                                                        isDark && styles.filterTextDark,
+                                                        selected && (isDark ? styles.filterTextActiveDark : styles.filterTextActive),
                                                     ]}
                                                 >
-                                                    {fetchingInfoId === item.id || isDownloading ? (
-                                                        <UniversalLoader
-                                                            size="mini"
-                                                            color={
-                                                                isDownloaded
-                                                                    ? '#FFFFFF'
-                                                                    : (isDark ? '#60A5FA' : '#007AFF')
-                                                            }
-                                                            label={`Loading ${item.name}`}
-                                                        />
-                                                    ) : isDownloaded ? (
-                                                        <Text
-                                                            style={[
-                                                                styles.actionText,
-                                                                styles.actionTextSelected,
-                                                            ]}
-                                                        >
-                                                            Ready
-                                                        </Text>
-                                                    ) : isIncompatible ? (
-                                                        <Text style={[styles.actionTextDisabled, isDark && styles.mutedDark]}>
-                                                            {compat.pillLabel}
-                                                        </Text>
-                                                    ) : (
-                                                        <Text
-                                                            style={[
-                                                                styles.actionText,
-                                                                isDark && styles.actionTextDark,
-                                                            ]}
-                                                        >
-                                                            Get
-                                                        </Text>
-                                                    )}
-                                                </UniversalButton>
-                                            </View>
-                                            {index < filteredModels.length - 1 ? (
-                                                <View style={[styles.divider, isDark && styles.dividerDark]} />
-                                            ) : null}
-                                        </View>
-                                    );
-                                })}
-                            </AppleCard>
-                        )}
-                    </Animated.View>
-                </ScrollView>
+                                                    {item.label}
+                                                </Text>
+                                            </UniversalButton>
+                                        );
+                                    })}
+                                </ScrollView>
+                            </View>
 
-                <View style={styles.floatingDock}>
-                    <UniversalButton
-                        onPress={() => {
-                            setImportError('');
-                            setImportOpen(true);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Import model from Hugging Face"
-                        pressedScale={0.92}
-                        style={[styles.dockButton, isDark && styles.dockButtonDark]}
-                    >
-                        <Image
-                            source={require('../../assets/hugging-face.png')}
-                            accessibilityElementsHidden
-                            style={styles.dockHfIcon}
-                            resizeMode="contain"
-                        />
-                    </UniversalButton>
-                    <UniversalButton
-                        onPress={() => setSpecsOpen(true)}
-                        accessibilityRole="button"
-                        accessibilityLabel="System specs"
-                        pressedScale={0.92}
-                        style={[styles.dockButton, isDark && styles.dockButtonDark]}
-                    >
-                        <Image
-                            source={require('../../assets/model-logos/settings.png')}
-                            accessibilityElementsHidden
-                            style={styles.dockHfIcon}
-                            resizeMode="contain"
-                        />
-                    </UniversalButton>
-                </View>
+                            <Animated.View
+                                style={
+                                    isFiltering
+                                        ? {
+                                            opacity: resultsOpacity,
+                                            filter: SUPPORTS_BLUR ? [{ blur: resultsBlur }] : undefined,
+                                        }
+                                        : undefined
+                                }
+                            >
+                                {filteredModels.length === 0 ? (
+                                    <View style={styles.emptyWrap}>
+                                        <Text style={[styles.emptyTitle, isDark && styles.titleDark]}>
+                                            No matching models
+                                        </Text>
+                                        <Text style={[styles.emptySubtitle, isDark && styles.mutedDark]}>
+                                            Try searching by model name, provider, or parameter size.
+                                        </Text>
+                                    </View>
+                                ) : (
+                                    <AppleCard>
+                                        {filteredModels.map(({ item, compat }, index) => {
+                                            const isDownloaded = downloadedIds.includes(item.id);
+                                            const isDownloading = downloadingId === item.id;
+                                            const isSelected = activeId === item.id;
+                                            const isIncompatible = compat.tier === 'incompatible' && !isDownloaded;
+
+                                            return (
+                                                <View key={item.id}>
+                                                    <View style={[styles.modelRow, isIncompatible && styles.modelRowFaded]}>
+                                                        <View style={[styles.logoTile, { backgroundColor: tileBg }]}>
+                                                            <Image
+                                                                source={item.logo}
+                                                                accessibilityLabel={item.company}
+                                                                style={styles.logo}
+                                                                resizeMode="contain"
+                                                            />
+                                                        </View>
+
+                                                        <View style={styles.modelInfo}>
+                                                            <View style={styles.nameRow}>
+                                                                <Text
+                                                                    numberOfLines={1}
+                                                                    style={[styles.modelName, isDark && styles.titleDark]}
+                                                                >
+                                                                    {item.name}
+                                                                </Text>
+                                                                {item.imported || item.id.startsWith('hf-') ? (
+                                                                    <View
+                                                                        style={[
+                                                                            styles.importedBadge,
+                                                                            isDark && styles.importedBadgeDark,
+                                                                        ]}
+                                                                    >
+                                                                        <Text
+                                                                            style={[
+                                                                                styles.importedBadgeText,
+                                                                                isDark && styles.importedBadgeTextDark,
+                                                                            ]}
+                                                                        >
+                                                                            Imported
+                                                                        </Text>
+                                                                    </View>
+                                                                ) : null}
+                                                                {item.reasoning ? (
+                                                                    <View
+                                                                        style={[
+                                                                            styles.reasonBadge,
+                                                                            isDark && styles.reasonBadgeDark,
+                                                                        ]}
+                                                                    >
+                                                                        <Text
+                                                                            style={[
+                                                                                styles.reasonBadgeText,
+                                                                                isDark && styles.reasonBadgeTextDark,
+                                                                            ]}
+                                                                        >
+                                                                            Reasoning
+                                                                        </Text>
+                                                                    </View>
+                                                                ) : null}
+                                                                {compat.tier === 'perfect' && item.recommended ? (
+                                                                    <View
+                                                                        style={[
+                                                                            styles.badge,
+                                                                            isDark && styles.badgeDark,
+                                                                        ]}
+                                                                    >
+                                                                        <Text
+                                                                            style={[
+                                                                                styles.badgeText,
+                                                                                isDark && styles.badgeTextDark,
+                                                                            ]}
+                                                                        >
+                                                                            Recommended
+                                                                        </Text>
+                                                                    </View>
+                                                                ) : compat.tier === 'tight' ? (
+                                                                    <View
+                                                                        style={[
+                                                                            styles.tightBadge,
+                                                                            isDark && styles.tightBadgeDark,
+                                                                        ]}
+                                                                    >
+                                                                        <Text
+                                                                            style={[
+                                                                                styles.tightBadgeText,
+                                                                                isDark && styles.tightBadgeTextDark,
+                                                                            ]}
+                                                                        >
+                                                                            Heavy
+                                                                        </Text>
+                                                                    </View>
+                                                                ) : null}
+                                                            </View>
+                                                            <Text
+                                                                numberOfLines={1}
+                                                                style={[styles.modelMeta, isDark && styles.mutedDark]}
+                                                            >
+                                                                {item.company} · {item.params} · {item.size} · ↓ {item.downloads}
+                                                            </Text>
+                                                            <Text
+                                                                numberOfLines={1}
+                                                                style={[
+                                                                    styles.modelSummary,
+                                                                    isDark && styles.mutedDark,
+                                                                    isIncompatible && styles.incompatibleDetail,
+                                                                ]}
+                                                            >
+                                                                {compat.detail}
+                                                            </Text>
+                                                        </View>
+
+                                                        <UniversalButton
+                                                            onPress={() => handleOpenModelInfo(item, compat)}
+                                                            accessibilityRole="button"
+                                                            pressedScale={0.93}
+                                                            style={[
+                                                                styles.actionBtn,
+                                                                isDark && styles.actionBtnDark,
+                                                                isIncompatible && (isDark ? styles.actionBtnDisabledDark : styles.actionBtnDisabled),
+                                                                isDownloaded && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
+                                                            ]}
+                                                        >
+                                                            {fetchingInfoId === item.id || isDownloading ? (
+                                                                <UniversalLoader
+                                                                    size="mini"
+                                                                    color={
+                                                                        isDownloaded
+                                                                            ? '#FFFFFF'
+                                                                            : (isDark ? '#60A5FA' : '#007AFF')
+                                                                    }
+                                                                    label={`Loading ${item.name}`}
+                                                                />
+                                                            ) : isDownloaded ? (
+                                                                <Text
+                                                                    style={[
+                                                                        styles.actionText,
+                                                                        styles.actionTextSelected,
+                                                                    ]}
+                                                                >
+                                                                    Ready
+                                                                </Text>
+                                                            ) : isIncompatible ? (
+                                                                <Text style={[styles.actionTextDisabled, isDark && styles.mutedDark]}>
+                                                                    {compat.pillLabel}
+                                                                </Text>
+                                                            ) : (
+                                                                <Text
+                                                                    style={[
+                                                                        styles.actionText,
+                                                                        isDark && styles.actionTextDark,
+                                                                    ]}
+                                                                >
+                                                                    Get
+                                                                </Text>
+                                                            )}
+                                                        </UniversalButton>
+                                                    </View>
+                                                    {index < filteredModels.length - 1 ? (
+                                                        <View style={[styles.divider, isDark && styles.dividerDark]} />
+                                                    ) : null}
+                                                </View>
+                                            );
+                                        })}
+                                    </AppleCard>
+                                )}
+                            </Animated.View>
+                        </ScrollView>
+
+                        <View style={styles.floatingDock}>
+                            <UniversalButton
+                                onPress={() => {
+                                    setImportError('');
+                                    setImportOpen(true);
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel="Import model from Hugging Face"
+                                pressedScale={0.92}
+                                style={[styles.dockButton, isDark && styles.dockButtonDark]}
+                            >
+                                <Image
+                                    source={require('../../assets/hugging-face.png')}
+                                    accessibilityElementsHidden
+                                    style={styles.dockHfIcon}
+                                    resizeMode="contain"
+                                />
+                            </UniversalButton>
+                            <UniversalButton
+                                onPress={() => setSpecsOpen(true)}
+                                accessibilityRole="button"
+                                accessibilityLabel="System specs"
+                                pressedScale={0.92}
+                                style={[styles.dockButton, isDark && styles.dockButtonDark]}
+                            >
+                                <Image
+                                    source={require('../../assets/model-logos/settings.png')}
+                                    accessibilityElementsHidden
+                                    style={styles.dockHfIcon}
+                                    resizeMode="contain"
+                                />
+                            </UniversalButton>
+                        </View>
                     </>
                 )}
             </Animated.View>
