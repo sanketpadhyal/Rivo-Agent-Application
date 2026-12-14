@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Image,
+  NativeModules,
   Platform,
   Pressable,
   ScrollView,
@@ -14,7 +15,7 @@ import {
   useColorScheme,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
@@ -209,6 +210,48 @@ export const CHAT_MODELS: ChatModelItem[] = [
   },
 ];
 
+interface DeviceSpecsInfo {
+  brand?: string;
+  manufacturer?: string;
+  model?: string;
+  device?: string;
+  hardware?: string;
+  abi?: string;
+  androidRelease?: string;
+  sdkInt?: number;
+  cpuCores?: number;
+  totalRamBytes?: number;
+  availRamBytes?: number;
+  totalRomBytes?: number;
+  availRomBytes?: number;
+}
+
+function formatBytes(bytes?: number): string {
+  if (!bytes || bytes <= 0) return 'Unavailable';
+  const gb = bytes / (1024 * 1024 * 1024);
+  if (gb >= 1) return `${gb.toFixed(gb >= 10 ? 1 : 2)} GB`;
+  const mb = bytes / (1024 * 1024);
+  return `${Math.round(mb)} MB`;
+}
+
+function PhoneIcon({ size = 36 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 36 48" accessible={false}>
+      <Rect x={4} y={2} width={28} height={44} rx={5.5} fill="#232B30" />
+      <Rect x={14} y={5} width={8} height={1.8} rx={0.9} fill="#8E969B" />
+      <Rect x={6.5} y={9} width={23} height={29} fill="#FFFFFF" />
+      <Circle
+        cx={18}
+        cy={42}
+        r={2.4}
+        fill="none"
+        stroke="#8E969B"
+        strokeWidth={1.6}
+      />
+    </Svg>
+  );
+}
+
 interface ChatModelDownloadProps {
   visible: boolean;
   onInstalledChange?: (hasInstalled: boolean) => void;
@@ -230,6 +273,7 @@ export default function ChatModelDownload({
   const [isFiltering, setIsFiltering] = useState(false);
   const [isEntering, setIsEntering] = useState(false);
   const [specsOpen, setSpecsOpen] = useState(false);
+  const [deviceSpecs, setDeviceSpecs] = useState<DeviceSpecsInfo | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importRepo, setImportRepo] = useState('');
   const [importName, setImportName] = useState('');
@@ -306,6 +350,19 @@ export default function ChatModelDownload({
   useEffect(() => {
     onInstalledChange?.(downloadedIds.length > 0);
   }, [downloadedIds.length, onInstalledChange]);
+
+  useEffect(() => {
+    if (!specsOpen) return;
+    const nativeSpecs = NativeModules.RivoDeviceSpecs as
+      | { getSpecs?: () => Promise<DeviceSpecsInfo> }
+      | undefined;
+    if (nativeSpecs?.getSpecs) {
+      nativeSpecs
+        .getSpecs()
+        .then((res) => setDeviceSpecs(res))
+        .catch(() => {});
+    }
+  }, [specsOpen]);
 
   const filteredModels = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -424,6 +481,73 @@ export default function ChatModelDownload({
       if (finished) setIsFiltering(false);
     });
   };
+
+  const platformConstants = Platform.constants as {
+    Brand?: string;
+    Manufacturer?: string;
+    Model?: string;
+    Release?: string;
+    model?: string;
+  };
+  const phoneBrand =
+    deviceSpecs?.manufacturer ||
+    deviceSpecs?.brand ||
+    platformConstants?.Manufacturer ||
+    platformConstants?.Brand ||
+    (Platform.OS === 'ios' ? 'Apple' : 'Android');
+  const phoneModel =
+    deviceSpecs?.model ||
+    platformConstants?.Model ||
+    platformConstants?.model ||
+    'Device';
+  const phoneName = phoneModel.toLowerCase().startsWith(phoneBrand.toLowerCase())
+    ? phoneModel
+    : `${phoneBrand} ${phoneModel}`;
+  const totalRam = deviceSpecs?.totalRamBytes;
+  const recommendedTier = totalRam
+    ? totalRam >= 7.5 * 1024 * 1024 * 1024
+      ? 'Up to 7B (Q4_K_M)'
+      : totalRam >= 5 * 1024 * 1024 * 1024
+        ? '1B – 4B (Q4_K_M)'
+        : '0.3B – 2B (Q4_K_M)'
+    : '0.8B – 3B (Q4_K_M)';
+
+  const specRows: { label: string; value: string }[] = [
+    { label: 'Phone', value: phoneName },
+    {
+      label: 'OS',
+      value:
+        Platform.OS === 'android'
+          ? `Android ${deviceSpecs?.androidRelease || platformConstants?.Release || ''} (API ${deviceSpecs?.sdkInt || Platform.Version})`.trim()
+          : `iOS ${Platform.Version}`,
+    },
+    {
+      label: 'RAM',
+      value: deviceSpecs?.totalRamBytes
+        ? `${formatBytes(deviceSpecs.availRamBytes)} free / ${formatBytes(deviceSpecs.totalRamBytes)}`
+        : 'Rebuild app for RAM stats',
+    },
+    {
+      label: 'Storage (ROM)',
+      value: deviceSpecs?.totalRomBytes
+        ? `${formatBytes(deviceSpecs.availRomBytes)} free / ${formatBytes(deviceSpecs.totalRomBytes)}`
+        : 'Rebuild app for ROM stats',
+    },
+    {
+      label: 'Processor',
+      value: deviceSpecs?.cpuCores
+        ? `${deviceSpecs.cpuCores} cores${deviceSpecs.abi ? ` · ${deviceSpecs.abi}` : ''}`
+        : deviceSpecs?.hardware || 'ARM64 / Local CPU',
+    },
+    {
+      label: 'Display',
+      value: `${Math.round(width)} × ${Math.round(height)} pt`,
+    },
+    {
+      label: 'Recommended',
+      value: recommendedTier,
+    },
+  ];
 
   const tileBg = isDark ? '#1E293B' : '#F2F2F7';
 
@@ -762,61 +886,37 @@ export default function ChatModelDownload({
         onClose={() => setSpecsOpen(false)}
         header={
           <View style={styles.sheetHeader}>
-            <Image
-              source={require('../../assets/setup-icons/system-specs.png')}
-              accessibilityElementsHidden
-              style={styles.sheetHeaderIcon}
-              resizeMode="contain"
-            />
+            <PhoneIcon size={36} />
             <View style={styles.sheetHeaderText}>
               <Text style={[styles.sheetTitle, isDark && styles.titleDark]}>
-                System Specs
+                {phoneName}
               </Text>
               <Text style={[styles.sheetSubtitle, isDark && styles.mutedDark]}>
-                Device guidance for local GGUF models
+                Device specs for local GGUF models
               </Text>
             </View>
           </View>
         }
       >
         <AppleCard>
-          <View style={styles.specRow}>
-            <Text style={[styles.specLabel, isDark && styles.mutedDark]}>
-              Platform
-            </Text>
-            <Text style={[styles.specValue, isDark && styles.titleDark]}>
-              {Platform.OS === 'android'
-                ? `Android API ${Platform.Version}`
-                : `iOS ${Platform.Version}`}
-            </Text>
-          </View>
-          <View style={[styles.specDivider, isDark && styles.dividerDark]} />
-          <View style={styles.specRow}>
-            <Text style={[styles.specLabel, isDark && styles.mutedDark]}>
-              Display
-            </Text>
-            <Text style={[styles.specValue, isDark && styles.titleDark]}>
-              {Math.round(width)} × {Math.round(height)} pt
-            </Text>
-          </View>
-          <View style={[styles.specDivider, isDark && styles.dividerDark]} />
-          <View style={styles.specRow}>
-            <Text style={[styles.specLabel, isDark && styles.mutedDark]}>
-              Recommended Models
-            </Text>
-            <Text style={[styles.specValue, isDark && styles.titleDark]}>
-              0.8B – 3B (Q4_K_M)
-            </Text>
-          </View>
-          <View style={[styles.specDivider, isDark && styles.dividerDark]} />
-          <View style={styles.specRow}>
-            <Text style={[styles.specLabel, isDark && styles.mutedDark]}>
-              Inference Engine
-            </Text>
-            <Text style={[styles.specValue, isDark && styles.titleDark]}>
-              llama.cpp · On-device
-            </Text>
-          </View>
+          {specRows.map((row, index) => (
+            <View key={row.label}>
+              <View style={styles.specRow}>
+                <Text style={[styles.specLabel, isDark && styles.mutedDark]}>
+                  {row.label}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.specValue, isDark && styles.titleDark]}
+                >
+                  {row.value}
+                </Text>
+              </View>
+              {index < specRows.length - 1 ? (
+                <View style={[styles.specDivider, isDark && styles.dividerDark]} />
+              ) : null}
+            </View>
+          ))}
         </AppleCard>
       </BottomSheet>
 
@@ -1101,6 +1201,9 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontWeight: '600',
     color: '#000000',
+    flexShrink: 1,
+    textAlign: 'right',
+    marginLeft: 12,
   },
   specDivider: {
     height: StyleSheet.hairlineWidth,
