@@ -39,6 +39,7 @@ export interface ChatModelItem {
     summary: string;
     reasoning?: boolean;
     recommended?: boolean;
+    imported?: boolean;
     logo: ReturnType<typeof require>;
 }
 
@@ -854,6 +855,9 @@ export default function ChatModelDownload({
         return filtered
             .map((item) => ({ item, compat: getModelCompatibility(item, deviceSpecs) }))
             .sort((a, b) => {
+                const aImported = Number(Boolean(a.item.imported || a.item.id.startsWith('hf-')));
+                const bImported = Number(Boolean(b.item.imported || b.item.id.startsWith('hf-')));
+                if (bImported !== aImported) return bImported - aImported;
                 const rankDiff = tierRank[a.compat.tier] - tierRank[b.compat.tier];
                 if (rankDiff !== 0) return rankDiff;
                 if (a.compat.tier !== 'incompatible') {
@@ -883,6 +887,7 @@ export default function ChatModelDownload({
                 downloads: hf.downloads,
                 summary: hf.repo,
                 reasoning: /r1|think|reason|qwq/i.test(hf.name),
+                imported: true,
                 logo: require('../../assets/hugging-face.png'),
             };
             const nextCustom = [newModel, ...customModels];
@@ -900,7 +905,13 @@ export default function ChatModelDownload({
         });
         setActiveId(newId);
         AsyncStorage.setItem(ACTIVE_MODEL_KEY, newId).catch(() => { });
+        setProvider('all');
+        setQuery('');
+        Keyboard.dismiss();
         setImportOpen(false);
+        setTimeout(() => {
+            listRef.current?.scrollTo({ y: 0, animated: true });
+        }, 120);
     };
 
     const handleModelAction = (modelId: string) => {
@@ -1248,6 +1259,23 @@ export default function ChatModelDownload({
                                                         >
                                                             {item.name}
                                                         </Text>
+                                                        {item.imported || item.id.startsWith('hf-') ? (
+                                                            <View
+                                                                style={[
+                                                                    styles.importedBadge,
+                                                                    isDark && styles.importedBadgeDark,
+                                                                ]}
+                                                            >
+                                                                <Text
+                                                                    style={[
+                                                                        styles.importedBadgeText,
+                                                                        isDark && styles.importedBadgeTextDark,
+                                                                    ]}
+                                                                >
+                                                                    Imported
+                                                                </Text>
+                                                            </View>
+                                                        ) : null}
                                                         {item.reasoning ? (
                                                             <View
                                                                 style={[
@@ -1933,6 +1961,23 @@ const styles = StyleSheet.create({
     },
     badgeTextDark: {
         color: '#60A5FA',
+    },
+    importedBadge: {
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 6,
+        backgroundColor: '#DCFCE7',
+    },
+    importedBadgeDark: {
+        backgroundColor: '#143524',
+    },
+    importedBadgeText: {
+        fontSize: 10.5,
+        fontWeight: '700',
+        color: '#15803D',
+    },
+    importedBadgeTextDark: {
+        color: '#4ADE80',
     },
     tightBadge: {
         paddingHorizontal: 6,
