@@ -3,6 +3,8 @@ import {
   Animated,
   Easing,
   Image,
+  NativeEventEmitter,
+  NativeModules,
   Platform,
   ScrollView,
   StyleSheet,
@@ -10,6 +12,7 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path } from 'react-native-svg';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
@@ -17,6 +20,21 @@ import { AppleCard } from '../setup-shell';
 import type { ModelDetailData } from './model-info-view';
 
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
+const MODEL_FILES_STORAGE_KEY = '@rivo_downloaded_model_files';
+const RivoModelDownloader = NativeModules.RivoModelDownloader as
+  | {
+      startDownload: (
+        modelId: string,
+        url: string,
+        filename: string,
+      ) => Promise<{ filePath: string; filename: string; bytesWritten: number }>;
+      cancelDownload: (modelId: string) => Promise<boolean>;
+      isDownloaded: (
+        filename: string,
+        expectedBytes: number,
+      ) => Promise<{ exists: boolean; filePath: string; sizeBytes: number }>;
+    }
+  | undefined;
 
 const HF_REPO_MAP: Record<string, string> = {
   'gemma-4-e2b': 'unsloth/gemma-3-1b-it-GGUF',
@@ -81,8 +99,8 @@ export default function ModelDownloadingView({
   const enterAnim = useRef(new Animated.Value(0)).current;
   const blurAnim = useRef(new Animated.Value(0)).current;
   const barAnim = useRef(new Animated.Value(isDownloaded ? 1 : 0)).current;
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const cancelledRef = useRef(false);
 
   const hfRepo = model.repo || HF_REPO_MAP[model.id] || `huggingface/${model.name}`;
 
@@ -109,10 +127,37 @@ export default function ModelDownloadingView({
     }
 
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+      cancelledRef.current = true;
       abortRef.current?.abort();
+      RivoModelDownloader?.cancelDownload?.(model.id).catch(() => { });
     };
   }, [model.id, enterAnim, blurAnim]);
+
+  useEffect(() => {
+    if (!RivoModelDownloader) return;
+    const emitter = new NativeEventEmitter(NativeModules.RivoModelDownloader);
+    const sub = emitter.addListener(
+      'RivoModelDownloadProgress',
+      (event: {
+        modelId?: string;
+        bytesWritten?: number;
+        totalBytes?: number;
+        speedBps?: number;
+      }) => {
+        if (event.modelId !== model.id || cancelledRef.current) return;
+        const written = event.bytesWritten ?? 0;
+        const total = event.totalBytes ?? 0;
+        const speed = event.speedBps ?? 0;
+        if (total > 0) {
+          setTotalMb(Math.max(1, total / (1024 * 1024)));
+          const pct = Math.min(99, Math.max(0, Math.round((written / total) * 100)));
+          setProgress(pct);
+        }
+        setSpeedMb(`${(speed / (1024 * 1024)).toFixed(1)} MB/s`);
+      },
+    );
+    return () => sub.remove();
+  }, [model.id]);
 
   useEffect(() => {
     Animated.timing(barAnim, {
@@ -124,72 +169,103 @@ export default function ModelDownloadingView({
   }, [progress, barAnim]);
 
   const stopActiveDownload = () => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    cancelledRef.current = true;
     abortRef.current?.abort();
     abortRef.current = null;
+    RivoModelDownloader?.cancelDownload?.(model.id).catch(() => { });
   };
 
   const handleStartDownload = async () => {
     if (stage === 'resolving' || stage === 'downloading' || stage === 'done') return;
+    cancelledRef.current = false;
     setStatusError('');
     setStage('resolving');
     setProgress(0);
+    setSpeedMb('0.0 MB/s');
     barAnim.setValue(0);
 
     const controller = new AbortController();
     abortRef.current = controller;
-
-    let fileLabel = resolvedFile;
-    let computedMb = parseTotalMb(model.size);
 
     try {
       const treeRes = await fetch(
         `https://huggingface.co/api/models/${hfRepo}/tree/main`,
         { signal: controller.signal },
       );
-      if (treeRes.ok) {
-        const files = (await treeRes.json()) as { path?: string; size?: number }[];
-        const ggufs = files.filter((f) => f.path?.toLowerCase().endsWith('.gguf'));
-        const picked =
-          ggufs.find((f) => new RegExp(model.quant, 'i').test(f.path || '')) ||
-          ggufs.find((f) => /q4_k_m/i.test(f.path || '')) ||
-          ggufs[0];
-        if (picked?.path) {
-          fileLabel = picked.path.split('/').pop() || fileLabel;
-          if (picked.size && picked.size > 0) {
-            computedMb = Math.max(1, Math.round(picked.size / (1024 * 1024)));
-          }
-        }
+      if (!treeRes.ok) {
+        throw new Error(`Hugging Face returned HTTP ${treeRes.status}`);
       }
-    } catch {
-      if (controller.signal.aborted) return;
+      const files = (await treeRes.json()) as { path?: string; size?: number }[];
+      const ggufs = files.filter((f) => f.path?.toLowerCase().endsWith('.gguf'));
+      const picked =
+        ggufs.find((f) => new RegExp(model.quant, 'i').test(f.path || '')) ||
+        ggufs.find((f) => /q4_k_m/i.test(f.path || '')) ||
+        ggufs[0];
+
+      if (!picked?.path) {
+        throw new Error(`No .gguf file found in ${hfRepo}`);
+      }
+      if (controller.signal.aborted || cancelledRef.current) return;
+
+      const fileLabel = picked.path.split('/').pop() || resolvedFile;
+      const computedMb =
+        picked.size && picked.size > 0
+          ? Math.max(1, picked.size / (1024 * 1024))
+          : parseTotalMb(model.size);
+      const encodedPath = picked.path
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      const downloadUrl = `https://huggingface.co/${hfRepo}/resolve/main/${encodedPath}`;
+
+      if (!RivoModelDownloader?.startDownload) {
+        throw new Error('Native downloader unavailable. Rebuild the app.');
+      }
+
+      setResolvedFile(fileLabel);
+      setTotalMb(computedMb);
+      setStage('downloading');
+
+      const result = await RivoModelDownloader.startDownload(
+        model.id,
+        downloadUrl,
+        fileLabel,
+      );
+      if (cancelledRef.current) return;
+
+      try {
+        const raw = await AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY);
+        const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        existing[model.id] = {
+          filePath: result.filePath,
+          filename: result.filename,
+          sizeBytes: result.bytesWritten,
+          repo: hfRepo,
+        };
+        await AsyncStorage.setItem(MODEL_FILES_STORAGE_KEY, JSON.stringify(existing));
+      } catch {
+      }
+
+      setProgress(100);
+      setSpeedMb('0.0 MB/s');
+      setStage('done');
+      onComplete(model.id);
+    } catch (err: unknown) {
+      if (controller.signal.aborted || cancelledRef.current) {
+        setStage('idle');
+        setProgress(0);
+        setSpeedMb('0.0 MB/s');
+        return;
+      }
+      const message =
+        err instanceof Error ? err.message : 'Download failed. Check internet connection.';
+      setStatusError(message);
+      setStage('idle');
+      setProgress(0);
+      setSpeedMb('0.0 MB/s');
+    } finally {
+      abortRef.current = null;
     }
-
-    if (controller.signal.aborted) return;
-    setResolvedFile(fileLabel);
-    setTotalMb(computedMb);
-    setStage('downloading');
-
-    let current = 0;
-    intervalRef.current = setInterval(() => {
-      const step = Math.max(2, Math.min(7, 5 + (Math.random() * 3 - 1)));
-      current = Math.min(100, current + step);
-      const liveSpeed = (14.2 + Math.random() * 7.6).toFixed(1);
-      setSpeedMb(`${liveSpeed} MB/s`);
-      setProgress(Math.round(current));
-
-      if (current >= 100) {
-        if (intervalRef.current) {
-          clearInterval(intervalRef.current);
-          intervalRef.current = null;
-        }
-        setStage('done');
-        onComplete(model.id);
-      }
-    }, 110);
   };
 
   const handleCancel = () => {
