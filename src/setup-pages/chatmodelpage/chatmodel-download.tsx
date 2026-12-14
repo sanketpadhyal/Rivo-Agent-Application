@@ -214,10 +214,12 @@ export default function ChatModelDownload({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [isFiltering, setIsFiltering] = useState(false);
+  const [isEntering, setIsEntering] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const listRef = useRef<ScrollView>(null);
   const filterScrollRef = useRef<ScrollView>(null);
   const enterAnim = useRef(new Animated.Value(0)).current;
+  const enterBlurAnim = useRef(new Animated.Value(1)).current;
   const resultsAnim = useRef(new Animated.Value(1)).current;
   const downloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -225,6 +227,21 @@ export default function ChatModelDownload({
     if (visible) {
       listRef.current?.scrollTo({ y: 0, animated: false });
       filterScrollRef.current?.scrollTo({ x: 0, animated: false });
+      if (SUPPORTS_BLUR) {
+        enterBlurAnim.stopAnimation();
+        enterBlurAnim.setValue(0);
+        setIsEntering(true);
+        Animated.timing(enterBlurAnim, {
+          toValue: 1,
+          duration: 300,
+          easing: Easing.bezier(0.22, 1, 0.36, 1),
+          useNativeDriver: false,
+        }).start(({ finished }) => {
+          if (finished) setIsEntering(false);
+        });
+      }
+    } else {
+      setIsEntering(false);
     }
     Animated.timing(enterAnim, {
       toValue: visible ? 1 : 0,
@@ -232,7 +249,7 @@ export default function ChatModelDownload({
       easing: Easing.bezier(0.22, 1, 0.36, 1),
       useNativeDriver: true,
     }).start();
-  }, [visible, enterAnim]);
+  }, [visible, enterAnim, enterBlurAnim]);
 
   useEffect(() => {
     let mounted = true;
@@ -304,6 +321,10 @@ export default function ChatModelDownload({
     inputRange: [0, 1],
     outputRange: [26, 0],
   });
+  const enterBlur = enterBlurAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [12, 0],
+  });
   const resultsOpacity = resultsAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0.55, 1],
@@ -343,7 +364,13 @@ export default function ChatModelDownload({
         },
       ]}
     >
-      <Text style={[styles.title, isDark && styles.titleDark]}>
+      <Animated.View
+        style={[
+          styles.blurWrap,
+          isEntering && SUPPORTS_BLUR && { filter: [{ blur: enterBlur }] },
+        ]}
+      >
+        <Text style={[styles.title, isDark && styles.titleDark]}>
         Download Chat Model
       </Text>
       <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
@@ -597,6 +624,7 @@ export default function ChatModelDownload({
         )}
         </ScrollView>
       </Animated.View>
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -605,6 +633,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     paddingTop: 12,
+  },
+  blurWrap: {
+    flex: 1,
   },
   title: {
     fontSize: 25,
