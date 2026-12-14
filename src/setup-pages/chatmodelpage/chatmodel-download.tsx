@@ -181,6 +181,7 @@ export default function ChatModelDownload({
 }: ChatModelDownloadProps) {
   const isDark = useColorScheme() === 'dark';
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [provider, setProvider] = useState<ProviderFilter>('all');
   const [downloadedIds, setDownloadedIds] = useState<string[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -288,13 +289,23 @@ export default function ChatModelDownload({
         Pick a local GGUF model to run offline on your phone.
       </Text>
 
-      <View style={[styles.searchBox, isDark && styles.searchBoxDark]}>
+      <View
+        style={[
+          styles.searchBox,
+          isDark && styles.searchBoxDark,
+          searchFocused && (isDark ? styles.searchBoxFocusedDark : styles.searchBoxFocused),
+        ]}
+      >
         <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
           <Path
             d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
             fill="none"
-            stroke={isDark ? '#94A3B8' : '#8E8E93'}
-            strokeWidth={2}
+            stroke={
+              searchFocused
+                ? (isDark ? '#0A84FF' : '#007AFF')
+                : (isDark ? '#94A3B8' : '#8E8E93')
+            }
+            strokeWidth={2.2}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -302,8 +313,11 @@ export default function ChatModelDownload({
         <TextInput
           value={query}
           onChangeText={setQuery}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
           placeholder="Search models or providers"
           placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
+          selectionColor={isDark ? '#0A84FF' : '#007AFF'}
           returnKeyType="search"
           autoCorrect={false}
           autoCapitalize="none"
@@ -514,21 +528,38 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   searchBox: {
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#F2F2F7',
-    paddingHorizontal: 12,
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: '#F4F5F7',
+    borderWidth: 1,
+    borderColor: 'rgba(15, 23, 42, 0.08)',
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 9,
     marginBottom: 12,
   },
   searchBoxDark: {
-    backgroundColor: '#1B2B30',
+    backgroundColor: '#19282D',
+    borderColor: 'rgba(255, 255, 255, 0.09)',
+  },
+  searchBoxFocused: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#007AFF',
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  searchBoxFocusedDark: {
+    backgroundColor: '#1E3036',
+    borderColor: '#0A84FF',
   },
   searchInput: {
     flex: 1,
     fontSize: 15,
+    letterSpacing: -0.15,
     color: '#000000',
     paddingVertical: 0,
   },
