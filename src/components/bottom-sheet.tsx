@@ -3,8 +3,10 @@ import {
   Animated,
   Dimensions,
   Easing,
+  Keyboard,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -39,6 +41,7 @@ export default function BottomSheet({
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
   const [mounted, setMounted] = useState(visible);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
@@ -121,6 +124,25 @@ export default function BottomSheet({
   );
 
   useEffect(() => {
+    if (!visible) {
+      setKeyboardHeight(0);
+      return undefined;
+    }
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [visible]);
+
+  useEffect(() => {
     if (visible) {
       scrollOffsetRef.current = 0;
       setMounted(true);
@@ -186,7 +208,7 @@ export default function BottomSheet({
       animationType="none"
       onRequestClose={onClose}
     >
-      <View style={styles.root}>
+      <View style={[styles.root, { paddingBottom: keyboardHeight }]}>
         <Animated.View
           style={[
             styles.backdrop,
@@ -204,7 +226,12 @@ export default function BottomSheet({
             styles.sheet,
             isDark && styles.sheetDark,
             {
-              paddingBottom: Math.max(insets.bottom, 16) + 8,
+              maxHeight:
+                keyboardHeight > 0
+                  ? Math.max(240, SCREEN_HEIGHT - keyboardHeight - insets.top - 24)
+                  : SCREEN_HEIGHT * 0.84,
+              paddingBottom:
+                (keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 16)) + 8,
               transform: [{ translateY }, { scale: sheetScale }],
             },
           ]}
@@ -241,6 +268,7 @@ export default function BottomSheet({
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
             scrollEventThrottle={16}
             onScroll={(e) => {
               scrollOffsetRef.current = e.nativeEvent.contentOffset.y;

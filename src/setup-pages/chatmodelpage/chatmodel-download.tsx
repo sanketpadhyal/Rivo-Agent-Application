@@ -30,16 +30,37 @@ export interface ChatModelItem {
   id: string;
   name: string;
   company: string;
-  providerKey: ProviderFilter;
+  providerKey: ProviderKey;
   params: string;
   quant: string;
   size: string;
+  downloads: string;
   summary: string;
+  reasoning?: boolean;
   recommended?: boolean;
   logo: ReturnType<typeof require>;
 }
 
-type ProviderFilter = 'all' | 'google' | 'meta' | 'mistral' | 'qwen' | 'huggingface';
+type ProviderKey =
+  | 'google'
+  | 'meta'
+  | 'mistral'
+  | 'qwen'
+  | 'deepseek'
+  | 'microsoft'
+  | 'huggingface';
+
+type FilterKey = 'all' | 'reasoning' | ProviderKey;
+
+interface HfFetchedItem {
+  id: string;
+  name: string;
+  repo: string;
+  quant: string;
+  size: string;
+  downloads: string;
+  likes: number;
+}
 
 const ALL_STACK_LOGOS = [
   require('../../assets/model-logos/mistral.png'),
@@ -48,14 +69,12 @@ const ALL_STACK_LOGOS = [
 ] as const;
 
 const PROVIDER_FILTERS: {
-  key: ProviderFilter;
+  key: FilterKey;
   label: string;
   logo?: ReturnType<typeof require>;
 }[] = [
-  {
-    key: 'all',
-    label: 'All',
-  },
+  { key: 'all', label: 'All' },
+  { key: 'reasoning', label: 'Reasoning' },
   {
     key: 'google',
     label: 'Google',
@@ -77,6 +96,16 @@ const PROVIDER_FILTERS: {
     logo: require('../../assets/model-logos/qwen.png'),
   },
   {
+    key: 'deepseek',
+    label: 'DeepSeek',
+    logo: require('../../assets/model-logos/deepseek.png'),
+  },
+  {
+    key: 'microsoft',
+    label: 'Phi',
+    logo: require('../../assets/model-logos/microsoft.png'),
+  },
+  {
     key: 'huggingface',
     label: 'Hugging Face',
     logo: require('../../assets/hugging-face.png'),
@@ -92,7 +121,9 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '2B',
     quant: 'Q4_K_M',
     size: '1.5 GB',
+    downloads: '1.8M',
     summary: 'Fast everyday reasoning & multimodal-ready chat',
+    reasoning: true,
     recommended: true,
     logo: require('../../assets/Google_Favicon_2025.svg.webp'),
   },
@@ -104,7 +135,33 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '4B',
     quant: 'Q4_K_M',
     size: '2.8 GB',
+    downloads: '1.2M',
     summary: 'Higher accuracy for complex writing & coding',
+    reasoning: true,
+    logo: require('../../assets/Google_Favicon_2025.svg.webp'),
+  },
+  {
+    id: 'gemma-3-1b',
+    name: 'Gemma 3 1B IT',
+    company: 'Google DeepMind',
+    providerKey: 'google',
+    params: '1B',
+    quant: 'Q4_K_M',
+    size: '740 MB',
+    downloads: '980K',
+    summary: 'Compact Google model built for instant replies',
+    logo: require('../../assets/Google_Favicon_2025.svg.webp'),
+  },
+  {
+    id: 'gemma-3-4b',
+    name: 'Gemma 3 4B IT',
+    company: 'Google DeepMind',
+    providerKey: 'google',
+    params: '4B',
+    quant: 'Q4_K_M',
+    size: '2.6 GB',
+    downloads: '1.1M',
+    summary: 'Rich context understanding & creative writing',
     logo: require('../../assets/Google_Favicon_2025.svg.webp'),
   },
   {
@@ -115,6 +172,7 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '1B',
     quant: 'Q4_K_M',
     size: '770 MB',
+    downloads: '2.4M',
     summary: 'Ultra-lightweight model for instant offline chat',
     logo: require('../../assets/model-logos/meta.png'),
   },
@@ -126,8 +184,21 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '3B',
     quant: 'Q4_K_M',
     size: '2.0 GB',
+    downloads: '3.1M',
     summary: 'Balanced daily assistant for summaries & Q&A',
     recommended: true,
+    logo: require('../../assets/model-logos/meta.png'),
+  },
+  {
+    id: 'llama-3.1-8b',
+    name: 'Llama 3.1 8B Instruct',
+    company: 'Meta',
+    providerKey: 'meta',
+    params: '8B',
+    quant: 'Q4_K_M',
+    size: '4.9 GB',
+    downloads: '4.6M',
+    summary: 'Flagship Meta open model for 8 GB+ RAM devices',
     logo: require('../../assets/model-logos/meta.png'),
   },
   {
@@ -138,6 +209,7 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '3B',
     quant: 'Q4_K_M',
     size: '2.1 GB',
+    downloads: '640K',
     summary: 'Sharp instruction following & structured replies',
     logo: require('../../assets/model-logos/mistral.png'),
   },
@@ -149,7 +221,21 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '7B',
     quant: 'Q4_K_M',
     size: '4.4 GB',
-    summary: 'Deep reasoning for 8 GB+ RAM devices',
+    downloads: '2.2M',
+    summary: 'Deep general reasoning for 8 GB+ RAM devices',
+    logo: require('../../assets/model-logos/mistral.png'),
+  },
+  {
+    id: 'mathstral-7b',
+    name: 'Mathstral 7B',
+    company: 'Mistral AI',
+    providerKey: 'mistral',
+    params: '7B',
+    quant: 'Q4_K_M',
+    size: '4.3 GB',
+    downloads: '310K',
+    summary: 'Step-by-step math & STEM reasoning specialist',
+    reasoning: true,
     logo: require('../../assets/model-logos/mistral.png'),
   },
   {
@@ -160,6 +246,7 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '0.8B',
     quant: 'Q4_K_M',
     size: '580 MB',
+    downloads: '870K',
     summary: 'Minimal footprint with quick multilingual responses',
     logo: require('../../assets/model-logos/qwen.png'),
   },
@@ -171,20 +258,100 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '1.7B',
     quant: 'Q4_K_M',
     size: '1.2 GB',
+    downloads: '1.5M',
     summary: 'Compact coding, math & multilingual chat',
     recommended: true,
     logo: require('../../assets/model-logos/qwen.png'),
   },
   {
     id: 'qwen-3.5-4b',
-    name: 'Qwen 3.5 4B',
+    name: 'Qwen 3.5 4B Thinking',
     company: 'Alibaba Qwen',
     providerKey: 'qwen',
     params: '4B',
     quant: 'Q4_K_M',
     size: '2.6 GB',
-    summary: 'Strong reasoning & long-context accuracy',
+    downloads: '1.4M',
+    summary: 'Chain-of-thought reasoning & high accuracy',
+    reasoning: true,
     logo: require('../../assets/model-logos/qwen.png'),
+  },
+  {
+    id: 'qwen-3-1.7b',
+    name: 'Qwen 3 1.7B Reasoning',
+    company: 'Alibaba Qwen',
+    providerKey: 'qwen',
+    params: '1.7B',
+    quant: 'Q4_K_M',
+    size: '1.1 GB',
+    downloads: '1.1M',
+    summary: 'Fast hybrid thinking mode on mobile CPUs',
+    reasoning: true,
+    logo: require('../../assets/model-logos/qwen.png'),
+  },
+  {
+    id: 'qwen-2.5-coder-1.5b',
+    name: 'Qwen 2.5 Coder 1.5B',
+    company: 'Alibaba Qwen',
+    providerKey: 'qwen',
+    params: '1.5B',
+    quant: 'Q4_K_M',
+    size: '1.0 GB',
+    downloads: '920K',
+    summary: 'Offline code completion & debugging helper',
+    logo: require('../../assets/model-logos/qwen.png'),
+  },
+  {
+    id: 'deepseek-r1-1.5b',
+    name: 'DeepSeek R1 Distill 1.5B',
+    company: 'DeepSeek',
+    providerKey: 'deepseek',
+    params: '1.5B',
+    quant: 'Q4_K_M',
+    size: '1.1 GB',
+    downloads: '2.9M',
+    summary: 'Compact step-by-step reasoning & math thinking',
+    reasoning: true,
+    recommended: true,
+    logo: require('../../assets/model-logos/deepseek.png'),
+  },
+  {
+    id: 'deepseek-r1-8b',
+    name: 'DeepSeek R1 Distill 8B',
+    company: 'DeepSeek',
+    providerKey: 'deepseek',
+    params: '8B',
+    quant: 'Q4_K_M',
+    size: '4.9 GB',
+    downloads: '2.1M',
+    summary: 'Deep analytical reasoning for 8 GB+ RAM phones',
+    reasoning: true,
+    logo: require('../../assets/model-logos/deepseek.png'),
+  },
+  {
+    id: 'phi-4-mini-reasoning',
+    name: 'Phi-4 Mini Reasoning',
+    company: 'Microsoft',
+    providerKey: 'microsoft',
+    params: '3.8B',
+    quant: 'Q4_K_M',
+    size: '2.4 GB',
+    downloads: '780K',
+    summary: 'Dense logic, math & structured problem solving',
+    reasoning: true,
+    logo: require('../../assets/model-logos/microsoft.png'),
+  },
+  {
+    id: 'phi-3.5-mini',
+    name: 'Phi-3.5 Mini Instruct',
+    company: 'Microsoft',
+    providerKey: 'microsoft',
+    params: '3.8B',
+    quant: 'Q4_K_M',
+    size: '2.3 GB',
+    downloads: '1.3M',
+    summary: 'Fast long-context summaries & mobile chat',
+    logo: require('../../assets/model-logos/microsoft.png'),
   },
   {
     id: 'smollm2-360m',
@@ -194,6 +361,7 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '360M',
     quant: 'Q8_0',
     size: '390 MB',
+    downloads: '540K',
     summary: 'Battery-friendly nano model for any phone',
     logo: require('../../assets/hugging-face.png'),
   },
@@ -205,7 +373,21 @@ export const CHAT_MODELS: ChatModelItem[] = [
     params: '1.7B',
     quant: 'Q4_K_M',
     size: '1.1 GB',
+    downloads: '760K',
     summary: 'Compact open-source assistant tuned for mobile',
+    logo: require('../../assets/hugging-face.png'),
+  },
+  {
+    id: 'smollm3-3b',
+    name: 'SmolLM3 3B',
+    company: 'Hugging Face',
+    providerKey: 'huggingface',
+    params: '3B',
+    quant: 'Q4_K_M',
+    size: '2.0 GB',
+    downloads: '490K',
+    summary: 'Dual-mode reasoning & everyday assistant',
+    reasoning: true,
     logo: require('../../assets/hugging-face.png'),
   },
 ];
@@ -234,6 +416,94 @@ function formatBytes(bytes?: number): string {
   return `${Math.round(mb)} MB`;
 }
 
+function formatDownloads(count?: number): string {
+  if (!count || count <= 0) return '0';
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
+  if (count >= 1_000) return `${Math.round(count / 1_000)}K`;
+  return String(count);
+}
+
+function extractRepoFromInput(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^https?:\/\/huggingface\.co\//i, '').replace(/^\/+|\/+$/g, '');
+  const parts = cleaned.split('/').filter(Boolean);
+  if (parts.length >= 2 && !parts[0].includes(' ')) {
+    return `${parts[0]}/${parts[1]}`;
+  }
+  return null;
+}
+
+function extractQuant(filename: string): string {
+  const match = filename.match(/(Q\d+_[A-Z0-9_]+|F16|BF16|IQ\d+_[A-Z0-9_]+)/i);
+  return match ? match[1].toUpperCase() : 'GGUF';
+}
+
+function SkeletonRows({ isDark }: { isDark: boolean }) {
+  const pulse = useRef(new Animated.Value(0.42)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 0.9,
+          duration: 650,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0.42,
+          duration: 650,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  const blockBg = isDark ? '#21353B' : '#E5E7EB';
+
+  return (
+    <AppleCard>
+      {[0, 1, 2].map((index) => (
+        <View key={index}>
+          <View style={styles.modelRow}>
+            <Animated.View
+              style={[
+                styles.skeletonIcon,
+                { backgroundColor: blockBg, opacity: pulse },
+              ]}
+            />
+            <View style={styles.modelInfo}>
+              <Animated.View
+                style={[
+                  styles.skeletonTitle,
+                  { backgroundColor: blockBg, opacity: pulse },
+                ]}
+              />
+              <Animated.View
+                style={[
+                  styles.skeletonSub,
+                  { backgroundColor: blockBg, opacity: pulse },
+                ]}
+              />
+            </View>
+            <Animated.View
+              style={[
+                styles.skeletonPill,
+                { backgroundColor: blockBg, opacity: pulse },
+              ]}
+            />
+          </View>
+          {index < 2 ? (
+            <View style={[styles.divider, isDark && styles.dividerDark]} />
+          ) : null}
+        </View>
+      ))}
+    </AppleCard>
+  );
+}
+
 interface ChatModelDownloadProps {
   visible: boolean;
   onInstalledChange?: (hasInstalled: boolean) => void;
@@ -247,7 +517,7 @@ export default function ChatModelDownload({
   const { width, height } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [provider, setProvider] = useState<ProviderFilter>('all');
+  const [provider, setProvider] = useState<FilterKey>('all');
   const [downloadedIds, setDownloadedIds] = useState<string[]>([]);
   const [customModels, setCustomModels] = useState<ChatModelItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -258,8 +528,9 @@ export default function ChatModelDownload({
   const [deviceSpecs, setDeviceSpecs] = useState<DeviceSpecsInfo | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importRepo, setImportRepo] = useState('');
-  const [importName, setImportName] = useState('');
+  const [importLoading, setImportLoading] = useState(false);
   const [importError, setImportError] = useState('');
+  const [hfResults, setHfResults] = useState<HfFetchedItem[]>([]);
   const inputRef = useRef<TextInput>(null);
   const listRef = useRef<ScrollView>(null);
   const filterScrollRef = useRef<ScrollView>(null);
@@ -346,11 +617,116 @@ export default function ChatModelDownload({
     }
   }, [specsOpen]);
 
+  useEffect(() => {
+    if (!importOpen) return undefined;
+    const trimmed = importRepo.trim();
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      setImportLoading(true);
+      setImportError('');
+      try {
+        const directRepo = extractRepoFromInput(trimmed);
+        if (directRepo) {
+          const [metaRes, treeRes] = await Promise.all([
+            fetch(`https://huggingface.co/api/models/${directRepo}`, {
+              signal: controller.signal,
+            }),
+            fetch(`https://huggingface.co/api/models/${directRepo}/tree/main`, {
+              signal: controller.signal,
+            }),
+          ]);
+          if (!metaRes.ok) throw new Error('Repository not found on Hugging Face.');
+          const meta = (await metaRes.json()) as {
+            id?: string;
+            downloads?: number;
+            likes?: number;
+          };
+          const files = treeRes.ok
+            ? ((await treeRes.json()) as { path?: string; size?: number }[])
+            : [];
+          const ggufFiles = files
+            .filter((f) => f.path?.toLowerCase().endsWith('.gguf'))
+            .slice(0, 12);
+
+          if (ggufFiles.length > 0) {
+            setHfResults(
+              ggufFiles.map((f) => ({
+                id: `${directRepo}/${f.path}`,
+                name: f.path?.split('/').pop()?.replace(/\.gguf$/i, '') || directRepo,
+                repo: directRepo,
+                quant: extractQuant(f.path || ''),
+                size: formatBytes(f.size),
+                downloads: formatDownloads(meta.downloads),
+                likes: meta.likes ?? 0,
+              })),
+            );
+          } else {
+            setHfResults([
+              {
+                id: directRepo,
+                name: directRepo.split('/').pop() || directRepo,
+                repo: directRepo,
+                quant: 'GGUF',
+                size: 'Repo',
+                downloads: formatDownloads(meta.downloads),
+                likes: meta.likes ?? 0,
+              },
+            ]);
+          }
+        } else {
+          const searchTerm = trimmed || 'gguf';
+          const res = await fetch(
+            `https://huggingface.co/api/models?search=${encodeURIComponent(searchTerm)}&filter=gguf&sort=downloads&direction=-1&limit=10`,
+            { signal: controller.signal },
+          );
+          if (!res.ok) throw new Error('Could not reach Hugging Face.');
+          const rows = (await res.json()) as {
+            id?: string;
+            downloads?: number;
+            likes?: number;
+          }[];
+          setHfResults(
+            rows
+              .filter((r) => Boolean(r.id))
+              .map((r) => ({
+                id: r.id as string,
+                name: (r.id as string).split('/').pop() || (r.id as string),
+                repo: r.id as string,
+                quant: 'GGUF',
+                size: 'Hugging Face',
+                downloads: formatDownloads(r.downloads),
+                likes: r.likes ?? 0,
+              })),
+          );
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setHfResults([]);
+          setImportError(
+            err instanceof Error ? err.message : 'Unable to fetch Hugging Face models.',
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setImportLoading(false);
+      }
+    }, 320);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [importOpen, importRepo]);
+
   const filteredModels = useMemo(() => {
     const q = query.trim().toLowerCase();
     const allModels = [...customModels, ...CHAT_MODELS];
     return allModels.filter((item) => {
-      if (provider !== 'all' && item.providerKey !== provider) return false;
+      if (provider === 'reasoning') {
+        if (!item.reasoning) return false;
+      } else if (provider !== 'all' && item.providerKey !== provider) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -361,34 +737,30 @@ export default function ChatModelDownload({
     });
   }, [query, provider, customModels]);
 
-  const handleImportModel = () => {
-    const repo = importRepo.trim();
-    if (!repo) {
-      setImportError('Enter a Hugging Face repo or GGUF link.');
-      return;
+  const handleImportHfItem = (hf: HfFetchedItem) => {
+    const newId = `hf-${hf.id}`;
+    const existing = customModels.find((m) => m.id === newId);
+    if (!existing) {
+      const newModel: ChatModelItem = {
+        id: newId,
+        name: hf.name,
+        company: hf.repo.split('/')[0] || 'Hugging Face',
+        providerKey: 'huggingface',
+        params: hf.quant,
+        quant: hf.quant,
+        size: hf.size,
+        downloads: hf.downloads,
+        summary: hf.repo,
+        reasoning: /r1|think|reason|qwq/i.test(hf.name),
+        logo: require('../../assets/hugging-face.png'),
+      };
+      const nextCustom = [newModel, ...customModels];
+      setCustomModels(nextCustom);
+      AsyncStorage.setItem(
+        CUSTOM_MODELS_KEY,
+        JSON.stringify(nextCustom.map(({ logo: _logo, ...rest }) => rest)),
+      ).catch(() => {});
     }
-    const cleanName =
-      importName.trim() ||
-      repo.split('/').pop()?.replace(/\.gguf$/i, '') ||
-      'Custom GGUF';
-    const newId = `custom-${Date.now()}`;
-    const newModel: ChatModelItem = {
-      id: newId,
-      name: cleanName,
-      company: 'Hugging Face',
-      providerKey: 'huggingface',
-      params: 'Custom',
-      quant: 'GGUF',
-      size: 'Imported',
-      summary: repo,
-      logo: require('../../assets/hugging-face.png'),
-    };
-    const nextCustom = [newModel, ...customModels];
-    setCustomModels(nextCustom);
-    AsyncStorage.setItem(
-      CUSTOM_MODELS_KEY,
-      JSON.stringify(nextCustom.map(({ logo: _logo, ...rest }) => rest)),
-    ).catch(() => {});
 
     setDownloadedIds((prev) => {
       const next = prev.includes(newId) ? prev : [...prev, newId];
@@ -397,9 +769,6 @@ export default function ChatModelDownload({
     });
     setActiveId(newId);
     AsyncStorage.setItem(ACTIVE_MODEL_KEY, newId).catch(() => {});
-    setImportRepo('');
-    setImportName('');
-    setImportError('');
     setImportOpen(false);
   };
 
@@ -447,7 +816,7 @@ export default function ChatModelDownload({
     outputRange: [10, 0],
   });
 
-  const handleSelectProvider = (nextProvider: ProviderFilter) => {
+  const handleSelectProvider = (nextProvider: FilterKey) => {
     if (nextProvider === provider) return;
     setProvider(nextProvider);
     listRef.current?.scrollTo({ y: 0, animated: false });
@@ -507,13 +876,13 @@ export default function ChatModelDownload({
       label: 'RAM',
       value: deviceSpecs?.totalRamBytes
         ? `${formatBytes(deviceSpecs.availRamBytes)} free / ${formatBytes(deviceSpecs.totalRamBytes)}`
-        : 'Rebuild app for RAM stats',
+        : 'Unavailable',
     },
     {
       label: 'Storage (ROM)',
       value: deviceSpecs?.totalRomBytes
         ? `${formatBytes(deviceSpecs.availRomBytes)} free / ${formatBytes(deviceSpecs.totalRomBytes)}`
-        : 'Rebuild app for ROM stats',
+        : 'Unavailable',
     },
     {
       label: 'Processor',
@@ -574,258 +943,290 @@ export default function ChatModelDownload({
             ]}
           >
             <Pressable
-        onPress={() => inputRef.current?.focus()}
-        style={[
-          styles.searchBox,
-          isDark && styles.searchBoxDark,
-          searchFocused && (isDark ? styles.searchBoxFocusedDark : styles.searchBoxFocused),
-        ]}
-      >
-        <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-          <Path
-            d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
-            fill="none"
-            stroke={
-              searchFocused
-                ? (isDark ? '#0A84FF' : '#007AFF')
-                : (isDark ? '#94A3B8' : '#8E8E93')
-            }
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
-        <TextInput
-          ref={inputRef}
-          value={query}
-          onChangeText={setQuery}
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setSearchFocused(false)}
-          placeholder="Search models or providers"
-          placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
-          selectionColor={isDark ? '#0A84FF' : '#007AFF'}
-          returnKeyType="search"
-          blurOnSubmit={false}
-          autoCorrect={false}
-          autoCapitalize="none"
-          style={[styles.searchInput, isDark && styles.titleDark]}
-        />
-        {query.length > 0 ? (
-          <UniversalButton
-            onPress={() => setQuery('')}
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            style={[styles.clearBtn, isDark && styles.clearBtnDark]}
-          >
-            <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
-              <Path
-                d="M18 6 6 18M6 6l12 12"
-                fill="none"
-                stroke={isDark ? '#E2E8F0' : '#FFFFFF'}
-                strokeWidth={2.6}
-                strokeLinecap="round"
-              />
-            </Svg>
-          </UniversalButton>
-        ) : null}
-      </Pressable>
-
-      <ScrollView
-        ref={filterScrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterScroll}
-        contentContainerStyle={styles.filterContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        {PROVIDER_FILTERS.map((item) => {
-          const selected = provider === item.key;
-          return (
-            <UniversalButton
-              key={item.key}
-              onPress={() => handleSelectProvider(item.key)}
-              accessibilityRole="button"
-              pressedScale={0.95}
+              onPress={() => inputRef.current?.focus()}
               style={[
-                styles.filterPill,
-                isDark && styles.filterPillDark,
-                selected && (isDark ? styles.filterPillActiveDark : styles.filterPillActive),
+                styles.searchBox,
+                isDark && styles.searchBoxDark,
+                searchFocused && (isDark ? styles.searchBoxFocusedDark : styles.searchBoxFocused),
               ]}
             >
-              {item.key === 'all' ? (
-                <View style={styles.allLogoStack}>
-                  {ALL_STACK_LOGOS.map((stackLogo, stackIndex) => (
-                    <View
-                      key={stackIndex}
-                      style={[
-                        styles.stackCircle,
-                        {
-                          marginLeft: stackIndex === 0 ? 0 : -6,
-                          zIndex: stackIndex + 1,
-                          backgroundColor: isDark ? '#19282D' : '#FFFFFF',
-                          borderColor: selected
-                            ? (isDark ? '#132C47' : '#EAF3FF')
-                            : (isDark ? '#19282D' : '#F4F5F7'),
-                        },
-                      ]}
-                    >
-                      <Image
-                        source={stackLogo}
-                        accessibilityElementsHidden
-                        style={styles.stackLogo}
-                        resizeMode="contain"
-                      />
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                <Image
-                  source={item.logo}
-                  accessibilityElementsHidden
-                  style={styles.filterLogo}
-                  resizeMode="contain"
+              <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                <Path
+                  d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
+                  fill="none"
+                  stroke={
+                    searchFocused
+                      ? (isDark ? '#0A84FF' : '#007AFF')
+                      : (isDark ? '#94A3B8' : '#8E8E93')
+                  }
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
-              )}
-              <Text
-                style={[
-                  styles.filterText,
-                  isDark && styles.filterTextDark,
-                  selected && (isDark ? styles.filterTextActiveDark : styles.filterTextActive),
-                ]}
-              >
-                {item.label}
-              </Text>
-            </UniversalButton>
-          );
-        })}
-      </ScrollView>
-          </View>
+              </Svg>
+              <TextInput
+                ref={inputRef}
+                value={query}
+                onChangeText={setQuery}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                placeholder="Search models or providers"
+                placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
+                selectionColor={isDark ? '#0A84FF' : '#007AFF'}
+                returnKeyType="search"
+                blurOnSubmit={false}
+                autoCorrect={false}
+                autoCapitalize="none"
+                style={[styles.searchInput, isDark && styles.titleDark]}
+              />
+              {query.length > 0 ? (
+                <UniversalButton
+                  onPress={() => setQuery('')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  style={[styles.clearBtn, isDark && styles.clearBtnDark]}
+                >
+                  <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
+                    <Path
+                      d="M18 6 6 18M6 6l12 12"
+                      fill="none"
+                      stroke={isDark ? '#E2E8F0' : '#FFFFFF'}
+                      strokeWidth={2.6}
+                      strokeLinecap="round"
+                    />
+                  </Svg>
+                </UniversalButton>
+              ) : null}
+            </Pressable>
 
-      <Animated.View
-        style={
-          isFiltering
-            ? {
-                opacity: resultsOpacity,
-                filter: SUPPORTS_BLUR ? [{ blur: resultsBlur }] : undefined,
-              }
-            : undefined
-        }
-      >
-        {filteredModels.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <Text style={[styles.emptyTitle, isDark && styles.titleDark]}>
-              No matching models
-            </Text>
-            <Text style={[styles.emptySubtitle, isDark && styles.mutedDark]}>
-              Try searching by model name, provider, or parameter size.
-            </Text>
-          </View>
-        ) : (
-          <AppleCard>
-            {filteredModels.map((item, index) => {
-              const isDownloaded = downloadedIds.includes(item.id);
-              const isDownloading = downloadingId === item.id;
-              const isSelected = activeId === item.id;
-
-              return (
-                <View key={item.id}>
-                  <View style={styles.modelRow}>
-                    <View style={[styles.logoTile, { backgroundColor: tileBg }]}>
-                      <Image
-                        source={item.logo}
-                        accessibilityLabel={item.company}
-                        style={styles.logo}
-                        resizeMode="contain"
-                      />
-                    </View>
-
-                    <View style={styles.modelInfo}>
-                      <View style={styles.nameRow}>
-                        <Text
-                          numberOfLines={1}
-                          style={[styles.modelName, isDark && styles.titleDark]}
-                        >
-                          {item.name}
-                        </Text>
-                        {item.recommended ? (
+            <ScrollView
+              ref={filterScrollRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.filterScroll}
+              contentContainerStyle={styles.filterContent}
+              keyboardShouldPersistTaps="handled"
+            >
+              {PROVIDER_FILTERS.map((item) => {
+                const selected = provider === item.key;
+                return (
+                  <UniversalButton
+                    key={item.key}
+                    onPress={() => handleSelectProvider(item.key)}
+                    accessibilityRole="button"
+                    pressedScale={0.95}
+                    style={[
+                      styles.filterPill,
+                      isDark && styles.filterPillDark,
+                      selected && (isDark ? styles.filterPillActiveDark : styles.filterPillActive),
+                    ]}
+                  >
+                    {item.key === 'all' ? (
+                      <View style={styles.allLogoStack}>
+                        {ALL_STACK_LOGOS.map((stackLogo, stackIndex) => (
                           <View
+                            key={stackIndex}
                             style={[
-                              styles.badge,
-                              isDark && styles.badgeDark,
+                              styles.stackCircle,
+                              {
+                                marginLeft: stackIndex === 0 ? 0 : -6,
+                                zIndex: stackIndex + 1,
+                                backgroundColor: isDark ? '#19282D' : '#FFFFFF',
+                                borderColor: selected
+                                  ? (isDark ? '#132C47' : '#EAF3FF')
+                                  : (isDark ? '#19282D' : '#F4F5F7'),
+                              },
                             ]}
                           >
-                            <Text
-                              style={[
-                                styles.badgeText,
-                                isDark && styles.badgeTextDark,
-                              ]}
-                            >
-                              Best
-                            </Text>
+                            <Image
+                              source={stackLogo}
+                              accessibilityElementsHidden
+                              style={styles.stackLogo}
+                              resizeMode="contain"
+                            />
                           </View>
-                        ) : null}
+                        ))}
                       </View>
-                      <Text
-                        numberOfLines={1}
-                        style={[styles.modelMeta, isDark && styles.mutedDark]}
-                      >
-                        {item.company} · {item.params} · {item.size}
-                      </Text>
-                      <Text
-                        numberOfLines={1}
-                        style={[styles.modelSummary, isDark && styles.mutedDark]}
-                      >
-                        {item.summary}
-                      </Text>
-                    </View>
-
-                    <UniversalButton
-                      onPress={() => handleModelAction(item.id)}
-                      accessibilityRole="button"
-                      pressedScale={0.93}
+                    ) : item.key === 'reasoning' ? (
+                      <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
+                        <Path
+                          d="M9.5 3a3.5 3.5 0 0 0-3.3 4.6A3.5 3.5 0 0 0 4 11c0 1.4.8 2.6 2 3.2V16a3 3 0 0 0 3 3h2V3H9.5Zm5 0H13v16h2a3 3 0 0 0 3-3v-1.8A3.5 3.5 0 0 0 20 11a3.5 3.5 0 0 0-2.2-3.4A3.5 3.5 0 0 0 14.5 3Z"
+                          fill="none"
+                          stroke={
+                            selected
+                              ? (isDark ? '#60A5FA' : '#007AFF')
+                              : (isDark ? '#94A3B8' : '#64748B')
+                          }
+                          strokeWidth={1.9}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </Svg>
+                    ) : (
+                      <Image
+                        source={item.logo}
+                        accessibilityElementsHidden
+                        style={styles.filterLogo}
+                        resizeMode="contain"
+                      />
+                    )}
+                    <Text
                       style={[
-                        styles.actionBtn,
-                        isDark && styles.actionBtnDark,
-                        isSelected && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
+                        styles.filterText,
+                        isDark && styles.filterTextDark,
+                        selected && (isDark ? styles.filterTextActiveDark : styles.filterTextActive),
                       ]}
                     >
-                      {isDownloading ? (
-                        <UniversalLoader
-                          size="mini"
-                          color={isDark ? '#60A5FA' : '#007AFF'}
-                          label={`Downloading ${item.name}`}
-                        />
-                      ) : isDownloaded ? (
-                        <Text
+                      {item.label}
+                    </Text>
+                  </UniversalButton>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          <Animated.View
+            style={
+              isFiltering
+                ? {
+                    opacity: resultsOpacity,
+                    filter: SUPPORTS_BLUR ? [{ blur: resultsBlur }] : undefined,
+                  }
+                : undefined
+            }
+          >
+            {filteredModels.length === 0 ? (
+              <View style={styles.emptyWrap}>
+                <Text style={[styles.emptyTitle, isDark && styles.titleDark]}>
+                  No matching models
+                </Text>
+                <Text style={[styles.emptySubtitle, isDark && styles.mutedDark]}>
+                  Try searching by model name, provider, or parameter size.
+                </Text>
+              </View>
+            ) : (
+              <AppleCard>
+                {filteredModels.map((item, index) => {
+                  const isDownloaded = downloadedIds.includes(item.id);
+                  const isDownloading = downloadingId === item.id;
+                  const isSelected = activeId === item.id;
+
+                  return (
+                    <View key={item.id}>
+                      <View style={styles.modelRow}>
+                        <View style={[styles.logoTile, { backgroundColor: tileBg }]}>
+                          <Image
+                            source={item.logo}
+                            accessibilityLabel={item.company}
+                            style={styles.logo}
+                            resizeMode="contain"
+                          />
+                        </View>
+
+                        <View style={styles.modelInfo}>
+                          <View style={styles.nameRow}>
+                            <Text
+                              numberOfLines={1}
+                              style={[styles.modelName, isDark && styles.titleDark]}
+                            >
+                              {item.name}
+                            </Text>
+                            {item.reasoning ? (
+                              <View
+                                style={[
+                                  styles.reasonBadge,
+                                  isDark && styles.reasonBadgeDark,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.reasonBadgeText,
+                                    isDark && styles.reasonBadgeTextDark,
+                                  ]}
+                                >
+                                  Reasoning
+                                </Text>
+                              </View>
+                            ) : null}
+                            {item.recommended ? (
+                              <View
+                                style={[
+                                  styles.badge,
+                                  isDark && styles.badgeDark,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.badgeText,
+                                    isDark && styles.badgeTextDark,
+                                  ]}
+                                >
+                                  Best
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.modelMeta, isDark && styles.mutedDark]}
+                          >
+                            {item.company} · {item.params} · {item.size} · ↓ {item.downloads}
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.modelSummary, isDark && styles.mutedDark]}
+                          >
+                            {item.summary}
+                          </Text>
+                        </View>
+
+                        <UniversalButton
+                          onPress={() => handleModelAction(item.id)}
+                          accessibilityRole="button"
+                          pressedScale={0.93}
                           style={[
-                            styles.actionText,
-                            isDark && styles.actionTextDark,
-                            isSelected && styles.actionTextSelected,
+                            styles.actionBtn,
+                            isDark && styles.actionBtnDark,
+                            isSelected && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
                           ]}
                         >
-                          {isSelected ? 'Selected' : 'Ready'}
-                        </Text>
-                      ) : (
-                        <Text
-                          style={[
-                            styles.actionText,
-                            isDark && styles.actionTextDark,
-                          ]}
-                        >
-                          Get
-                        </Text>
-                      )}
-                    </UniversalButton>
-                  </View>
-                  {index < filteredModels.length - 1 ? (
-                    <View style={[styles.divider, isDark && styles.dividerDark]} />
-                  ) : null}
-                </View>
-              );
-            })}
-          </AppleCard>
-        )}
-      </Animated.View>
+                          {isDownloading ? (
+                            <UniversalLoader
+                              size="mini"
+                              color={isDark ? '#60A5FA' : '#007AFF'}
+                              label={`Downloading ${item.name}`}
+                            />
+                          ) : isDownloaded ? (
+                            <Text
+                              style={[
+                                styles.actionText,
+                                isDark && styles.actionTextDark,
+                                isSelected && styles.actionTextSelected,
+                              ]}
+                            >
+                              {isSelected ? 'Selected' : 'Ready'}
+                            </Text>
+                          ) : (
+                            <Text
+                              style={[
+                                styles.actionText,
+                                isDark && styles.actionTextDark,
+                              ]}
+                            >
+                              Get
+                            </Text>
+                          )}
+                        </UniversalButton>
+                      </View>
+                      {index < filteredModels.length - 1 ? (
+                        <View style={[styles.divider, isDark && styles.dividerDark]} />
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </AppleCard>
+            )}
+          </Animated.View>
         </ScrollView>
 
         <View style={styles.floatingDock}>
@@ -920,55 +1321,130 @@ export default function ChatModelDownload({
             />
             <View style={styles.sheetHeaderText}>
               <Text style={[styles.sheetTitle, isDark && styles.titleDark]}>
-                Import Model
+                Hugging Face GGUF
               </Text>
               <Text style={[styles.sheetSubtitle, isDark && styles.mutedDark]}>
-                Add a Hugging Face GGUF repo or direct link
+                Search or paste a repo to fetch live downloads
               </Text>
             </View>
           </View>
         }
-        footer={
-          <UniversalButton
-            onPress={handleImportModel}
-            accessibilityRole="button"
-            pressedScale={0.96}
-            style={[styles.importButton, isDark && styles.importButtonDark]}
-          >
-            <Text style={styles.importButtonText}>Import Model</Text>
-          </UniversalButton>
-        }
       >
         <View style={styles.importForm}>
-          <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
-            Hugging Face Repo or GGUF URL
-          </Text>
-          <TextInput
-            value={importRepo}
-            onChangeText={(value) => {
-              setImportRepo(value);
-              if (importError) setImportError('');
-            }}
-            placeholder="e.g. Qwen/Qwen2.5-1.5B-Instruct-GGUF"
-            placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={[styles.sheetInput, isDark && styles.sheetInputDark]}
-          />
-          <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
-            Display Name (Optional)
-          </Text>
-          <TextInput
-            value={importName}
-            onChangeText={setImportName}
-            placeholder="e.g. Qwen 2.5 1.5B Custom"
-            placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
-            autoCorrect={false}
-            style={[styles.sheetInput, isDark && styles.sheetInputDark]}
-          />
-          {importError ? (
+          <View style={[styles.hfSearchBox, isDark && styles.hfSearchBoxDark]}>
+            <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+              <Path
+                d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35"
+                fill="none"
+                stroke={isDark ? '#94A3B8' : '#8E8E93'}
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+            <TextInput
+              value={importRepo}
+              onChangeText={setImportRepo}
+              placeholder="Search Hugging Face or paste owner/repo"
+              placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
+              selectionColor={isDark ? '#0A84FF' : '#007AFF'}
+              autoCapitalize="none"
+              autoCorrect={false}
+              blurOnSubmit={false}
+              style={[styles.hfSearchInput, isDark && styles.titleDark]}
+            />
+            {importRepo.length > 0 ? (
+              <UniversalButton
+                onPress={() => setImportRepo('')}
+                accessibilityRole="button"
+                accessibilityLabel="Clear Hugging Face query"
+                style={[styles.clearBtn, isDark && styles.clearBtnDark]}
+              >
+                <Svg width={11} height={11} viewBox="0 0 24 24" accessible={false}>
+                  <Path
+                    d="M18 6 6 18M6 6l12 12"
+                    fill="none"
+                    stroke={isDark ? '#E2E8F0' : '#FFFFFF'}
+                    strokeWidth={2.6}
+                    strokeLinecap="round"
+                  />
+                </Svg>
+              </UniversalButton>
+            ) : null}
+          </View>
+
+          {importLoading ? (
+            <SkeletonRows isDark={isDark} />
+          ) : importError ? (
             <Text style={styles.importError}>{importError}</Text>
-          ) : null}
+          ) : hfResults.length === 0 ? (
+            <Text style={[styles.emptySubtitle, isDark && styles.mutedDark]}>
+              No GGUF models found for this query.
+            </Text>
+          ) : (
+            <AppleCard>
+              {hfResults.map((hf, index) => {
+                const imported = downloadedIds.includes(`hf-${hf.id}`);
+                return (
+                  <View key={hf.id}>
+                    <View style={styles.modelRow}>
+                      <View style={[styles.logoTile, { backgroundColor: tileBg }]}>
+                        <Image
+                          source={require('../../assets/hugging-face.png')}
+                          accessibilityElementsHidden
+                          style={styles.logo}
+                          resizeMode="contain"
+                        />
+                      </View>
+                      <View style={styles.modelInfo}>
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.modelName, isDark && styles.titleDark]}
+                        >
+                          {hf.name}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.modelMeta, isDark && styles.mutedDark]}
+                        >
+                          {hf.quant} · {hf.size} · ↓ {hf.downloads} · ♥ {hf.likes}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.modelSummary, isDark && styles.mutedDark]}
+                        >
+                          {hf.repo}
+                        </Text>
+                      </View>
+                      <UniversalButton
+                        onPress={() => handleImportHfItem(hf)}
+                        accessibilityRole="button"
+                        pressedScale={0.93}
+                        style={[
+                          styles.actionBtn,
+                          isDark && styles.actionBtnDark,
+                          imported && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.actionText,
+                            isDark && styles.actionTextDark,
+                            imported && styles.actionTextSelected,
+                          ]}
+                        >
+                          {imported ? 'Added' : 'Import'}
+                        </Text>
+                      </UniversalButton>
+                    </View>
+                    {index < hfResults.length - 1 ? (
+                      <View style={[styles.divider, isDark && styles.dividerDark]} />
+                    ) : null}
+                  </View>
+                );
+              })}
+            </AppleCard>
+          )}
         </View>
       </BottomSheet>
     </Animated.View>
@@ -1201,48 +1677,34 @@ const styles = StyleSheet.create({
     backgroundColor: '#E5E5EA',
   },
   importForm: {
-    gap: 8,
+    gap: 12,
   },
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#6E6E73',
-    marginTop: 4,
-  },
-  sheetInput: {
-    height: 44,
-    borderRadius: 12,
+  hfSearchBox: {
+    height: 42,
+    borderRadius: 999,
     backgroundColor: '#F4F5F7',
     borderWidth: 1,
     borderColor: 'rgba(15, 23, 42, 0.08)',
     paddingHorizontal: 14,
-    fontSize: 15,
-    color: '#000000',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  sheetInputDark: {
+  hfSearchBoxDark: {
     backgroundColor: '#19282D',
     borderColor: 'rgba(255, 255, 255, 0.1)',
-    color: '#F8FAFC',
+  },
+  hfSearchInput: {
+    flex: 1,
+    fontSize: 14.5,
+    color: '#000000',
+    paddingVertical: 0,
   },
   importError: {
     fontSize: 13,
     color: '#FF3B30',
-    marginTop: 2,
-  },
-  importButton: {
-    height: 50,
-    borderRadius: 999,
-    backgroundColor: '#007AFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  importButtonDark: {
-    backgroundColor: '#0A84FF',
-  },
-  importButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    textAlign: 'center',
+    paddingVertical: 12,
   },
   modelRow: {
     flexDirection: 'row',
@@ -1276,6 +1738,23 @@ const styles = StyleSheet.create({
     color: '#000000',
     letterSpacing: -0.2,
     flexShrink: 1,
+  },
+  reasonBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: '#F3E8FF',
+  },
+  reasonBadgeDark: {
+    backgroundColor: '#2E1A47',
+  },
+  reasonBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#7C3AED',
+  },
+  reasonBadgeTextDark: {
+    color: '#C084FC',
   },
   badge: {
     paddingHorizontal: 6,
@@ -1341,6 +1820,28 @@ const styles = StyleSheet.create({
   },
   dividerDark: {
     backgroundColor: '#1F3136',
+  },
+  skeletonIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 9,
+    marginRight: 12,
+  },
+  skeletonTitle: {
+    width: '62%',
+    height: 14,
+    borderRadius: 7,
+    marginBottom: 7,
+  },
+  skeletonSub: {
+    width: '44%',
+    height: 11,
+    borderRadius: 5.5,
+  },
+  skeletonPill: {
+    width: 68,
+    height: 30,
+    borderRadius: 15,
   },
   emptyWrap: {
     paddingVertical: 40,
