@@ -22,20 +22,49 @@ import type { ModelDetailData } from './model-info-view';
 
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
 const MODEL_FILES_STORAGE_KEY = '@rivo_downloaded_model_files';
+const ACTIVE_DOWNLOAD_MODEL_KEY = '@rivo_active_download_model';
+
+interface NativeDownloadSnapshot {
+  status?: 'idle' | 'downloading' | 'paused' | 'done' | 'cancelled' | 'error';
+  modelId?: string;
+  url?: string;
+  filename?: string;
+  displayName?: string;
+  bytesWritten?: number;
+  totalBytes?: number;
+  speedBps?: number;
+  filePath?: string;
+  errorMessage?: string;
+}
+
 const RivoModelDownloader = NativeModules.RivoModelDownloader as
   | {
       startDownload: (
         modelId: string,
         url: string,
         filename: string,
-      ) => Promise<{ filePath: string; filename: string; bytesWritten: number }>;
+        displayName: string,
+      ) => Promise<boolean>;
+      pauseDownload: (modelId: string) => Promise<boolean>;
       cancelDownload: (modelId: string) => Promise<boolean>;
+      getDownloadState: (modelId: string | null) => Promise<NativeDownloadSnapshot>;
+      clearDownloadState: () => Promise<boolean>;
       isDownloaded: (
         filename: string,
         expectedBytes: number,
       ) => Promise<{ exists: boolean; filePath: string; sizeBytes: number }>;
     }
   | undefined;
+
+function toFriendlyNetworkError(rawMsg: string): string {
+  const isNetworkErr =
+    /UnknownHostException|Unable to resolve host|Network request failed|ConnectException|SocketTimeoutException|timed out|EAI_AGAIN/i.test(
+      rawMsg,
+    );
+  return isNetworkErr
+    ? 'No internet connection or DNS unavailable. Check Wi-Fi / mobile data and try again.'
+    : rawMsg;
+}
 
 const HF_REPO_MAP: Record<string, string> = {
   'gemma-4-e2b': 'unsloth/gemma-3-1b-it-GGUF',
@@ -75,7 +104,7 @@ function formatMb(mb: number): string {
   return `${Math.round(mb)} MB`;
 }
 
-type DownloadStage = 'idle' | 'resolving' | 'downloading' | 'done';
+type DownloadStage = 'idle' | 'resolving' | 'downloading' | 'paused' | 'done';
 
 interface ModelDownloadingViewProps {
   model: ModelDetailData;
@@ -103,6 +132,9 @@ export default function ModelDownloadingView({
   const barAnim = useRef(new Animated.Value(isDownloaded ? 1 : 0)).current;
   const abortRef = useRef<AbortController | null>(null);
   const cancelledRef = useRef(false);
+  const resumeUrlRef = useRef('');
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   const hfRepo = model.repo || HF_REPO_MAP[model.id] || `huggingface/${model.name}`;
 
@@ -129,17 +161,68 @@ export default function ModelDownloadingView({
     }
 
     return () => {
-      cancelledRef.current = true;
       abortRef.current?.abort();
-      RivoModelDownloader?.cancelDownload?.(model.id).catch(() => { });
     };
   }, [model.id, enterAnim, blurAnim]);
 
   useEffect(() => {
     let active = true;
-    if (!isDownloaded || !RivoModelDownloader?.isDownloaded) return;
-    AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY)
-      .then(async (raw) => {
+    const syncInitialState = async () => {
+      if (RivoModelDownloader?.getDownloadState) {
+        try {
+          const snap = await RivoModelDownloader.getDownloadState(model.id);
+          if (!active) return;
+          if (snap.modelId === model.id && snap.status && snap.status !== 'idle') {
+            if (snap.filename) setResolvedFile(snap.filename);
+            if (snap.url) resumeUrlRef.current = snap.url;
+            const total = snap.totalBytes ?? 0;
+            const written = snap.bytesWritten ?? 0;
+            if (total > 0) {
+              setTotalMb(Math.max(1, total / (1024 * 1024)));
+            }
+            if (snap.status === 'done' && snap.filePath) {
+              try {
+                const raw = await AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY);
+                const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+                existing[model.id] = {
+                  filePath: snap.filePath,
+                  filename: snap.filename || resolvedFile,
+                  sizeBytes: written,
+                  repo: hfRepo,
+                };
+                await AsyncStorage.setItem(MODEL_FILES_STORAGE_KEY, JSON.stringify(existing));
+              } catch {
+              }
+              setStage('done');
+              setProgress(100);
+              setSpeedMb('0.0 MB/s');
+              onCompleteRef.current(model.id);
+              return;
+            }
+            if (snap.status === 'downloading') {
+              const pct = total > 0 ? Math.min(99, Math.max(0, Math.round((written / total) * 100))) : 0;
+              setStage('downloading');
+              setProgress(pct);
+              return;
+            }
+            if (snap.status === 'paused' || snap.status === 'error') {
+              const pct = total > 0 ? Math.min(99, Math.max(0, Math.round((written / total) * 100))) : 0;
+              setStage(written > 0 || snap.url ? 'paused' : 'idle');
+              setProgress(pct);
+              setSpeedMb('0.0 MB/s');
+              if (snap.status === 'error' && snap.errorMessage) {
+                setStatusError(toFriendlyNetworkError(snap.errorMessage));
+              }
+              return;
+            }
+          }
+        } catch {
+        }
+      }
+
+      if (!isDownloaded || !RivoModelDownloader?.isDownloaded) return;
+      try {
+        const raw = await AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY);
         if (!active) return;
         const map = raw
           ? (JSON.parse(raw) as Record<
@@ -169,38 +252,92 @@ export default function ModelDownloadingView({
           setStage('idle');
           setProgress(0);
         }
-      })
-      .catch(() => { });
+      } catch {
+      }
+    };
+
+    syncInitialState();
     return () => {
       active = false;
     };
-  }, [isDownloaded, model.id]);
+  }, [isDownloaded, model.id, hfRepo]);
 
   useEffect(() => {
     if (!RivoModelDownloader) return;
     const emitter = new NativeEventEmitter(NativeModules.RivoModelDownloader);
     const sub = emitter.addListener(
       'RivoModelDownloadProgress',
-      (event: {
-        modelId?: string;
-        bytesWritten?: number;
-        totalBytes?: number;
-        speedBps?: number;
-      }) => {
+      (event: NativeDownloadSnapshot) => {
         if (event.modelId !== model.id || cancelledRef.current) return;
         const written = event.bytesWritten ?? 0;
         const total = event.totalBytes ?? 0;
         const speed = event.speedBps ?? 0;
         if (total > 0) {
           setTotalMb(Math.max(1, total / (1024 * 1024)));
-          const pct = Math.min(99, Math.max(0, Math.round((written / total) * 100)));
-          setProgress(pct);
         }
-        setSpeedMb(`${(speed / (1024 * 1024)).toFixed(1)} MB/s`);
+
+        if (event.status === 'downloading') {
+          if (total > 0) {
+            const pct = Math.min(99, Math.max(0, Math.round((written / total) * 100)));
+            setProgress(pct);
+          }
+          setStage('downloading');
+          setSpeedMb(`${(speed / (1024 * 1024)).toFixed(1)} MB/s`);
+          return;
+        }
+
+        if (event.status === 'paused') {
+          if (total > 0) {
+            const pct = Math.min(99, Math.max(0, Math.round((written / total) * 100)));
+            setProgress(pct);
+          }
+          setStage('paused');
+          setSpeedMb('0.0 MB/s');
+          return;
+        }
+
+        if (event.status === 'done') {
+          AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY)
+            .then((raw) => {
+              const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+              existing[model.id] = {
+                filePath: event.filePath || '',
+                filename: event.filename || resolvedFile,
+                sizeBytes: written,
+                repo: hfRepo,
+              };
+              return AsyncStorage.setItem(MODEL_FILES_STORAGE_KEY, JSON.stringify(existing));
+            })
+            .catch(() => { });
+          setProgress(100);
+          setSpeedMb('0.0 MB/s');
+          setCancelConfirmOpen(false);
+          setStage('done');
+          onCompleteRef.current(model.id);
+          return;
+        }
+
+        if (event.status === 'cancelled') {
+          AsyncStorage.removeItem(ACTIVE_DOWNLOAD_MODEL_KEY).catch(() => { });
+          resumeUrlRef.current = '';
+          setStage('idle');
+          setProgress(0);
+          setSpeedMb('0.0 MB/s');
+          barAnim.setValue(0);
+          return;
+        }
+
+        if (event.status === 'error') {
+          setSpeedMb('0.0 MB/s');
+          setStatusError(
+            toFriendlyNetworkError(event.errorMessage || 'Download failed. Tap Resume to continue.'),
+          );
+          setStage(written > 0 || resumeUrlRef.current ? 'paused' : 'idle');
+        }
       },
     );
     return () => sub.remove();
-  }, [model.id]);
+  }, [model.id, hfRepo, resolvedFile, barAnim]);
 
   useEffect(() => {
     Animated.timing(barAnim, {
@@ -222,6 +359,34 @@ export default function ModelDownloadingView({
     if (stage === 'resolving' || stage === 'downloading' || stage === 'done') return;
     cancelledRef.current = false;
     setStatusError('');
+
+    if (stage === 'paused' && resumeUrlRef.current) {
+      if (!RivoModelDownloader?.startDownload) {
+        setStatusError('Native downloader unavailable. Rebuild the app.');
+        return;
+      }
+      setStage('downloading');
+      setSpeedMb('0.0 MB/s');
+      try {
+        const { logo: _logo, ...serializable } = model;
+        await AsyncStorage.setItem(ACTIVE_DOWNLOAD_MODEL_KEY, JSON.stringify(serializable));
+        await RivoModelDownloader.startDownload(
+          model.id,
+          resumeUrlRef.current,
+          resolvedFile,
+          model.name,
+        );
+      } catch (err: unknown) {
+        setStatusError(
+          toFriendlyNetworkError(
+            err instanceof Error ? err.message : 'Unable to resume download.',
+          ),
+        );
+        setStage('paused');
+      }
+      return;
+    }
+
     setStage('resolving');
     setProgress(0);
     setSpeedMb('0.0 MB/s');
@@ -287,35 +452,23 @@ export default function ModelDownloadingView({
         throw new Error('Native downloader unavailable. Rebuild the app.');
       }
 
+      resumeUrlRef.current = downloadUrl;
       setResolvedFile(fileLabel);
       setTotalMb(computedMb);
       setStage('downloading');
 
-      const result = await RivoModelDownloader.startDownload(
-        model.id,
-        downloadUrl,
-        fileLabel,
-      );
-      if (cancelledRef.current) return;
-
       try {
-        const raw = await AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY);
-        const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-        existing[model.id] = {
-          filePath: result.filePath,
-          filename: result.filename,
-          sizeBytes: result.bytesWritten,
-          repo: hfRepo,
-        };
-        await AsyncStorage.setItem(MODEL_FILES_STORAGE_KEY, JSON.stringify(existing));
+        const { logo: _logo, ...serializable } = model;
+        await AsyncStorage.setItem(ACTIVE_DOWNLOAD_MODEL_KEY, JSON.stringify(serializable));
       } catch {
       }
 
-      setProgress(100);
-      setSpeedMb('0.0 MB/s');
-      setCancelConfirmOpen(false);
-      setStage('done');
-      onComplete(model.id);
+      await RivoModelDownloader.startDownload(
+        model.id,
+        downloadUrl,
+        fileLabel,
+        model.name,
+      );
     } catch (err: unknown) {
       if (controller.signal.aborted || cancelledRef.current) {
         setStage('idle');
@@ -325,21 +478,20 @@ export default function ModelDownloadingView({
       }
       const rawMsg =
         err instanceof Error ? err.message : 'Download failed. Check internet connection.';
-      const isNetworkErr =
-        /UnknownHostException|Unable to resolve host|Network request failed|ConnectException|SocketTimeoutException|timed out|EAI_AGAIN/i.test(
-          rawMsg,
-        );
-      setStatusError(
-        isNetworkErr
-          ? 'No internet connection or DNS unavailable. Check Wi-Fi / mobile data and try again.'
-          : rawMsg,
-      );
+      setStatusError(toFriendlyNetworkError(rawMsg));
       setStage('idle');
       setProgress(0);
       setSpeedMb('0.0 MB/s');
     } finally {
       abortRef.current = null;
     }
+  };
+
+  const handlePause = () => {
+    if (stage !== 'downloading') return;
+    RivoModelDownloader?.pauseDownload?.(model.id).catch(() => { });
+    setSpeedMb('0.0 MB/s');
+    setStage('paused');
   };
 
   const handleCancel = () => {
@@ -349,6 +501,8 @@ export default function ModelDownloadingView({
   const handleConfirmCancel = () => {
     setCancelConfirmOpen(false);
     stopActiveDownload();
+    resumeUrlRef.current = '';
+    AsyncStorage.removeItem(ACTIVE_DOWNLOAD_MODEL_KEY).catch(() => { });
     setStage('idle');
     setProgress(0);
     setSpeedMb('0.0 MB/s');
@@ -407,9 +561,11 @@ export default function ModelDownloadingView({
                 ? 'Model Ready'
                 : stage === 'downloading'
                   ? 'Downloading Model'
-                  : stage === 'resolving'
-                    ? 'Connecting to Hugging Face'
-                    : 'Download Model'}
+                  : stage === 'paused'
+                    ? 'Download Paused'
+                    : stage === 'resolving'
+                      ? 'Connecting to Hugging Face'
+                      : 'Download Model'}
             </Text>
             <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
               {model.name} · {model.ownedBy}
@@ -446,7 +602,9 @@ export default function ModelDownloadingView({
                     backgroundColor:
                       stage === 'done'
                         ? '#16A34A'
-                        : (isDark ? '#0A84FF' : '#007AFF'),
+                        : stage === 'paused'
+                          ? '#F59E0B'
+                          : (isDark ? '#0A84FF' : '#007AFF'),
                   },
                 ]}
               />
@@ -463,7 +621,13 @@ export default function ModelDownloadingView({
                       : `${formatMb(downloadedMb)} / ${formatMb(totalMb)}`}
               </Text>
               <Text style={[styles.progressMeta, isDark && styles.mutedDark]}>
-                {stage === 'downloading' ? speedMb : stage === 'done' ? 'Verified' : model.quant}
+                {stage === 'downloading'
+                  ? speedMb
+                  : stage === 'paused'
+                    ? 'Cached · Paused'
+                    : stage === 'done'
+                      ? 'Verified'
+                      : model.quant}
               </Text>
             </View>
           </View>
@@ -498,19 +662,23 @@ export default function ModelDownloadingView({
                     color:
                       stage === 'done'
                         ? '#16A34A'
-                        : stage === 'downloading' || stage === 'resolving'
-                          ? (isDark ? '#60A5FA' : '#007AFF')
-                          : (isDark ? '#F8FAFC' : '#000000'),
+                        : stage === 'paused'
+                          ? '#F59E0B'
+                          : stage === 'downloading' || stage === 'resolving'
+                            ? (isDark ? '#60A5FA' : '#007AFF')
+                            : (isDark ? '#F8FAFC' : '#000000'),
                   },
                 ]}
               >
                 {stage === 'done'
                   ? 'Installed offline'
                   : stage === 'downloading'
-                    ? 'Downloading…'
-                    : stage === 'resolving'
-                      ? 'Preparing…'
-                      : 'Waiting to start'}
+                    ? 'Downloading in background…'
+                    : stage === 'paused'
+                      ? 'Paused · Progress cached'
+                      : stage === 'resolving'
+                        ? 'Preparing…'
+                        : 'Waiting to start'}
               </Text>
             </View>
           </AppleCard>
@@ -542,6 +710,59 @@ export default function ModelDownloadingView({
                   {stage === 'resolving' ? 'Fetching from Hugging Face…' : `Downloading ${progress}%`}
                 </Text>
               </View>
+              <View style={styles.actionRow}>
+                {stage === 'downloading' ? (
+                  <UniversalButton
+                    onPress={handlePause}
+                    accessibilityRole="button"
+                    pressedScale={0.96}
+                    style={[styles.pauseBtn, isDark && styles.pauseBtnDark]}
+                  >
+                    <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
+                      <Path
+                        d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"
+                        fill={isDark ? '#F8FAFC' : '#000000'}
+                      />
+                    </Svg>
+                    <Text style={[styles.pauseText, isDark && styles.titleDark]}>
+                      Pause
+                    </Text>
+                  </UniversalButton>
+                ) : null}
+                <UniversalButton
+                  onPress={handleCancel}
+                  accessibilityRole="button"
+                  pressedScale={0.96}
+                  style={[styles.cancelBtn, isDark && styles.cancelBtnDark, styles.rowBtn]}
+                >
+                  <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                    <Path
+                      d="M18 6 6 18M6 6l12 12"
+                      fill="none"
+                      stroke={isDark ? '#FF453A' : '#FF3B30'}
+                      strokeWidth={2.4}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
+                  <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
+                    Cancel Download
+                  </Text>
+                </UniversalButton>
+              </View>
+            </View>
+          ) : stage === 'paused' ? (
+            <View style={styles.activeFooter}>
+              <UniversalButton
+                onPress={handleStartDownload}
+                accessibilityRole="button"
+                pressedScale={0.96}
+                style={[styles.primaryBtn, isDark && styles.primaryBtnDark]}
+              >
+                <Text style={styles.primaryBtnText}>
+                  Resume Download ({progress}%)
+                </Text>
+              </UniversalButton>
               <UniversalButton
                 onPress={handleCancel}
                 accessibilityRole="button"
@@ -805,6 +1026,34 @@ const styles = StyleSheet.create({
   },
   activeFooter: {
     gap: 10,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  rowBtn: {
+    flex: 1,
+  },
+  pauseBtn: {
+    width: 112,
+    height: 48,
+    borderRadius: 999,
+    backgroundColor: '#F2F2F7',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.08)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  pauseBtnDark: {
+    backgroundColor: '#1B2B30',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  pauseText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#000000',
   },
   loadingPill: {
     height: 46,

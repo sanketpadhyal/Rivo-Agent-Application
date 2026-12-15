@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Animated,
@@ -5,6 +6,7 @@ import {
     Easing,
     Image,
     Keyboard,
+    NativeModules,
     Platform,
     ScrollView,
     StyleSheet,
@@ -72,6 +74,26 @@ export default function ChatModelPage({
 
     const focusAnim = useRef(new Animated.Value(0)).current;
     const stageAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        let mounted = true;
+        Promise.all([
+            AsyncStorage.getItem('@rivo_active_download_model'),
+            NativeModules.RivoModelDownloader?.getDownloadState?.(null),
+        ])
+            .then(([rawActive, state]) => {
+                if (!mounted || !rawActive) return;
+                const st = state?.status;
+                if (st === 'downloading' || st === 'paused' || st === 'done' || st === 'error') {
+                    setShowDownload(true);
+                    stageAnim.setValue(3);
+                }
+            })
+            .catch(() => { });
+        return () => {
+            mounted = false;
+        };
+    }, [stageAnim]);
 
     useEffect(() => {
         Animated.timing(focusAnim, {
@@ -255,7 +277,11 @@ export default function ChatModelPage({
                         style={[styles.doneWrap, { opacity: doneOpacity }]}
                     >
                         <UniversalButton
-                            onPress={onNext}
+                            onPress={() => {
+                                AsyncStorage.removeItem('@rivo_active_download_model').catch(() => { });
+                                NativeModules.RivoModelDownloader?.clearDownloadState?.().catch(() => { });
+                                onNext();
+                            }}
                             disabled={!hasInstalledModel}
                             accessibilityRole="button"
                             accessibilityState={{ disabled: !hasInstalledModel }}

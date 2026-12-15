@@ -725,9 +725,12 @@ export default function ChatModelDownload({
             AsyncStorage.getItem(ACTIVE_MODEL_KEY),
             AsyncStorage.getItem(CUSTOM_MODELS_KEY),
             AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY),
+            AsyncStorage.getItem('@rivo_active_download_model'),
+            NativeModules.RivoModelDownloader?.getDownloadState?.(null),
         ])
-            .then(async ([rawList, rawActive, rawCustom, rawFiles]) => {
+            .then(async ([rawList, rawActive, rawCustom, rawFiles, rawResumeModel, nativeState]) => {
                 if (!mounted) return;
+                let verifiedIds: string[] = [];
                 if (rawList) {
                     const parsed = JSON.parse(rawList);
                     if (Array.isArray(parsed)) {
@@ -760,16 +763,41 @@ export default function ChatModelDownload({
                                 }
                             }
                             if (!mounted) return;
+                            verifiedIds = verified;
                             setDownloadedIds(verified);
                             if (verified.length !== parsed.length) {
                                 AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(verified)).catch(() => { });
                             }
                         } else {
+                            verifiedIds = parsed;
                             setDownloadedIds(parsed);
                         }
                     }
                 }
                 if (rawActive) setActiveId(rawActive);
+                if (rawResumeModel && nativeState) {
+                    const st = nativeState.status as string | undefined;
+                    if (st === 'downloading' || st === 'paused' || st === 'done' || st === 'error') {
+                        try {
+                            const saved = JSON.parse(rawResumeModel) as ModelDetailData;
+                            const builtIn = CHAT_MODELS.find((m) => m.id === saved.id);
+                            const restored: ModelDetailData = {
+                                ...saved,
+                                logo: builtIn?.logo || require('../../assets/hugging-face.png'),
+                            };
+                            if (st === 'done' && saved.id && !verifiedIds.includes(saved.id)) {
+                                const next = [...verifiedIds, saved.id];
+                                setDownloadedIds(next);
+                                setActiveId(saved.id);
+                                AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => { });
+                                AsyncStorage.setItem(ACTIVE_MODEL_KEY, saved.id).catch(() => { });
+                            }
+                            setSelectedModelInfo(restored);
+                            setDownloadViewModel(restored);
+                        } catch {
+                        }
+                    }
+                }
                 if (rawCustom) {
                     const parsedCustom = JSON.parse(rawCustom);
                     if (Array.isArray(parsedCustom)) {
