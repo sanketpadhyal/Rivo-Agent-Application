@@ -947,8 +947,16 @@ export default function ChatModelDownload({
             } catch (err) {
                 if (!controller.signal.aborted) {
                     setHfResults([]);
+                    const rawMsg =
+                        err instanceof Error ? err.message : 'Unable to fetch Hugging Face models.';
+                    const isNetworkErr =
+                        /UnknownHostException|Unable to resolve host|Network request failed|ConnectException|SocketTimeoutException|timed out|EAI_AGAIN/i.test(
+                            rawMsg,
+                        );
                     setImportError(
-                        err instanceof Error ? err.message : 'Unable to fetch Hugging Face models.',
+                        isNetworkErr
+                            ? 'No internet connection or DNS unavailable. Check Wi-Fi / mobile data and try again.'
+                            : rawMsg,
                     );
                 }
             } finally {

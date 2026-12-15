@@ -320,9 +320,17 @@ export default function ModelDownloadingView({
         setSpeedMb('0.0 MB/s');
         return;
       }
-      const message =
+      const rawMsg =
         err instanceof Error ? err.message : 'Download failed. Check internet connection.';
-      setStatusError(message);
+      const isNetworkErr =
+        /UnknownHostException|Unable to resolve host|Network request failed|ConnectException|SocketTimeoutException|timed out|EAI_AGAIN/i.test(
+          rawMsg,
+        );
+      setStatusError(
+        isNetworkErr
+          ? 'No internet connection or DNS unavailable. Check Wi-Fi / mobile data and try again.'
+          : rawMsg,
+      );
       setStage('idle');
       setProgress(0);
       setSpeedMb('0.0 MB/s');
