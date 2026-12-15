@@ -126,6 +126,7 @@ interface ModelDownloadingViewProps {
   isDownloaded: boolean;
   onComplete: (modelId: string) => void;
   onContinue?: () => void;
+  onUninstall?: () => void;
 }
 
 export default function ModelDownloadingView({
@@ -133,6 +134,7 @@ export default function ModelDownloadingView({
   isDownloaded,
   onComplete,
   onContinue,
+  onUninstall,
 }: ModelDownloadingViewProps) {
   const isDark = useColorScheme() === 'dark';
   const [isEntering, setIsEntering] = useState(SUPPORTS_BLUR);
@@ -143,6 +145,7 @@ export default function ModelDownloadingView({
   const [totalMb, setTotalMb] = useState(() => parseTotalMb(model.size));
   const [statusError, setStatusError] = useState('');
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [uninstallConfirmOpen, setUninstallConfirmOpen] = useState(false);
 
   const enterAnim = useRef(new Animated.Value(0)).current;
   const blurAnim = useRef(new Animated.Value(0)).current;
@@ -801,14 +804,28 @@ export default function ModelDownloadingView({
               </UniversalButton>
             </View>
           ) : (
-            <UniversalButton
-              onPress={onContinue}
-              accessibilityRole="button"
-              pressedScale={0.96}
-              style={[styles.doneBanner, isDark && styles.doneBannerDark]}
-            >
-              <Text style={styles.primaryBtnText}>Continue</Text>
-            </UniversalButton>
+            <View style={styles.activeFooter}>
+              <UniversalButton
+                onPress={onContinue}
+                accessibilityRole="button"
+                pressedScale={0.96}
+                style={[styles.doneBanner, isDark && styles.doneBannerDark]}
+              >
+                <Text style={styles.primaryBtnText}>Continue</Text>
+              </UniversalButton>
+              {onUninstall ? (
+                <UniversalButton
+                  onPress={() => setUninstallConfirmOpen(true)}
+                  accessibilityRole="button"
+                  pressedScale={0.96}
+                  style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
+                >
+                  <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
+                    Uninstall Model
+                  </Text>
+                </UniversalButton>
+              ) : null}
+            </View>
           )}
         </View>
       </Animated.View>
@@ -858,6 +875,64 @@ export default function ModelDownloadingView({
             >
               <Text style={[styles.keepBtnText, isDark && styles.titleDark]}>
                 Keep Downloading
+              </Text>
+            </UniversalButton>
+          </View>
+        </View>
+      </BottomSheet>
+      <BottomSheet
+        visible={uninstallConfirmOpen}
+        onClose={() => setUninstallConfirmOpen(false)}
+        header={
+          <View style={styles.confirmHeader}>
+            <Image
+              source={model.logo}
+              accessibilityElementsHidden
+              style={styles.confirmLogo}
+              resizeMode="contain"
+            />
+            <View style={styles.confirmHeaderText}>
+              <Text style={[styles.confirmTitle, isDark && styles.titleDark]}>
+                Uninstall Model?
+              </Text>
+              <Text numberOfLines={1} style={[styles.confirmSub, isDark && styles.mutedDark]}>
+                {model.name} · {formatMb(totalMb)}
+              </Text>
+            </View>
+          </View>
+        }
+      >
+        <View style={styles.confirmBody}>
+          <Text style={[styles.confirmDesc, isDark && styles.mutedDark]}>
+            This will remove the downloaded GGUF file from your device and free up {formatMb(totalMb)}. You can download it again anytime.
+          </Text>
+          <View style={styles.confirmActions}>
+            <UniversalButton
+              onPress={() => {
+                setUninstallConfirmOpen(false);
+                resumeUrlRef.current = '';
+                setStage('idle');
+                setProgress(0);
+                setSpeedMb('0.0 MB/s');
+                barAnim.setValue(0);
+                onUninstall?.();
+              }}
+              accessibilityRole="button"
+              pressedScale={0.96}
+              style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
+            >
+              <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
+                Yes, Uninstall
+              </Text>
+            </UniversalButton>
+            <UniversalButton
+              onPress={() => setUninstallConfirmOpen(false)}
+              accessibilityRole="button"
+              pressedScale={0.96}
+              style={[styles.keepBtn, isDark && styles.keepBtnDark]}
+            >
+              <Text style={[styles.keepBtnText, isDark && styles.titleDark]}>
+                Keep Model
               </Text>
             </UniversalButton>
           </View>

@@ -1156,6 +1156,40 @@ export default function ChatModelDownload({
         });
     };
 
+    const handleUninstallModel = async (modelId: string) => {
+        try {
+            const rawFiles = await AsyncStorage.getItem(MODEL_FILES_STORAGE_KEY);
+            const fileMap = rawFiles
+                ? (JSON.parse(rawFiles) as Record<string, { filename?: string }>)
+                : {};
+            const entry = fileMap[modelId];
+            if (entry?.filename) {
+                const downloader = NativeModules.RivoModelDownloader as
+                    | { deleteModel?: (filename: string) => Promise<boolean> }
+                    | undefined;
+                await downloader?.deleteModel?.(entry.filename);
+            }
+            delete fileMap[modelId];
+            await AsyncStorage.setItem(MODEL_FILES_STORAGE_KEY, JSON.stringify(fileMap));
+        } catch {
+        }
+        await AsyncStorage.removeItem('@rivo_active_download_model').catch(() => { });
+        setDownloadedIds((prev) => {
+            const next = prev.filter((id) => id !== modelId);
+            AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => { });
+            if (activeId === modelId) {
+                const fallback = next[0] || null;
+                setActiveId(fallback);
+                if (fallback) {
+                    AsyncStorage.setItem(ACTIVE_MODEL_KEY, fallback).catch(() => { });
+                } else {
+                    AsyncStorage.removeItem(ACTIVE_MODEL_KEY).catch(() => { });
+                }
+            }
+            return next;
+        });
+    };
+
     const handleModelAction = (modelId: string) => {
         if (downloadingId === modelId) {
             if (downloadTimerRef.current) clearTimeout(downloadTimerRef.current);
@@ -1308,6 +1342,7 @@ export default function ChatModelDownload({
                         model={downloadViewModel}
                         isDownloaded={downloadedIds.includes(downloadViewModel.id)}
                         onContinue={onContinue}
+                        onUninstall={() => handleUninstallModel(downloadViewModel.id)}
                         onComplete={(modelId) => {
                             setDownloadedIds((prev) => {
                                 const next = prev.includes(modelId) ? prev : [...prev, modelId];
@@ -1325,6 +1360,7 @@ export default function ChatModelDownload({
                         isDownloading={downloadingId === selectedModelInfo.id}
                         onDownload={() => setDownloadViewModel(selectedModelInfo)}
                         onContinue={onContinue}
+                        onUninstall={() => handleUninstallModel(selectedModelInfo.id)}
                     />
                 ) : (
                     <>

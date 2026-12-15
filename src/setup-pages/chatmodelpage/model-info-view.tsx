@@ -11,6 +11,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
@@ -47,6 +48,7 @@ interface ModelInfoViewProps {
   isDownloading: boolean;
   onDownload: () => void;
   onContinue?: () => void;
+  onUninstall?: () => void;
 }
 
 export default function ModelInfoView({
@@ -55,9 +57,11 @@ export default function ModelInfoView({
   isDownloading,
   onDownload,
   onContinue,
+  onUninstall,
 }: ModelInfoViewProps) {
   const isDark = useColorScheme() === 'dark';
   const [isEntering, setIsEntering] = useState(SUPPORTS_BLUR);
+  const [uninstallConfirmOpen, setUninstallConfirmOpen] = useState(false);
   const enterAnim = useRef(new Animated.Value(0)).current;
   const blurAnim = useRef(new Animated.Value(0)).current;
   const stampAnim = useRef(new Animated.Value(0)).current;
@@ -397,37 +401,105 @@ export default function ModelInfoView({
         </ScrollView>
 
         <View style={styles.footer}>
-          <UniversalButton
-            onPress={isDownloaded ? (onContinue ?? onDownload) : onDownload}
-            disabled={isBlocked || isDownloading}
-            accessibilityRole="button"
-            pressedScale={0.96}
-            style={[
-              styles.downloadBtn,
-              isDark && styles.downloadBtnDark,
-              isDownloaded && (isDark ? styles.installedBtnDark : styles.installedBtn),
-              isBlocked && (isDark ? styles.blockedBtnDark : styles.blockedBtn),
-            ]}
-          >
-            {isDownloading ? (
-              <UniversalLoader size="mini" color="#FFFFFF" label={`Downloading ${model.name}`} />
-            ) : (
-              <Text
-                style={[
-                  styles.downloadText,
-                  isBlocked && styles.blockedText,
-                ]}
+          <View style={styles.footerActions}>
+            <UniversalButton
+              onPress={isDownloaded ? (onContinue ?? onDownload) : onDownload}
+              disabled={isBlocked || isDownloading}
+              accessibilityRole="button"
+              pressedScale={0.96}
+              style={[
+                styles.downloadBtn,
+                isDark && styles.downloadBtnDark,
+                isDownloaded && (isDark ? styles.installedBtnDark : styles.installedBtn),
+                isBlocked && (isDark ? styles.blockedBtnDark : styles.blockedBtn),
+              ]}
+            >
+              {isDownloading ? (
+                <UniversalLoader size="mini" color="#FFFFFF" label={`Downloading ${model.name}`} />
+              ) : (
+                <Text
+                  style={[
+                    styles.downloadText,
+                    isBlocked && styles.blockedText,
+                  ]}
+                >
+                  {isBlocked
+                    ? 'Too Heavy for Device'
+                    : isDownloaded
+                      ? 'Continue'
+                      : `Download (${model.size})`}
+                </Text>
+              )}
+            </UniversalButton>
+            {isDownloaded && onUninstall ? (
+              <UniversalButton
+                onPress={() => setUninstallConfirmOpen(true)}
+                accessibilityRole="button"
+                pressedScale={0.96}
+                style={[styles.uninstallBtn, isDark && styles.uninstallBtnDark]}
               >
-                {isBlocked
-                  ? 'Too Heavy for Device'
-                  : isDownloaded
-                    ? 'Continue'
-                    : `Download (${model.size})`}
-              </Text>
-            )}
-          </UniversalButton>
+                <Text style={[styles.uninstallText, isDark && styles.uninstallTextDark]}>
+                  Uninstall Model
+                </Text>
+              </UniversalButton>
+            ) : null}
+          </View>
         </View>
       </Animated.View>
+
+      <BottomSheet
+        visible={uninstallConfirmOpen}
+        onClose={() => setUninstallConfirmOpen(false)}
+        header={
+          <View style={styles.confirmHeader}>
+            <Image
+              source={model.logo}
+              accessibilityElementsHidden
+              style={styles.confirmLogo}
+              resizeMode="contain"
+            />
+            <View style={styles.confirmHeaderText}>
+              <Text style={[styles.confirmTitle, isDark && styles.titleDark]}>
+                Uninstall Model?
+              </Text>
+              <Text numberOfLines={1} style={[styles.confirmSub, isDark && styles.mutedDark]}>
+                {model.name} · {model.size}
+              </Text>
+            </View>
+          </View>
+        }
+      >
+        <View style={styles.confirmBody}>
+          <Text style={[styles.confirmDesc, isDark && styles.mutedDark]}>
+            This will remove the downloaded GGUF file from your device and free up {model.size}. You can download it again anytime.
+          </Text>
+          <View style={styles.confirmActions}>
+            <UniversalButton
+              onPress={() => {
+                setUninstallConfirmOpen(false);
+                onUninstall?.();
+              }}
+              accessibilityRole="button"
+              pressedScale={0.96}
+              style={[styles.uninstallBtn, isDark && styles.uninstallBtnDark]}
+            >
+              <Text style={[styles.uninstallText, isDark && styles.uninstallTextDark]}>
+                Yes, Uninstall
+              </Text>
+            </UniversalButton>
+            <UniversalButton
+              onPress={() => setUninstallConfirmOpen(false)}
+              accessibilityRole="button"
+              pressedScale={0.96}
+              style={[styles.keepBtn, isDark && styles.keepBtnDark]}
+            >
+              <Text style={[styles.keepBtnText, isDark && styles.titleDark]}>
+                Keep Model
+              </Text>
+            </UniversalButton>
+          </View>
+        </View>
+      </BottomSheet>
     </Animated.View>
   );
 }
@@ -690,5 +762,80 @@ const styles = StyleSheet.create({
   },
   blockedText: {
     color: '#6B7280',
+  },
+  footerActions: {
+    gap: 10,
+  },
+  uninstallBtn: {
+    height: 48,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 59, 48, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 59, 48, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  uninstallBtnDark: {
+    backgroundColor: 'rgba(255, 69, 58, 0.14)',
+    borderColor: 'rgba(255, 69, 58, 0.28)',
+  },
+  uninstallText: {
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    color: '#FF3B30',
+  },
+  uninstallTextDark: {
+    color: '#FF453A',
+  },
+  confirmHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  confirmLogo: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+  },
+  confirmHeaderText: {
+    flex: 1,
+  },
+  confirmTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#000000',
+  },
+  confirmSub: {
+    fontSize: 13.5,
+    color: '#6E6E73',
+    marginTop: 2,
+  },
+  confirmBody: {
+    gap: 16,
+    paddingTop: 4,
+  },
+  confirmDesc: {
+    fontSize: 14.5,
+    lineHeight: 20,
+    color: '#6E6E73',
+  },
+  confirmActions: {
+    gap: 10,
+  },
+  keepBtn: {
+    height: 46,
+    borderRadius: 999,
+    backgroundColor: '#F2F2F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  keepBtnDark: {
+    backgroundColor: '#1B2B30',
+  },
+  keepBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#000000',
   },
 });
