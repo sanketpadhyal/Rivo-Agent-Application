@@ -1324,6 +1324,7 @@ export default function ChatModelDownload({
                         isDownloaded={downloadedIds.includes(selectedModelInfo.id)}
                         isDownloading={downloadingId === selectedModelInfo.id}
                         onDownload={() => setDownloadViewModel(selectedModelInfo)}
+                        onContinue={onContinue}
                     />
                 ) : (
                     <>

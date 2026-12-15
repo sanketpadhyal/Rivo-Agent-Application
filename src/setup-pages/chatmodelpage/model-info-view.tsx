@@ -46,6 +46,7 @@ interface ModelInfoViewProps {
   isDownloaded: boolean;
   isDownloading: boolean;
   onDownload: () => void;
+  onContinue?: () => void;
 }
 
 export default function ModelInfoView({
@@ -53,6 +54,7 @@ export default function ModelInfoView({
   isDownloaded,
   isDownloading,
   onDownload,
+  onContinue,
 }: ModelInfoViewProps) {
   const isDark = useColorScheme() === 'dark';
   const [isEntering, setIsEntering] = useState(SUPPORTS_BLUR);
@@ -396,7 +398,7 @@ export default function ModelInfoView({
 
         <View style={styles.footer}>
           <UniversalButton
-            onPress={onDownload}
+            onPress={isDownloaded ? (onContinue ?? onDownload) : onDownload}
             disabled={isBlocked || isDownloading}
             accessibilityRole="button"
             pressedScale={0.96}
@@ -419,7 +421,7 @@ export default function ModelInfoView({
                 {isBlocked
                   ? 'Too Heavy for Device'
                   : isDownloaded
-                    ? 'Installed · Ready to Use'
+                    ? 'Continue'
                     : `Download (${model.size})`}
               </Text>
             )}
