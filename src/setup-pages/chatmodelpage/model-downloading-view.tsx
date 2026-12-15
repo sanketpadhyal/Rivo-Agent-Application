@@ -548,6 +548,16 @@ export default function ModelDownloadingView({
                 pressedScale={0.96}
                 style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
               >
+                <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                  <Path
+                    d="M18 6 6 18M6 6l12 12"
+                    fill="none"
+                    stroke={isDark ? '#FF453A' : '#FF3B30'}
+                    strokeWidth={2.4}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
                 <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
                   Cancel Download
                 </Text>
@@ -604,6 +614,16 @@ export default function ModelDownloadingView({
               pressedScale={0.96}
               style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
             >
+              <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                <Path
+                  d="M18 6 6 18M6 6l12 12"
+                  fill="none"
+                  stroke={isDark ? '#FF453A' : '#FF3B30'}
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
               <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
                 Yes, Cancel Download
               </Text>
@@ -804,22 +824,28 @@ const styles = StyleSheet.create({
     color: '#000000',
   },
   cancelBtn: {
-    height: 46,
+    height: 48,
     borderRadius: 999,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: 'rgba(255, 59, 48, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 59, 48, 0.22)',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
   },
   cancelBtnDark: {
-    backgroundColor: '#3F181B',
+    backgroundColor: 'rgba(255, 69, 58, 0.14)',
+    borderColor: 'rgba(255, 69, 58, 0.28)',
   },
   cancelText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#DC2626',
+    letterSpacing: -0.1,
+    color: '#FF3B30',
   },
   cancelTextDark: {
-    color: '#F87171',
+    color: '#FF453A',
   },
   doneBanner: {
     height: 52,
