@@ -5,6 +5,7 @@ import {
   Image,
   NativeEventEmitter,
   NativeModules,
+  PermissionsAndroid,
   Platform,
   ScrollView,
   StyleSheet,
@@ -44,6 +45,7 @@ const RivoModelDownloader = NativeModules.RivoModelDownloader as
         url: string,
         filename: string,
         displayName: string,
+        iconKey: string,
       ) => Promise<boolean>;
       pauseDownload: (modelId: string) => Promise<boolean>;
       cancelDownload: (modelId: string) => Promise<boolean>;
@@ -55,6 +57,19 @@ const RivoModelDownloader = NativeModules.RivoModelDownloader as
       ) => Promise<{ exists: boolean; filePath: string; sizeBytes: number }>;
     }
   | undefined;
+
+function resolveModelIconKey(ownedBy: string, name: string): string {
+  const hay = `${ownedBy} ${name}`.toLowerCase();
+  if (hay.includes('google') || hay.includes('gemma')) return 'google';
+  if (hay.includes('meta') || hay.includes('llama')) return 'meta';
+  if (hay.includes('mistral') || hay.includes('ministral') || hay.includes('mathstral')) {
+    return 'mistral';
+  }
+  if (hay.includes('qwen') || hay.includes('alibaba')) return 'qwen';
+  if (hay.includes('deepseek')) return 'deepseek';
+  if (hay.includes('microsoft') || hay.includes('phi')) return 'microsoft';
+  return 'huggingface';
+}
 
 function toFriendlyNetworkError(rawMsg: string): string {
   const isNetworkErr =
@@ -355,16 +370,27 @@ export default function ModelDownloadingView({
     RivoModelDownloader?.cancelDownload?.(model.id).catch(() => { });
   };
 
+  const ensureNotificationPermission = async () => {
+    if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
+      try {
+        await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+      } catch {
+      }
+    }
+  };
+
   const handleStartDownload = async () => {
     if (stage === 'resolving' || stage === 'downloading' || stage === 'done') return;
     cancelledRef.current = false;
     setStatusError('');
+    const iconKey = resolveModelIconKey(model.ownedBy, model.name);
 
     if (stage === 'paused' && resumeUrlRef.current) {
       if (!RivoModelDownloader?.startDownload) {
         setStatusError('Native downloader unavailable. Rebuild the app.');
         return;
       }
+      await ensureNotificationPermission();
       setStage('downloading');
       setSpeedMb('0.0 MB/s');
       try {
@@ -375,6 +401,7 @@ export default function ModelDownloadingView({
           resumeUrlRef.current,
           resolvedFile,
           model.name,
+          iconKey,
         );
       } catch (err: unknown) {
         setStatusError(
@@ -463,11 +490,14 @@ export default function ModelDownloadingView({
       } catch {
       }
 
+      await ensureNotificationPermission();
+
       await RivoModelDownloader.startDownload(
         model.id,
         downloadUrl,
         fileLabel,
         model.name,
+        iconKey,
       );
     } catch (err: unknown) {
       if (controller.signal.aborted || cancelledRef.current) {
