@@ -447,6 +447,11 @@ export default function ChatModelPage({
                         onInstalledChange={setHasInstalledModel}
                         onViewingModelChange={setViewingModel}
                         onDownloadingModelChange={setDownloadingModel}
+                        onContinue={() => {
+                            AsyncStorage.removeItem('@rivo_active_download_model').catch(() => { });
+                            NativeModules.RivoModelDownloader?.clearDownloadState?.().catch(() => { });
+                            onNext();
+                        }}
                         closeModelRef={closeModelRef}
                         closeDownloadingRef={closeDownloadingRef}
                     />

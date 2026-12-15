@@ -125,12 +125,14 @@ interface ModelDownloadingViewProps {
   model: ModelDetailData;
   isDownloaded: boolean;
   onComplete: (modelId: string) => void;
+  onContinue?: () => void;
 }
 
 export default function ModelDownloadingView({
   model,
   isDownloaded,
   onComplete,
+  onContinue,
 }: ModelDownloadingViewProps) {
   const isDark = useColorScheme() === 'dark';
   const [isEntering, setIsEntering] = useState(SUPPORTS_BLUR);
@@ -799,19 +801,14 @@ export default function ModelDownloadingView({
               </UniversalButton>
             </View>
           ) : (
-            <View style={[styles.doneBanner, isDark && styles.doneBannerDark]}>
-              <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
-                <Path
-                  d="M20 6 9 17l-5-5"
-                  fill="none"
-                  stroke="#FFFFFF"
-                  strokeWidth={2.6}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
-              <Text style={styles.primaryBtnText}>Installed · Tap Done to Continue</Text>
-            </View>
+            <UniversalButton
+              onPress={onContinue}
+              accessibilityRole="button"
+              pressedScale={0.96}
+              style={[styles.doneBanner, isDark && styles.doneBannerDark]}
+            >
+              <Text style={styles.primaryBtnText}>Continue</Text>
+            </UniversalButton>
           )}
         </View>
       </Animated.View>

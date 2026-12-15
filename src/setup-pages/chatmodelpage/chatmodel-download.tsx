@@ -645,6 +645,7 @@ interface ChatModelDownloadProps {
     onInstalledChange?: (hasInstalled: boolean) => void;
     onViewingModelChange?: (viewing: boolean) => void;
     onDownloadingModelChange?: (downloading: boolean) => void;
+    onContinue?: () => void;
     closeModelRef?: React.MutableRefObject<(() => void) | null>;
     closeDownloadingRef?: React.MutableRefObject<(() => void) | null>;
 }
@@ -654,6 +655,7 @@ export default function ChatModelDownload({
     onInstalledChange,
     onViewingModelChange,
     onDownloadingModelChange,
+    onContinue,
     closeModelRef,
     closeDownloadingRef,
 }: ChatModelDownloadProps) {
@@ -1305,6 +1307,7 @@ export default function ChatModelDownload({
                     <ModelDownloadingView
                         model={downloadViewModel}
                         isDownloaded={downloadedIds.includes(downloadViewModel.id)}
+                        onContinue={onContinue}
                         onComplete={(modelId) => {
                             setDownloadedIds((prev) => {
                                 const next = prev.includes(modelId) ? prev : [...prev, modelId];
