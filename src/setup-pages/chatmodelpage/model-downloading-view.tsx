@@ -237,7 +237,19 @@ export default function ModelDownloadingView({
         throw new Error(`Hugging Face returned HTTP ${treeRes.status}`);
       }
       const files = (await treeRes.json()) as { path?: string; size?: number }[];
-      const ggufs = files.filter((f) => f.path?.toLowerCase().endsWith('.gguf'));
+      const nonChatRe =
+        /(mmproj|clip|vae|lora|controlnet|imatrix|audio|whisper|tts|speech|embed|rerank)/i;
+      const splitPartRe = /-\d{5}-of-\d{5}\.gguf$/i;
+      const draftPathRe = /(^|\/)(mtp|dflash)\b/i;
+      const allGgufs = files.filter((f) => f.path?.toLowerCase().endsWith('.gguf'));
+      const singleGgufs = allGgufs.filter(
+        (f) => f.path && !nonChatRe.test(f.path) && !splitPartRe.test(f.path),
+      );
+      if (singleGgufs.length === 0 && allGgufs.some((f) => splitPartRe.test(f.path || ''))) {
+        throw new Error('This model uses split multi-part GGUF files. Pick a single-file GGUF.');
+      }
+      const rootGgufs = singleGgufs.filter((f) => f.path && !draftPathRe.test(f.path));
+      const ggufs = rootGgufs.length > 0 ? rootGgufs : singleGgufs;
       const exactPrefix = `hf-${hfRepo}/`;
       const exactPath = model.id.startsWith(exactPrefix)
         ? model.id.slice(exactPrefix.length)
@@ -245,7 +257,7 @@ export default function ModelDownloadingView({
       const hasSpecificQuant =
         Boolean(model.quant) && model.quant.toUpperCase() !== 'GGUF';
       const picked =
-        (exactPath ? ggufs.find((f) => f.path === exactPath) : undefined) ||
+        (exactPath ? allGgufs.find((f) => f.path === exactPath) : undefined) ||
         (hasSpecificQuant
           ? ggufs.find((f) => new RegExp(model.quant, 'i').test(f.path || ''))
           : undefined) ||

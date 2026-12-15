@@ -890,7 +890,9 @@ export default function ChatModelDownload({
                         .filter(
                             (f) =>
                                 f.path?.toLowerCase().endsWith('.gguf') &&
-                                !NON_CHAT_PATTERN.test(f.path),
+                                !NON_CHAT_PATTERN.test(f.path) &&
+                                !/-\d{5}-of-\d{5}\.gguf$/i.test(f.path) &&
+                                !/(^|\/)(mtp|dflash)\b/i.test(f.path),
                         )
                         .slice(0, 12);
 
@@ -1066,10 +1068,16 @@ export default function ChatModelDownload({
                 if (treeRes.ok) {
                     const files = (await treeRes.json()) as { path?: string; size?: number }[];
                     const ggufs = files.filter(
-                        (f) => f.path?.toLowerCase().endsWith('.gguf') && !NON_CHAT_PATTERN.test(f.path),
+                        (f) =>
+                            f.path?.toLowerCase().endsWith('.gguf') &&
+                            !NON_CHAT_PATTERN.test(f.path) &&
+                            !/-\d{5}-of-\d{5}\.gguf$/i.test(f.path) &&
+                            !/(^|\/)(mtp|dflash)\b/i.test(f.path),
                     );
                     const preferred =
-                        ggufs.find((f) => /q4_k_m/i.test(f.path || '')) || ggufs[0];
+                        ggufs.find((f) => /q4_k_m/i.test(f.path || '')) ||
+                        ggufs.find((f) => /q4_k_s|q4_0|q5_k_m/i.test(f.path || '')) ||
+                        ggufs[0];
                     if (preferred) {
                         if (preferred.size) liveSize = formatBytes(preferred.size);
                         liveQuant = extractQuant(preferred.path || '');
