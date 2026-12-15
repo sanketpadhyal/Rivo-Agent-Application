@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path } from 'react-native-svg';
+import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
 import { AppleCard } from '../setup-shell';
@@ -95,6 +96,7 @@ export default function ModelDownloadingView({
   const [resolvedFile, setResolvedFile] = useState(`${model.name.replace(/\s+/g, '-')}.${model.quant}.gguf`);
   const [totalMb, setTotalMb] = useState(() => parseTotalMb(model.size));
   const [statusError, setStatusError] = useState('');
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
   const enterAnim = useRef(new Animated.Value(0)).current;
   const blurAnim = useRef(new Animated.Value(0)).current;
@@ -311,6 +313,7 @@ export default function ModelDownloadingView({
 
       setProgress(100);
       setSpeedMb('0.0 MB/s');
+      setCancelConfirmOpen(false);
       setStage('done');
       onComplete(model.id);
     } catch (err: unknown) {
@@ -340,10 +343,16 @@ export default function ModelDownloadingView({
   };
 
   const handleCancel = () => {
+    setCancelConfirmOpen(true);
+  };
+
+  const handleConfirmCancel = () => {
+    setCancelConfirmOpen(false);
     stopActiveDownload();
     setStage('idle');
     setProgress(0);
     setSpeedMb('0.0 MB/s');
+    barAnim.setValue(0);
   };
 
   const translateY = enterAnim.interpolate({
@@ -561,6 +570,57 @@ export default function ModelDownloadingView({
           )}
         </View>
       </Animated.View>
+
+      <BottomSheet
+        visible={cancelConfirmOpen}
+        onClose={() => setCancelConfirmOpen(false)}
+        header={
+          <View style={styles.confirmHeader}>
+            <Image
+              source={model.logo}
+              accessibilityElementsHidden
+              style={styles.confirmLogo}
+              resizeMode="contain"
+            />
+            <View style={styles.confirmHeaderText}>
+              <Text style={[styles.confirmTitle, isDark && styles.titleDark]}>
+                Cancel Download?
+              </Text>
+              <Text numberOfLines={1} style={[styles.confirmSub, isDark && styles.mutedDark]}>
+                {model.name} · {progress}% completed
+              </Text>
+            </View>
+          </View>
+        }
+      >
+        <View style={styles.confirmBody}>
+          <Text style={[styles.confirmDesc, isDark && styles.mutedDark]}>
+            Stopping now will discard the partial file saved so far. You can start the download again anytime.
+          </Text>
+          <View style={styles.confirmActions}>
+            <UniversalButton
+              onPress={handleConfirmCancel}
+              accessibilityRole="button"
+              pressedScale={0.96}
+              style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
+            >
+              <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
+                Yes, Cancel Download
+              </Text>
+            </UniversalButton>
+            <UniversalButton
+              onPress={() => setCancelConfirmOpen(false)}
+              accessibilityRole="button"
+              pressedScale={0.96}
+              style={[styles.keepBtn, isDark && styles.keepBtnDark]}
+            >
+              <Text style={[styles.keepBtnText, isDark && styles.titleDark]}>
+                Keep Downloading
+              </Text>
+            </UniversalButton>
+          </View>
+        </View>
+      </BottomSheet>
     </Animated.View>
   );
 }
@@ -772,5 +832,55 @@ const styles = StyleSheet.create({
   },
   doneBannerDark: {
     backgroundColor: '#15803D',
+  },
+  confirmHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  confirmLogo: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+  },
+  confirmHeaderText: {
+    flex: 1,
+  },
+  confirmTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#000000',
+  },
+  confirmSub: {
+    fontSize: 13.5,
+    color: '#6E6E73',
+    marginTop: 2,
+  },
+  confirmBody: {
+    gap: 16,
+    paddingTop: 4,
+  },
+  confirmDesc: {
+    fontSize: 14.5,
+    lineHeight: 20,
+    color: '#6E6E73',
+  },
+  confirmActions: {
+    gap: 10,
+  },
+  keepBtn: {
+    height: 46,
+    borderRadius: 999,
+    backgroundColor: '#F2F2F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  keepBtnDark: {
+    backgroundColor: '#1B2B30',
+  },
+  keepBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#000000',
   },
 });
