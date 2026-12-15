@@ -712,43 +712,47 @@ export default function ModelDownloadingView({
               </View>
               <View style={styles.actionRow}>
                 {stage === 'downloading' ? (
+                  <View style={styles.pauseWrap}>
+                    <UniversalButton
+                      onPress={handlePause}
+                      accessibilityRole="button"
+                      pressedScale={0.96}
+                      style={[styles.pauseBtn, isDark && styles.pauseBtnDark]}
+                    >
+                      <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
+                        <Path
+                          d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"
+                          fill={isDark ? '#F8FAFC' : '#000000'}
+                        />
+                      </Svg>
+                      <Text style={[styles.pauseText, isDark && styles.titleDark]}>
+                        Pause
+                      </Text>
+                    </UniversalButton>
+                  </View>
+                ) : null}
+                <View style={styles.cancelWrap}>
                   <UniversalButton
-                    onPress={handlePause}
+                    onPress={handleCancel}
                     accessibilityRole="button"
                     pressedScale={0.96}
-                    style={[styles.pauseBtn, isDark && styles.pauseBtnDark]}
+                    style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
                   >
-                    <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
+                    <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
                       <Path
-                        d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"
-                        fill={isDark ? '#F8FAFC' : '#000000'}
+                        d="M18 6 6 18M6 6l12 12"
+                        fill="none"
+                        stroke={isDark ? '#FF453A' : '#FF3B30'}
+                        strokeWidth={2.4}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       />
                     </Svg>
-                    <Text style={[styles.pauseText, isDark && styles.titleDark]}>
-                      Pause
+                    <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
+                      Cancel Download
                     </Text>
                   </UniversalButton>
-                ) : null}
-                <UniversalButton
-                  onPress={handleCancel}
-                  accessibilityRole="button"
-                  pressedScale={0.96}
-                  style={[styles.cancelBtn, isDark && styles.cancelBtnDark, styles.rowBtn]}
-                >
-                  <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                    <Path
-                      d="M18 6 6 18M6 6l12 12"
-                      fill="none"
-                      stroke={isDark ? '#FF453A' : '#FF3B30'}
-                      strokeWidth={2.4}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Svg>
-                  <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
-                    Cancel Download
-                  </Text>
-                </UniversalButton>
+                </View>
               </View>
             </View>
           ) : stage === 'paused' ? (
@@ -1029,14 +1033,18 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
   },
-  rowBtn: {
+  pauseWrap: {
     flex: 1,
   },
+  cancelWrap: {
+    flex: 1.45,
+  },
   pauseBtn: {
-    width: 112,
     height: 48,
+    paddingHorizontal: 16,
     borderRadius: 999,
     backgroundColor: '#F2F2F7',
     borderWidth: 1,
