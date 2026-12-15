@@ -738,16 +738,6 @@ export default function ModelDownloadingView({
                     pressedScale={0.96}
                     style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
                   >
-                    <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                      <Path
-                        d="M18 6 6 18M6 6l12 12"
-                        fill="none"
-                        stroke={isDark ? '#FF453A' : '#FF3B30'}
-                        strokeWidth={2.4}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </Svg>
                     <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
                       Cancel Download
                     </Text>
@@ -773,16 +763,6 @@ export default function ModelDownloadingView({
                 pressedScale={0.96}
                 style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
               >
-                <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                  <Path
-                    d="M18 6 6 18M6 6l12 12"
-                    fill="none"
-                    stroke={isDark ? '#FF453A' : '#FF3B30'}
-                    strokeWidth={2.4}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
                 <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
                   Cancel Download
                 </Text>
@@ -839,16 +819,6 @@ export default function ModelDownloadingView({
               pressedScale={0.96}
               style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
             >
-              <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                <Path
-                  d="M18 6 6 18M6 6l12 12"
-                  fill="none"
-                  stroke={isDark ? '#FF453A' : '#FF3B30'}
-                  strokeWidth={2.4}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
               <Text style={[styles.cancelText, isDark && styles.cancelTextDark]}>
                 Yes, Cancel Download
               </Text>
