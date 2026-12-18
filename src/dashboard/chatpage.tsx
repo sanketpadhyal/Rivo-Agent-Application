@@ -58,6 +58,16 @@ import SettingsPage, {
     type AppSettings,
 } from './settings-page';
 import {
+    createEmptyTokenUsage,
+    estimateTokens,
+    formatTokenCount,
+    loadTokenUsage,
+    recordTokenUsage,
+    resetTokenUsage,
+    type TokenUsageKind,
+    type TokenUsageRecord,
+} from './token-usage';
+import {
     compactChatHistory,
     generateChatTitle,
     generateLocalReply,
@@ -3013,6 +3023,29 @@ export default function ChatPage({
     const [renameDraft, setRenameDraft] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [usageSheetOpen, setUsageSheetOpen] = useState(false);
+    const [tokenUsage, setTokenUsage] = useState<TokenUsageRecord>(createEmptyTokenUsage);
+    const tokenUsageRef = useRef<TokenUsageRecord>(tokenUsage);
+    tokenUsageRef.current = tokenUsage;
+
+    useEffect(() => {
+        loadTokenUsage()
+            .then((loaded) => {
+                tokenUsageRef.current = loaded;
+                setTokenUsage(loaded);
+            })
+            .catch(() => { });
+    }, []);
+
+    const trackTokens = useCallback((kind: TokenUsageKind, tokens: number) => {
+        if (tokens <= 0) return;
+        recordTokenUsage(tokenUsageRef.current, { kind, tokens })
+            .then((updated) => {
+                tokenUsageRef.current = updated;
+                setTokenUsage(updated);
+            })
+            .catch(() => { });
+    }, []);
 
     useEffect(() => {
         AsyncStorage.getItem(APP_SETTINGS_KEY)
@@ -3566,6 +3599,7 @@ export default function ChatPage({
                 });
                 const finishedAt = Date.now();
                 if (imgResult.ok && imgResult.uri) {
+                    trackTokens('imagegen', estimateTokens(trimmed) + imgResult.steps * 16);
                     setMessages((prev) =>
                         prev.map((m) =>
                             m.id === assistantId
@@ -3650,6 +3684,10 @@ export default function ChatPage({
                         },
                     });
                     const totalMs = Date.now() - genStart;
+                    trackTokens(
+                        'vision',
+                        estimateTokens(trimmed) + imageUris.length * 256 + estimateTokens(visionFinal.content),
+                    );
                     setMessages((prev) =>
                         prev.map((m) =>
                             m.id === assistantId
@@ -3831,6 +3869,12 @@ export default function ChatPage({
             const totalMs = Date.now() - genStart;
             const interrupted = wasInterruptedRef.current;
             const finalReplyText = final.content || (interrupted ? '' : 'Done.');
+            trackTokens(
+                'chat',
+                estimateTokens(nextHistory.map((m) => m.text).join(' ')) +
+                    estimateTokens(finalReplyText) +
+                    estimateTokens(final.thinking || ''),
+            );
             setMessages((prev) =>
                 prev.map((m) =>
                     m.id === assistantId
@@ -5115,6 +5159,56 @@ export default function ChatPage({
                         </Text>
                     </Pressable>
 
+                    <Pressable
+                        onPress={() => {
+                            triggerHaptic('tap');
+                            animateDrawer(false);
+                            setUsageSheetOpen(true);
+                        }}
+                        android_ripple={{
+                            color: isDark
+                                ? 'rgba(255, 255, 255, 0.07)'
+                                : 'rgba(15, 23, 42, 0.05)',
+                        }}
+                        style={styles.drawerNavItem}
+                    >
+                        <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+                            <Circle
+                                cx={12}
+                                cy={12}
+                                r={8.5}
+                                fill="none"
+                                stroke={textPrimary}
+                                strokeWidth={1.85}
+                            />
+                            <Path
+                                d="M12 7.5V12l3 2"
+                                fill="none"
+                                stroke={textPrimary}
+                                strokeWidth={1.85}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                        <Text style={[styles.drawerNavText, { color: textPrimary }]}>
+                            Tokens used
+                        </Text>
+                        <View
+                            style={[
+                                styles.drawerUsagePill,
+                                {
+                                    backgroundColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.09)'
+                                        : 'rgba(15, 23, 42, 0.07)',
+                                },
+                            ]}
+                        >
+                            <Text style={[styles.drawerUsagePillText, { color: accentBlue }]}>
+                                {formatTokenCount(tokenUsage.totalTokens)}
+                            </Text>
+                        </View>
+                    </Pressable>
+
                     <Text style={[styles.drawerSectionTitle, { color: mutedColor }]}>
                         Chats
                     </Text>
@@ -5744,6 +5838,110 @@ export default function ChatPage({
             />
 
             <BottomSheet
+                visible={usageSheetOpen}
+                onClose={() => setUsageSheetOpen(false)}
+                header={
+                    <Text style={[styles.sheetTitle, { color: textPrimary }]}>
+                        Token Usage
+                    </Text>
+                }
+            >
+                <View style={styles.ctxSheetContent}>
+                    <View
+                        style={[
+                            styles.usageHeroCard,
+                            {
+                                backgroundColor: isDark
+                                    ? 'rgba(255, 255, 255, 0.05)'
+                                    : 'rgba(15, 23, 42, 0.04)',
+                            },
+                        ]}
+                    >
+                        <Text style={[styles.usageHeroLabel, { color: mutedColor }]}>
+                            Total tokens used
+                        </Text>
+                        <Text style={[styles.usageHeroValue, { color: textPrimary }]}>
+                            {tokenUsage.totalTokens.toLocaleString()}
+                        </Text>
+                    </View>
+
+                    <View
+                        style={[
+                            styles.usageListCard,
+                            {
+                                backgroundColor: isDark
+                                    ? 'rgba(255, 255, 255, 0.05)'
+                                    : 'rgba(15, 23, 42, 0.04)',
+                            },
+                        ]}
+                    >
+                        {[
+                            ['Chat LLM', `${tokenUsage.chatCount} replies`, tokenUsage.chatTokens],
+                            ['Image Reader', `${tokenUsage.visionCount} scans`, tokenUsage.visionTokens],
+                            ['Image Generator', `${tokenUsage.imageGenCount} images`, tokenUsage.imageGenTokens],
+                        ].map(([label, sub, count], idx, arr) => (
+                            <View key={String(label)}>
+                                <View style={styles.usageRow}>
+                                    <View style={styles.usageRowLeft}>
+                                        <Text style={[styles.usageRowLabel, { color: textPrimary }]}>
+                                            {label}
+                                        </Text>
+                                        <Text style={[styles.usageRowSub, { color: mutedColor }]}>
+                                            {sub}
+                                        </Text>
+                                    </View>
+                                    <Text style={[styles.usageRowValue, { color: accentBlue }]}>
+                                        {Number(count).toLocaleString()}
+                                    </Text>
+                                </View>
+                                {idx < arr.length - 1 ? (
+                                    <View
+                                        style={[
+                                            styles.usageDivider,
+                                            {
+                                                backgroundColor: isDark
+                                                    ? 'rgba(255, 255, 255, 0.08)'
+                                                    : 'rgba(15, 23, 42, 0.08)',
+                                            },
+                                        ]}
+                                    />
+                                ) : null}
+                            </View>
+                        ))}
+                    </View>
+
+                    <Pressable
+                        onPress={() => {
+                            triggerHaptic('tap');
+                            resetTokenUsage()
+                                .then((empty) => {
+                                    tokenUsageRef.current = empty;
+                                    setTokenUsage(empty);
+                                })
+                                .catch(() => { });
+                        }}
+                        style={[
+                            styles.usageResetBtn,
+                            {
+                                backgroundColor: isDark
+                                    ? 'rgba(248, 113, 113, 0.14)'
+                                    : 'rgba(220, 38, 38, 0.1)',
+                            },
+                        ]}
+                    >
+                        <Text
+                            style={[
+                                styles.usageResetText,
+                                { color: isDark ? '#F87171' : '#DC2626' },
+                            ]}
+                        >
+                            Reset usage record
+                        </Text>
+                    </Pressable>
+                </View>
+            </BottomSheet>
+
+            <BottomSheet
                 visible={contextSheetOpen}
                 onClose={() => setContextSheetOpen(false)}
                 header={
@@ -6001,6 +6199,70 @@ const styles = StyleSheet.create({
         width: 7,
         height: 7,
         borderRadius: 3.5,
+    },
+    drawerUsagePill: {
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 3,
+    },
+    drawerUsagePillText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+    },
+    usageHeroCard: {
+        borderRadius: 18,
+        paddingHorizontal: 18,
+        paddingVertical: 16,
+        alignItems: 'center',
+        gap: 4,
+    },
+    usageHeroLabel: {
+        fontSize: 13,
+        fontWeight: '500',
+    },
+    usageHeroValue: {
+        fontSize: 32,
+        fontWeight: '700',
+    },
+    usageListCard: {
+        borderRadius: 18,
+        overflow: 'hidden',
+        marginTop: 12,
+    },
+    usageRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingVertical: 13,
+    },
+    usageRowLeft: {
+        gap: 2,
+    },
+    usageRowLabel: {
+        fontSize: 15,
+        fontWeight: '600',
+    },
+    usageRowSub: {
+        fontSize: 12.5,
+    },
+    usageRowValue: {
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    usageDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: 16,
+    },
+    usageResetBtn: {
+        marginTop: 14,
+        borderRadius: 999,
+        paddingVertical: 12,
+        alignItems: 'center',
+    },
+    usageResetText: {
+        fontSize: 14.5,
+        fontWeight: '600',
     },
     drawerSectionTitle: {
         fontSize: 15,
