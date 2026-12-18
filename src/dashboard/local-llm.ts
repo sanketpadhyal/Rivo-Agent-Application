@@ -119,6 +119,12 @@ function isSimpleGreeting(prompt: string): boolean {
   );
 }
 
+function isCreatorQuery(prompt: string): boolean {
+  return /(who\s+(made|created|built|developed|owns)\s+(you|rivo|this)|your\s+(creator|maker|developer|author)|about\s+(rivo|creator)|github)/i.test(
+    prompt,
+  );
+}
+
 function buildSystemPrompt(
   profile: LocalUserProfile | null | undefined,
   mode: 'Instant' | 'Thinking',
@@ -127,17 +133,25 @@ function buildSystemPrompt(
   const coding = isCodingQuery(prompt);
   const quiz = isQuizQuery(prompt);
   const greeting = isSimpleGreeting(prompt);
+  const askingCreator = isCreatorQuery(prompt);
   const userName = profile?.name?.trim();
   const interests = Array.isArray(profile?.interests)
     ? profile.interests.filter(Boolean).join(', ')
     : '';
 
   const parts: string[] = [
-    'You are Rivo AI, made by Sanket Padhyal (GitHub: @sanketpadhyal).',
+    'Your name is Rivo. Never claim to be any other name or talk about underlying AI models.',
+    'Do not guess or hallucinate facts; be honest and concise if uncertain.',
   ];
 
-  if (userName && !greeting) {
-    parts.push(`The user is ${userName}.`);
+  if (askingCreator) {
+    parts.push('Rivo was made by Sanket Padhyal (GitHub: @sanketpadhyal).');
+  } else {
+    parts.push('Do not mention who created you unless the user asks.');
+  }
+
+  if (userName && !greeting && !askingCreator) {
+    parts.push(`The person chatting with you is named ${userName}.`);
   }
   if (interests && !greeting) {
     parts.push(`Interests: ${interests}.`);

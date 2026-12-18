@@ -924,6 +924,10 @@ const QuizDeckView = React.memo(function QuizDeckView({
     const [answers, setAnswers] = useState<Record<number, string>>({});
     const [showResults, setShowResults] = useState(false);
     const revealAnim = useRef(new Animated.Value(0)).current;
+    const slideAnim = useRef(new Animated.Value(0)).current;
+    const fadeAnim = useRef(new Animated.Value(1)).current;
+    const resultsAnim = useRef(new Animated.Value(0)).current;
+    const slideDirRef = useRef(1);
 
     const safeIdx = Math.min(activeIdx, Math.max(0, items.length - 1));
     const current = items[safeIdx];
@@ -949,12 +953,60 @@ const QuizDeckView = React.memo(function QuizDeckView({
         if (isAnswered) {
             Animated.timing(revealAnim, {
                 toValue: 1,
-                duration: 220,
+                duration: 240,
                 easing: Easing.bezier(0.22, 1, 0.36, 1),
                 useNativeDriver: true,
             }).start();
         }
     }, [isAnswered, safeIdx, revealAnim]);
+
+    useEffect(() => {
+        if (showResults) {
+            resultsAnim.setValue(0);
+            Animated.spring(resultsAnim, {
+                toValue: 1,
+                tension: 90,
+                friction: 10,
+                useNativeDriver: true,
+            }).start();
+        }
+    }, [showResults, resultsAnim]);
+
+    const transitionToQuestion = (nextIdx: number) => {
+        if (nextIdx === safeIdx || nextIdx < 0 || nextIdx >= items.length) return;
+        slideDirRef.current = nextIdx > safeIdx ? 1 : -1;
+        Animated.parallel([
+            Animated.timing(fadeAnim, {
+                toValue: 0,
+                duration: 110,
+                easing: Easing.out(Easing.quad),
+                useNativeDriver: true,
+            }),
+            Animated.timing(slideAnim, {
+                toValue: -18 * slideDirRef.current,
+                duration: 110,
+                easing: Easing.out(Easing.quad),
+                useNativeDriver: true,
+            }),
+        ]).start(() => {
+            setActiveIdx(nextIdx);
+            slideAnim.setValue(18 * slideDirRef.current);
+            Animated.parallel([
+                Animated.timing(fadeAnim, {
+                    toValue: 1,
+                    duration: 210,
+                    easing: Easing.bezier(0.22, 1, 0.36, 1),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(slideAnim, {
+                    toValue: 0,
+                    duration: 210,
+                    easing: Easing.bezier(0.22, 1, 0.36, 1),
+                    useNativeDriver: true,
+                }),
+            ]).start();
+        });
+    };
 
     const handlePick = (label: string) => {
         if (selected !== null) return;
@@ -984,7 +1036,22 @@ const QuizDeckView = React.memo(function QuizDeckView({
                     : 'Keep practicing — every attempt locks it in.';
         return (
             <View style={[styles.quizCard, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-                <View style={styles.quizResultsWrap}>
+                <Animated.View
+                    style={[
+                        styles.quizResultsWrap,
+                        {
+                            opacity: resultsAnim,
+                            transform: [
+                                {
+                                    scale: resultsAnim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [0.92, 1],
+                                    }),
+                                },
+                            ],
+                        },
+                    ]}
+                >
                     <View style={[styles.quizScoreCircle, { borderColor: badgeColor }]}>
                         <Text style={[styles.quizScoreNum, { color: textPrimary }]}>
                             {`${correctCount}/${items.length}`}
@@ -1006,7 +1073,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
                     >
                         <Text style={styles.quizPrimaryBtnText}>Retake Quiz</Text>
                     </Pressable>
-                </View>
+                </Animated.View>
             </View>
         );
     }
@@ -1040,7 +1107,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
                             key={`seg-${segIdx}`}
                             onPress={() => {
                                 triggerHaptic('tap');
-                                setActiveIdx(segIdx);
+                                transitionToQuestion(segIdx);
                             }}
                             style={[
                                 styles.quizSegmentPill,
@@ -1054,11 +1121,18 @@ const QuizDeckView = React.memo(function QuizDeckView({
                 })}
             </View>
 
-            <Text style={[styles.quizQuestionText, { color: textPrimary }]}>
-                {renderInlineMarkdown(current.question, textPrimary, isDark, `qz-q-${safeIdx}`)}
-            </Text>
+            <Animated.View
+                style={{
+                    gap: 13,
+                    opacity: fadeAnim,
+                    transform: [{ translateX: slideAnim }],
+                }}
+            >
+                <Text style={[styles.quizQuestionText, { color: textPrimary }]}>
+                    {renderInlineMarkdown(current.question, textPrimary, isDark, `qz-q-${safeIdx}`)}
+                </Text>
 
-            <View style={styles.quizOptionsWrap}>
+                <View style={styles.quizOptionsWrap}>
                 {current.options.map((opt, optIdx) => {
                     const isPicked = selected === opt.label;
                     const isRight = current.answer === opt.label;
@@ -1162,13 +1236,14 @@ const QuizDeckView = React.memo(function QuizDeckView({
                     ) : null}
                 </Animated.View>
             ) : null}
+            </Animated.View>
 
             <View style={styles.quizNavRow}>
                 <Pressable
                     onPress={() => {
                         if (safeIdx > 0) {
                             triggerHaptic('tap');
-                            setActiveIdx(safeIdx - 1);
+                            transitionToQuestion(safeIdx - 1);
                         }
                     }}
                     disabled={safeIdx === 0}
@@ -1188,7 +1263,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
                     onPress={() => {
                         triggerHaptic('tap');
                         if (safeIdx < items.length - 1) {
-                            setActiveIdx(safeIdx + 1);
+                            transitionToQuestion(safeIdx + 1);
                         } else {
                             setShowResults(true);
                         }
