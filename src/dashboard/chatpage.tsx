@@ -649,6 +649,7 @@ function prettifyLatex(input: string): string {
         .replace(/\\Rightarrow/g, '⇒')
         .replace(/\\Leftrightarrow/g, '⇔')
         .replace(/\\rightarrow|\\to/g, '→')
+        .replace(/\\arrow|\barrow\b/gi, '→')
         .replace(/\\,/g, ' ')
         .replace(/\\/g, '')
         .replace(/\s+/g, ' ')

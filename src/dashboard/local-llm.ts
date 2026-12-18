@@ -46,6 +46,7 @@ const REASONING_PAIRS: Array<[RegExp, RegExp]> = [
 let cachedModelId: string | null = null;
 let cachedCtx: LlamaContext | null = null;
 let activeCtx: LlamaContext | null = null;
+let stopRequested = false;
 
 function normalizeModelPath(rawPath: string): string {
   const trimmed = rawPath.trim();
@@ -77,22 +78,20 @@ function getModelRuntimeConfig(
   const isMedium = /(3b|4b)/i.test(hay);
 
   const nCtx = isLarge
-    ? 2048
+    ? 2560
     : isMedium
       ? mode === 'Thinking'
         ? 4096
-        : 2048
-      : mode === 'Thinking'
-        ? 4096
-        : 3072;
+        : 3072
+      : 4096;
 
   const nPredict = coding
     ? mode === 'Thinking'
-      ? 1536
-      : 1024
+      ? 2560
+      : 2048
     : mode === 'Thinking'
-      ? 1536
-      : 768;
+      ? 2048
+      : 1280;
 
   const temperature = coding ? 0.2 : mode === 'Thinking' ? 0.5 : 0.55;
   const topP = coding ? 0.9 : 0.9;
@@ -226,6 +225,7 @@ export async function getModelFilePath(modelId: string): Promise<string | null> 
 }
 
 export async function stopLocalGeneration(): Promise<void> {
+  stopRequested = true;
   if (!activeCtx) return;
   try {
     await activeCtx.stopCompletion();
@@ -245,6 +245,75 @@ export async function releaseLocalModel(): Promise<void> {
   activeCtx = null;
 }
 
+function looksCutOff(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length < 24) return false;
+  const fenceCount = (trimmed.match(/```/g) || []).length;
+  if (fenceCount % 2 === 1) return true;
+  const boldCount = (trimmed.match(/\*\*/g) || []).length;
+  if (boldCount % 2 === 1) return true;
+  if (/\([^(]*$/.test(trimmed.slice(-120))) return true;
+  const lastLine = trimmed.split('\n').pop()?.trim() ?? '';
+  if (!lastLine) return false;
+  if (/^#{1,6}\s/.test(lastLine)) return true;
+  if (/^(?:\d+\.|[-*•])\s*\*{0,2}[A-Za-z0-9]/.test(lastLine) && !/[.!?:"'`)\]|%]$/.test(lastLine)) {
+    return true;
+  }
+  return /[A-Za-z0-9,;:\-(\[{/*+]$/.test(lastLine);
+}
+
+function mergeContinuationText(base: string, chunk: string): string {
+  const cleanChunk = stripControlTokens(chunk);
+  if (!cleanChunk) return base;
+  if (!base) return cleanChunk;
+  const trimmedChunk = cleanChunk.replace(/^\s+/, '');
+  const baseTail = base.slice(-160);
+  const maxOverlap = Math.min(120, baseTail.length, trimmedChunk.length);
+  for (let len = maxOverlap; len >= 10; len -= 1) {
+    const suffix = baseTail.slice(-len);
+    if (trimmedChunk.startsWith(suffix)) {
+      return `${base}${trimmedChunk.slice(len)}`;
+    }
+  }
+  const needsSpace =
+    !/[\s\n(\[{/*]$/.test(base) &&
+    !/^[\s\n.,!?;:)\]}*]/.test(trimmedChunk);
+  return `${base}${needsSpace ? ' ' : ''}${trimmedChunk}`;
+}
+
+function buildCompactContinuationMessages(
+  systemPrompt: string,
+  userPrompt: string,
+  accumulatedContent: string,
+  compact: boolean,
+): RNLlamaOAICompatibleMessage[] {
+  const tailChars = compact ? 520 : 1100;
+  const partialTail = accumulatedContent.slice(-tailChars);
+  const promptSnippet = compact ? userPrompt.slice(0, 320) : userPrompt.slice(0, 700);
+  const summaryBullets = compact
+    ? accumulatedContent
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => /^(?:#{1,4}\s|\d+\.\s|[-*]\s)/.test(l))
+        .slice(-8)
+        .map((l) => l.slice(0, 80))
+        .join(' | ')
+    : '';
+  const coveredNote = summaryBullets
+    ? `Already covered sections: ${summaryBullets}.\n`
+    : '';
+  return [
+    {
+      role: 'system',
+      content: `${systemPrompt} Finish the interrupted answer cleanly without repeating earlier text or adding meta commentary.`,
+    },
+    {
+      role: 'user',
+      content: `Original request: ${promptSnippet}\n${coveredNote}Your answer stopped abruptly at:\n"""\n${partialTail}\n"""\nContinue immediately from the exact character where it stopped until the entire answer is complete.`,
+    },
+  ];
+}
+
 export async function generateLocalReply(params: {
   modelId: string;
   modelName: string;
@@ -256,6 +325,7 @@ export async function generateLocalReply(params: {
   const { modelId, modelName, mode, history, profile, onUpdate } = params;
   const lastUserTurn = history[history.length - 1]?.text ?? '';
   const cfg = getModelRuntimeConfig(modelId, modelName, mode, lastUserTurn);
+  stopRequested = false;
 
   const filePath = await getModelFilePath(modelId);
   if (!filePath) {
@@ -324,15 +394,21 @@ export async function generateLocalReply(params: {
   });
 
   const systemPrompt = buildSystemPrompt(profile, mode, lastUserTurn);
-  const messages = buildContextMessages(history, systemPrompt, cfg.nCtx);
+  let messages = buildContextMessages(history, systemPrompt, cfg.nCtx);
 
-  let rawStream = '';
-  let latestContent = '';
-  let latestThinking = '';
+  let accumulatedContent = '';
+  let accumulatedThinking = '';
   let lastEmitAt = 0;
   let lastPhase: GenerationPhase = 'processing';
+  const maxContinuations = 4;
 
-  const emitStream = (phase: GenerationPhase, statusText: string, force = false) => {
+  const emitStream = (
+    phase: GenerationPhase,
+    statusText: string,
+    content: string,
+    thinking: string,
+    force = false,
+  ) => {
     const now = Date.now();
     if (!force && phase === lastPhase && now - lastEmitAt < 42) {
       return;
@@ -342,88 +418,224 @@ export async function generateLocalReply(params: {
     onUpdate({
       phase,
       statusText,
-      content: latestContent,
-      thinking: latestThinking,
+      content,
+      thinking,
     });
   };
 
-  const handleToken = (data: TokenData) => {
-    if (typeof data.reasoning_content === 'string' && data.reasoning_content.length > 0) {
-      latestThinking = stripControlTokens(data.reasoning_content);
-      if (typeof data.content === 'string') {
-        latestContent = stripControlTokens(data.content);
+  const runCompletionPass = async (
+    passMessages: RNLlamaOAICompatibleMessage[],
+    passPredict: number,
+    allowThinking: boolean,
+    isContinuation: boolean,
+    statusWhenWriting: string,
+  ) => {
+    let rawStream = '';
+    let passContent = '';
+    let passThinking = '';
+
+    const handleToken = (data: TokenData) => {
+      if (typeof data.reasoning_content === 'string' && data.reasoning_content.length > 0) {
+        passThinking = stripControlTokens(data.reasoning_content);
+        if (typeof data.content === 'string') {
+          passContent = stripControlTokens(data.content);
+        }
+        const mergedContent = isContinuation
+          ? mergeContinuationText(accumulatedContent, passContent)
+          : passContent;
+        const mergedThinking = allowThinking ? passThinking : accumulatedThinking;
+        const phase: GenerationPhase =
+          mergedContent.length > accumulatedContent.length || (!isContinuation && mergedContent.length > 0)
+            ? 'generating'
+            : 'thinking';
+        emitStream(
+          phase,
+          phase === 'generating' ? statusWhenWriting : 'Thinking...',
+          mergedContent,
+          mergedThinking,
+        );
+        return;
       }
-      const phase: GenerationPhase = latestContent.length > 0 ? 'generating' : 'thinking';
-      emitStream(phase, phase === 'generating' ? 'Writing...' : 'Thinking...');
-      return;
-    }
 
-    if (typeof data.content === 'string' && data.content.length > 0) {
-      const parsed = splitReasoningTags(data.content);
-      latestThinking = parsed.thinking || latestThinking;
-      latestContent = parsed.content;
-      const inThink = !parsed.content && parsed.thinking.length > 0;
-      emitStream(inThink ? 'thinking' : 'generating', inThink ? 'Thinking...' : 'Writing...');
-      return;
-    }
+      if (typeof data.content === 'string' && data.content.length > 0) {
+        const parsed = splitReasoningTags(data.content);
+        passThinking = parsed.thinking || passThinking;
+        passContent = parsed.content;
+        const mergedContent = isContinuation
+          ? mergeContinuationText(accumulatedContent, passContent)
+          : passContent;
+        const mergedThinking = allowThinking ? passThinking : accumulatedThinking;
+        const inThink = !isContinuation && !parsed.content && parsed.thinking.length > 0;
+        emitStream(
+          inThink ? 'thinking' : 'generating',
+          inThink ? 'Thinking...' : statusWhenWriting,
+          mergedContent,
+          mergedThinking,
+        );
+        return;
+      }
 
-    rawStream += data.token ?? '';
-    const parsed = splitReasoningTags(rawStream);
-    latestThinking = parsed.thinking;
-    latestContent = parsed.content;
-    const inThink = !parsed.content && parsed.thinking.length > 0;
-    emitStream(inThink ? 'thinking' : 'generating', inThink ? 'Thinking...' : 'Writing...');
-  };
+      rawStream += data.token ?? '';
+      const parsed = splitReasoningTags(rawStream);
+      passThinking = parsed.thinking;
+      passContent = parsed.content;
+      const mergedContent = isContinuation
+        ? mergeContinuationText(accumulatedContent, passContent)
+        : passContent;
+      const mergedThinking = allowThinking ? passThinking : accumulatedThinking;
+      const inThink = !isContinuation && !parsed.content && parsed.thinking.length > 0;
+      emitStream(
+        inThink ? 'thinking' : 'generating',
+        inThink ? 'Thinking...' : statusWhenWriting,
+        mergedContent,
+        mergedThinking,
+      );
+    };
 
-  const baseParams = {
-    messages,
-    n_predict: cfg.nPredict,
-    temperature: cfg.temperature,
-    top_p: cfg.topP,
-    penalty_repeat: 1.08,
-    stop: STOP_TOKENS,
-  };
+    const baseParams = {
+      messages: passMessages,
+      n_predict: passPredict,
+      temperature: cfg.temperature,
+      top_p: cfg.topP,
+      penalty_repeat: 1.08,
+      stop: STOP_TOKENS,
+    };
 
-  let result;
-  try {
-    result = await ctx.completion(
-      {
-        ...baseParams,
-        jinja: true,
-        chat_template_kwargs: {
-          enable_thinking: enableThinking,
+    let result;
+    try {
+      result = await ctx.completion(
+        {
+          ...baseParams,
+          jinja: true,
+          chat_template_kwargs: {
+            enable_thinking: allowThinking,
+          },
         },
-      },
-      handleToken,
-    );
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (!/template|jinja|chat/i.test(msg)) {
-      activeCtx = null;
-      throw err;
+        handleToken,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (!/template|jinja|chat/i.test(msg)) {
+        throw err;
+      }
+      rawStream = '';
+      passContent = '';
+      passThinking = '';
+      result = await ctx.completion(
+        {
+          ...baseParams,
+          jinja: false,
+          force_pure_content: true,
+        },
+        handleToken,
+      );
     }
-    rawStream = '';
-    latestContent = '';
-    latestThinking = '';
-    result = await ctx.completion(
-      {
-        ...baseParams,
-        jinja: false,
-        force_pure_content: true,
-      },
-      handleToken,
-    );
+
+    const finalReasoning = stripControlTokens(result.reasoning_content?.trim() || passThinking);
+    const finalRawContent = result.content || result.text || passContent || rawStream;
+    const parsedFinal = splitReasoningTags(finalRawContent);
+    const finalPassContent = parsedFinal.content || stripControlTokens(finalRawContent);
+
+    return {
+      result,
+      content: finalPassContent,
+      thinking: allowThinking ? finalReasoning || parsedFinal.thinking : '',
+    };
+  };
+
+  try {
+    let pass = 0;
+    let forceCompact = false;
+
+    while (pass <= maxContinuations && !stopRequested) {
+      const isContinuation = pass > 0;
+      const passMessages = isContinuation
+        ? buildCompactContinuationMessages(
+            systemPrompt,
+            lastUserTurn,
+            accumulatedContent,
+            forceCompact || pass >= 2,
+          )
+        : messages;
+      const passPredict = isContinuation
+        ? Math.min(1024, Math.max(512, Math.floor(cfg.nCtx * 0.35)))
+        : cfg.nPredict;
+
+      if (isContinuation) {
+        emitStream(
+          'generating',
+          forceCompact ? 'Compacting & continuing...' : 'Continuing answer...',
+          accumulatedContent,
+          accumulatedThinking,
+          true,
+        );
+      }
+
+      let outcome;
+      try {
+        outcome = await runCompletionPass(
+          passMessages,
+          passPredict,
+          !isContinuation && enableThinking,
+          isContinuation,
+          isContinuation ? 'Continuing answer...' : 'Writing...',
+        );
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : '';
+        const isContextError = /context|kv|slot|batch|length|memory|overflow|full/i.test(errMsg);
+        if (stopRequested || (!isContextError && accumulatedContent.length === 0) || pass >= maxContinuations) {
+          if (accumulatedContent.trim().length > 0 && !stopRequested) {
+            break;
+          }
+          throw err;
+        }
+        forceCompact = true;
+        messages = buildCompactContinuationMessages(systemPrompt, lastUserTurn, accumulatedContent, true);
+        pass += 1;
+        continue;
+      }
+
+      const prevLength = accumulatedContent.length;
+      if (isContinuation) {
+        accumulatedContent = mergeContinuationText(accumulatedContent, outcome.content);
+      } else {
+        accumulatedContent = outcome.content;
+        accumulatedThinking = outcome.thinking;
+      }
+
+      const { result } = outcome;
+      const gainedText = accumulatedContent.length > prevLength + 4;
+      const hitLimit =
+        Boolean(result.context_full) ||
+        Boolean(result.truncated) ||
+        result.stopped_limit > 0;
+      const abruptStop =
+        !result.stopped_eos &&
+        !result.stopped_word &&
+        looksCutOff(accumulatedContent);
+
+      if (stopRequested || result.interrupted) {
+        break;
+      }
+      if (!hitLimit && !abruptStop) {
+        break;
+      }
+      if (isContinuation && !gainedText) {
+        break;
+      }
+
+      const usedRatio =
+        (result.tokens_evaluated + result.tokens_predicted) / Math.max(1, cfg.nCtx);
+      forceCompact = Boolean(result.context_full) || Boolean(result.truncated) || usedRatio >= 0.78;
+      pass += 1;
+    }
+  } finally {
+    activeCtx = null;
   }
 
-  activeCtx = null;
-
-  const finalReasoning = stripControlTokens(result.reasoning_content?.trim() || latestThinking);
-  const finalRawContent = result.content || result.text || latestContent || rawStream;
-  const parsedFinal = splitReasoningTags(finalRawContent);
-
   return {
-    content: (parsedFinal.content || stripControlTokens(finalRawContent)).trim(),
-    thinking: (finalReasoning || parsedFinal.thinking).trim(),
+    content: accumulatedContent.trim(),
+    thinking: accumulatedThinking.trim(),
   };
 }
 
