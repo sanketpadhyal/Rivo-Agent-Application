@@ -245,6 +245,61 @@ export async function releaseLocalModel(): Promise<void> {
   activeCtx = null;
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function findRepetitionLoopStart(text: string): number {
+  if (text.length < 220) return -1;
+  const tailOffset = Math.max(0, text.length - 2600);
+  const sample = text.slice(tailOffset);
+
+  const lines = sample.split('\n');
+  const seenCounts = new Map<string, number>();
+  const firstPos = new Map<string, number>();
+  let cursor = 0;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (trimmed.length >= 28 && !/^[-|:\s]+$/.test(trimmed)) {
+      const key = trimmed.replace(/\s+/g, ' ').toLowerCase();
+      const count = (seenCounts.get(key) ?? 0) + 1;
+      seenCounts.set(key, count);
+      if (!firstPos.has(key)) {
+        firstPos.set(key, cursor);
+      }
+      if (count >= 3) {
+        const secondIdx = sample.indexOf(trimmed, (firstPos.get(key) ?? 0) + trimmed.length);
+        return tailOffset + (secondIdx >= 0 ? secondIdx : cursor);
+      }
+    }
+    cursor += rawLine.length + 1;
+  }
+
+  for (const blockLen of [240, 160, 110, 75]) {
+    if (sample.length < blockLen * 2 + 20) continue;
+    const endChunk = sample.slice(-blockLen).trim();
+    if (endChunk.length < 55) continue;
+    const earlierSlice = sample.slice(0, -blockLen);
+    const hitIdx = earlierSlice.lastIndexOf(endChunk);
+    if (hitIdx !== -1) {
+      return tailOffset + sample.length - blockLen;
+    }
+  }
+
+  return -1;
+}
+
+function sanitizeRepeatedOutput(text: string): string {
+  let clean = text;
+  for (let i = 0; i < 4; i += 1) {
+    const loopAt = findRepetitionLoopStart(clean);
+    if (loopAt === -1) break;
+    clean = clean.slice(0, loopAt).trimEnd();
+  }
+  return clean;
+}
+
 function looksCutOff(text: string): boolean {
   const trimmed = text.trim();
   if (trimmed.length < 24) return false;
@@ -267,6 +322,9 @@ function mergeContinuationText(base: string, chunk: string): string {
   if (!cleanChunk) return base;
   if (!base) return cleanChunk;
   const trimmedChunk = cleanChunk.replace(/^\s+/, '');
+  if (trimmedChunk.length >= 40 && base.slice(-1400).includes(trimmedChunk.slice(0, 60))) {
+    return base;
+  }
   const baseTail = base.slice(-160);
   const maxOverlap = Math.min(120, baseTail.length, trimmedChunk.length);
   for (let len = maxOverlap; len >= 10; len -= 1) {
@@ -287,29 +345,27 @@ function buildCompactContinuationMessages(
   accumulatedContent: string,
   compact: boolean,
 ): RNLlamaOAICompatibleMessage[] {
-  const tailChars = compact ? 520 : 1100;
+  const tailChars = compact ? 280 : 480;
   const partialTail = accumulatedContent.slice(-tailChars);
-  const promptSnippet = compact ? userPrompt.slice(0, 320) : userPrompt.slice(0, 700);
-  const summaryBullets = compact
-    ? accumulatedContent
-        .split('\n')
-        .map((l) => l.trim())
-        .filter((l) => /^(?:#{1,4}\s|\d+\.\s|[-*]\s)/.test(l))
-        .slice(-8)
-        .map((l) => l.slice(0, 80))
-        .join(' | ')
-    : '';
-  const coveredNote = summaryBullets
-    ? `Already covered sections: ${summaryBullets}.\n`
+  const promptSnippet = compact ? userPrompt.slice(0, 260) : userPrompt.slice(0, 600);
+  const headings = accumulatedContent
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => /^(?:#{1,4}\s|\d+\.\s)/.test(l))
+    .slice(-6)
+    .map((l) => l.slice(0, 70));
+  const uniqueHeadings = Array.from(new Set(headings)).join(' | ');
+  const coveredNote = uniqueHeadings
+    ? `Already covered (DO NOT repeat these): ${uniqueHeadings}.\n`
     : '';
   return [
     {
       role: 'system',
-      content: `${systemPrompt} Finish the interrupted answer cleanly without repeating earlier text or adding meta commentary.`,
+      content: `${systemPrompt} Finish the answer concisely with only new content. Never repeat any earlier heading, table, row, or sentence.`,
     },
     {
       role: 'user',
-      content: `Original request: ${promptSnippet}\n${coveredNote}Your answer stopped abruptly at:\n"""\n${partialTail}\n"""\nContinue immediately from the exact character where it stopped until the entire answer is complete.`,
+      content: `Request: ${promptSnippet}\n${coveredNote}Last line written:\n${partialTail}\nWrite ONLY the remaining part to conclude the answer cleanly.`,
     },
   ];
 }
@@ -400,7 +456,7 @@ export async function generateLocalReply(params: {
   let accumulatedThinking = '';
   let lastEmitAt = 0;
   let lastPhase: GenerationPhase = 'processing';
-  const maxContinuations = 4;
+  const maxContinuations = 3;
 
   const emitStream = (
     phase: GenerationPhase,
@@ -433,16 +489,31 @@ export async function generateLocalReply(params: {
     let rawStream = '';
     let passContent = '';
     let passThinking = '';
+    let loopDetected = false;
+
+    const guardLoop = (candidate: string): string => {
+      const loopAt = findRepetitionLoopStart(candidate);
+      if (loopAt !== -1) {
+        if (!loopDetected) {
+          loopDetected = true;
+          ctx.stopCompletion().catch(() => {});
+        }
+        return candidate.slice(0, loopAt).trimEnd();
+      }
+      return candidate;
+    };
 
     const handleToken = (data: TokenData) => {
+      if (loopDetected) return;
       if (typeof data.reasoning_content === 'string' && data.reasoning_content.length > 0) {
         passThinking = stripControlTokens(data.reasoning_content);
         if (typeof data.content === 'string') {
           passContent = stripControlTokens(data.content);
         }
-        const mergedContent = isContinuation
+        const rawMerged = isContinuation
           ? mergeContinuationText(accumulatedContent, passContent)
           : passContent;
+        const mergedContent = guardLoop(rawMerged);
         const mergedThinking = allowThinking ? passThinking : accumulatedThinking;
         const phase: GenerationPhase =
           mergedContent.length > accumulatedContent.length || (!isContinuation && mergedContent.length > 0)
@@ -461,9 +532,10 @@ export async function generateLocalReply(params: {
         const parsed = splitReasoningTags(data.content);
         passThinking = parsed.thinking || passThinking;
         passContent = parsed.content;
-        const mergedContent = isContinuation
+        const rawMerged = isContinuation
           ? mergeContinuationText(accumulatedContent, passContent)
           : passContent;
+        const mergedContent = guardLoop(rawMerged);
         const mergedThinking = allowThinking ? passThinking : accumulatedThinking;
         const inThink = !isContinuation && !parsed.content && parsed.thinking.length > 0;
         emitStream(
@@ -479,9 +551,10 @@ export async function generateLocalReply(params: {
       const parsed = splitReasoningTags(rawStream);
       passThinking = parsed.thinking;
       passContent = parsed.content;
-      const mergedContent = isContinuation
+      const rawMerged = isContinuation
         ? mergeContinuationText(accumulatedContent, passContent)
         : passContent;
+      const mergedContent = guardLoop(rawMerged);
       const mergedThinking = allowThinking ? passThinking : accumulatedThinking;
       const inThink = !isContinuation && !parsed.content && parsed.thinking.length > 0;
       emitStream(
@@ -497,7 +570,10 @@ export async function generateLocalReply(params: {
       n_predict: passPredict,
       temperature: cfg.temperature,
       top_p: cfg.topP,
-      penalty_repeat: 1.08,
+      penalty_last_n: 192,
+      penalty_repeat: isContinuation ? 1.22 : 1.15,
+      penalty_freq: isContinuation ? 0.25 : 0.18,
+      penalty_present: 0.15,
       stop: STOP_TOKENS,
     };
 
@@ -540,6 +616,7 @@ export async function generateLocalReply(params: {
       result,
       content: finalPassContent,
       thinking: allowThinking ? finalReasoning || parsedFinal.thinking : '',
+      loopDetected,
     };
   };
 
@@ -558,13 +635,24 @@ export async function generateLocalReply(params: {
           )
         : messages;
       const passPredict = isContinuation
-        ? Math.min(1024, Math.max(512, Math.floor(cfg.nCtx * 0.35)))
+        ? Math.min(900, Math.max(480, Math.floor(cfg.nCtx * 0.3)))
         : cfg.nPredict;
 
       if (isContinuation) {
+        if (forceCompact) {
+          emitStream(
+            'processing',
+            'Compacting context...',
+            accumulatedContent,
+            accumulatedThinking,
+            true,
+          );
+          await delay(900);
+          if (stopRequested) break;
+        }
         emitStream(
           'generating',
-          forceCompact ? 'Compacting & continuing...' : 'Continuing answer...',
+          'Continuing answer...',
           accumulatedContent,
           accumulatedThinking,
           true,
@@ -597,9 +685,11 @@ export async function generateLocalReply(params: {
 
       const prevLength = accumulatedContent.length;
       if (isContinuation) {
-        accumulatedContent = mergeContinuationText(accumulatedContent, outcome.content);
+        accumulatedContent = sanitizeRepeatedOutput(
+          mergeContinuationText(accumulatedContent, outcome.content),
+        );
       } else {
-        accumulatedContent = outcome.content;
+        accumulatedContent = sanitizeRepeatedOutput(outcome.content);
         accumulatedThinking = outcome.thinking;
       }
 
@@ -614,7 +704,10 @@ export async function generateLocalReply(params: {
         !result.stopped_word &&
         looksCutOff(accumulatedContent);
 
-      if (stopRequested || result.interrupted) {
+      if (stopRequested || outcome.loopDetected) {
+        break;
+      }
+      if (result.interrupted) {
         break;
       }
       if (!hitLimit && !abruptStop) {
@@ -634,7 +727,7 @@ export async function generateLocalReply(params: {
   }
 
   return {
-    content: accumulatedContent.trim(),
+    content: sanitizeRepeatedOutput(accumulatedContent).trim(),
     thinking: accumulatedThinking.trim(),
   };
 }
