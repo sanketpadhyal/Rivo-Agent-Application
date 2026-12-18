@@ -407,13 +407,14 @@ const styles = StyleSheet.create({
   },
   headerLogoBox: {
     width: 48,
-    height: 48,
+    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'visible',
   },
   headerLogoSize: {
-    width: 48,
-    height: 48,
+    width: 78,
+    height: 78,
   },
   backCircle: {
     width: 38,
