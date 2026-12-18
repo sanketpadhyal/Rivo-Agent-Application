@@ -1165,6 +1165,31 @@ export default function ChatPage({
                     },
                 ]}
             >
+                <View
+                    pointerEvents="none"
+                    style={[
+                        styles.headerFadeWrap,
+                        { height: insets.top + 82 },
+                    ]}
+                >
+                    <Svg
+                        width="100%"
+                        height="100%"
+                        preserveAspectRatio="none"
+                        viewBox="0 0 1 1"
+                        accessible={false}
+                    >
+                        <Defs>
+                            <LinearGradient id="header-top-fade" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <Stop offset="0%" stopColor={bg} stopOpacity="1" />
+                                <Stop offset="66%" stopColor={bg} stopOpacity="0.92" />
+                                <Stop offset="100%" stopColor={bg} stopOpacity="0" />
+                            </LinearGradient>
+                        </Defs>
+                        <Rect x={0} y={0} width={1} height={1} fill="url(#header-top-fade)" />
+                    </Svg>
+                </View>
+
                 <View style={styles.header}>
                     <View style={styles.headerLeft}>
                         <View style={!isDark ? styles.headerShadowWrap : undefined}>
@@ -2500,11 +2525,20 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 7,
     },
+    headerFadeWrap: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 8,
+    },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         minHeight: 44,
+        paddingBottom: 12,
+        zIndex: 12,
     },
     headerLeft: {
         flexDirection: 'row',
@@ -2658,7 +2692,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     messageListContent: {
-        paddingTop: 18,
+        paddingTop: 22,
         paddingBottom: 220,
         gap: 14,
     },
