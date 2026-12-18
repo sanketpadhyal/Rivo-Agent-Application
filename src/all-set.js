@@ -18,66 +18,76 @@ export default function AllSetScreen({ profile, isActive = true, onContinue }) {
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
 
-  const circleScale = useRef(new Animated.Value(0.5)).current;
+  const circleScale = useRef(new Animated.Value(0.6)).current;
   const circleOpacity = useRef(new Animated.Value(0)).current;
-  const ringScale = useRef(new Animated.Value(0.7)).current;
+  const ringScale = useRef(new Animated.Value(0.85)).current;
   const ringOpacity = useRef(new Animated.Value(0)).current;
   const checkOffset = useRef(new Animated.Value(CHECK_PATH_LENGTH)).current;
   const textOpacity = useRef(new Animated.Value(0)).current;
-  const textTranslateY = useRef(new Animated.Value(14)).current;
+  const textTranslateY = useRef(new Animated.Value(12)).current;
 
   useEffect(() => {
     if (!isActive) return;
 
-    circleScale.setValue(0.5);
+    circleScale.setValue(0.6);
     circleOpacity.setValue(0);
-    ringScale.setValue(0.7);
+    ringScale.setValue(0.85);
     ringOpacity.setValue(0);
     checkOffset.setValue(CHECK_PATH_LENGTH);
     textOpacity.setValue(0);
-    textTranslateY.setValue(14);
+    textTranslateY.setValue(12);
 
     Animated.sequence([
       Animated.parallel([
         Animated.timing(circleOpacity, {
           toValue: 1,
-          duration: 220,
+          duration: 200,
           useNativeDriver: true,
         }),
         Animated.spring(circleScale, {
           toValue: 1,
-          speed: 16,
-          bounciness: 10,
+          speed: 18,
+          bounciness: 9,
           useNativeDriver: true,
         }),
-        Animated.timing(ringOpacity, {
-          toValue: 1,
-          duration: 280,
-          useNativeDriver: true,
-        }),
-        Animated.spring(ringScale, {
-          toValue: 1,
-          speed: 12,
-          bounciness: 6,
-          useNativeDriver: true,
-        }),
+        Animated.sequence([
+          Animated.timing(ringOpacity, {
+            toValue: 0.45,
+            duration: 160,
+            useNativeDriver: true,
+          }),
+          Animated.parallel([
+            Animated.timing(ringScale, {
+              toValue: 1.38,
+              duration: 460,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }),
+            Animated.timing(ringOpacity, {
+              toValue: 0,
+              duration: 460,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }),
+          ]),
+        ]),
       ]),
       Animated.parallel([
         Animated.timing(checkOffset, {
           toValue: 0,
-          duration: 380,
+          duration: 340,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(textOpacity, {
           toValue: 1,
-          duration: 340,
+          duration: 300,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(textTranslateY, {
           toValue: 0,
-          duration: 360,
+          duration: 320,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
@@ -95,7 +105,7 @@ export default function AllSetScreen({ profile, isActive = true, onContinue }) {
   ]);
 
   const firstName = (profile?.name || '').trim().split(' ')[0];
-  const greenColor = isDark ? '#30D158' : '#34C759';
+  const greenColor = '#059669';
 
   return (
     <View
@@ -116,9 +126,7 @@ export default function AllSetScreen({ profile, isActive = true, onContinue }) {
             style={[
               styles.haloRing,
               {
-                backgroundColor: isDark
-                  ? 'rgba(48, 209, 88, 0.14)'
-                  : 'rgba(52, 199, 89, 0.14)',
+                borderColor: greenColor,
                 opacity: ringOpacity,
                 transform: [{ scale: ringScale }],
               },
@@ -134,12 +142,12 @@ export default function AllSetScreen({ profile, isActive = true, onContinue }) {
               },
             ]}
           >
-            <Svg width={52} height={52} viewBox="0 0 24 24">
+            <Svg width={44} height={44} viewBox="0 0 24 24">
               <AnimatedPath
                 d="M5 13l4 4L19 7"
                 fill="none"
                 stroke="#FFFFFF"
-                strokeWidth={2.8}
+                strokeWidth={3}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeDasharray={CHECK_PATH_LENGTH}
@@ -206,28 +214,31 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   badgeWrap: {
-    width: 132,
-    height: 132,
+    width: 112,
+    height: 112,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 26,
+    marginBottom: 22,
   },
   haloRing: {
     position: 'absolute',
-    width: 132,
-    height: 132,
-    borderRadius: 36,
+    width: 84,
+    height: 84,
+    borderRadius: 24,
     borderCurve: 'continuous',
+    borderWidth: 2.5,
   },
   greenCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 26,
+    width: 84,
+    height: 84,
+    borderRadius: 24,
     borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#34C759',
-    shadowOpacity: 0.3,
+    shadowColor: '#059669',
+    shadowOpacity: 0.35,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
     elevation: 6,
@@ -260,20 +271,20 @@ const styles = StyleSheet.create({
   continueButton: {
     height: 54,
     borderRadius: 999,
-    backgroundColor: '#34C759',
+    backgroundColor: '#059669',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#34C759',
-    shadowOpacity: 0.22,
+    shadowColor: '#059669',
+    shadowOpacity: 0.25,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 3,
   },
   continueButtonDark: {
-    backgroundColor: '#30D158',
-    shadowOpacity: 0.28,
+    backgroundColor: '#059669',
+    shadowOpacity: 0.3,
   },
   continueButtonText: {
     fontSize: 17,
