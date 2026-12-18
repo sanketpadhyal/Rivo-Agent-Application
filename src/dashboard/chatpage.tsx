@@ -140,6 +140,18 @@ export default function ChatPage({
   const inputRef = useRef<TextInput>(null);
   const menuOpenRef = useRef(menuOpen);
   const logoFloat = useRef(new Animated.Value(0)).current;
+  const enterAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!isActive) return;
+    enterAnim.setValue(0);
+    Animated.timing(enterAnim, {
+      toValue: 1,
+      duration: 380,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start();
+  }, [isActive, enterAnim]);
 
   useEffect(() => {
     menuOpenRef.current = menuOpen;
@@ -214,6 +226,10 @@ export default function ChatPage({
     inputRange: [0, 1],
     outputRange: [1, 1.045],
   });
+  const enterTranslateY = enterAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [44, 0],
+  });
 
   const hasText = input.trim().length > 0;
   const displayName = profile?.name || user?.displayName || 'Rivo User';
@@ -268,7 +284,16 @@ export default function ChatPage({
         },
       ]}
     >
-      <View style={styles.header}>
+      <Animated.View
+        style={[
+          styles.enterWrap,
+          {
+            opacity: enterAnim,
+            transform: [{ translateY: enterTranslateY }],
+          },
+        ]}
+      >
+        <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={!isDark ? styles.headerShadowWrap : undefined}>
             <TactilePillButton
@@ -488,6 +513,7 @@ export default function ChatPage({
           </View>
         </View>
       </View>
+      </Animated.View>
 
       <BottomSheet
         visible={menuOpen}
@@ -564,6 +590,9 @@ export default function ChatPage({
 
 const styles = StyleSheet.create({
   root: {
+    flex: 1,
+  },
+  enterWrap: {
     flex: 1,
   },
   pillPressableFill: {
