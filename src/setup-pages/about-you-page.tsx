@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Image,
   type ImageSourcePropType,
   Keyboard,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -11,6 +11,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import UniversalButton from '../universalbutton';
 import SetupShell, { type SetupPageProps } from './setup-shell';
 import { saveAboutYouDetails } from './user-profile';
 
@@ -33,6 +34,106 @@ const INTEREST_OPTIONS: readonly {
   },
   { label: 'Music', icon: require('../assets/interest-icons/music.png') },
 ];
+
+type InterestOption = (typeof INTEREST_OPTIONS)[number];
+
+function InterestChip({
+  topic,
+  selected,
+  isDark,
+  onPress,
+}: {
+  topic: InterestOption;
+  selected: boolean;
+  isDark: boolean;
+  onPress: () => void;
+}) {
+  const selectAnim = useRef(new Animated.Value(selected ? 1 : 0)).current;
+  const popAnim = useRef(new Animated.Value(1)).current;
+  const didMount = useRef(false);
+
+  useEffect(() => {
+    if (!didMount.current) {
+      didMount.current = true;
+      selectAnim.setValue(selected ? 1 : 0);
+      return;
+    }
+    Animated.parallel([
+      Animated.timing(selectAnim, {
+        toValue: selected ? 1 : 0,
+        duration: 200,
+        useNativeDriver: false,
+      }),
+      Animated.sequence([
+        Animated.spring(popAnim, {
+          toValue: selected ? 1.06 : 0.96,
+          speed: 45,
+          bounciness: 6,
+          useNativeDriver: true,
+        }),
+        Animated.spring(popAnim, {
+          toValue: 1,
+          speed: 32,
+          bounciness: 8,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start();
+  }, [selected, selectAnim, popAnim]);
+
+  const bgColor = selectAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [
+      isDark ? '#1B2B30' : '#F2F2F7',
+      isDark ? '#0A84FF' : '#007AFF',
+    ],
+  });
+
+  return (
+    <Animated.View style={{ transform: [{ scale: popAnim }] }}>
+      <UniversalButton
+        onPress={onPress}
+        pressedScale={0.93}
+        pressedOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+      >
+        <Animated.View style={[styles.chip, { backgroundColor: bgColor }]}>
+          {topic.icon ? (
+            <Image
+              source={topic.icon}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={styles.chipIcon}
+            />
+          ) : (
+            <View style={styles.scienceIconTile}>
+              <Svg width={13} height={13} viewBox="0 0 24 24">
+                <Path
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d={topic.fallbackPath}
+                />
+              </Svg>
+            </View>
+          )}
+          <Text
+            style={[
+              styles.chipText,
+              isDark && styles.chipTextDark,
+              selected && styles.chipTextSelected,
+            ]}
+          >
+            {topic.label}
+          </Text>
+        </Animated.View>
+      </UniversalButton>
+    </Animated.View>
+  );
+}
 
 export default function AboutYouPage(props: SetupPageProps) {
   const isDark = useColorScheme() === 'dark';
@@ -96,53 +197,15 @@ export default function AboutYouPage(props: SetupPageProps) {
             Pick topics you ask about most
           </Text>
           <View style={styles.chipsWrap}>
-            {INTEREST_OPTIONS.map((topic) => {
-              const selected = interests.includes(topic.label);
-              return (
-                <Pressable
-                  key={topic.label}
-                  onPress={() => toggleInterest(topic.label)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={[
-                    styles.chip,
-                    isDark && styles.chipDark,
-                    selected && (isDark ? styles.chipSelectedDark : styles.chipSelected),
-                  ]}
-                >
-                  {topic.icon ? (
-                    <Image
-                      source={topic.icon}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no"
-                      style={styles.chipIcon}
-                    />
-                  ) : (
-                    <View style={styles.scienceIconTile}>
-                      <Svg width={13} height={13} viewBox="0 0 24 24">
-                        <Path
-                          fill="none"
-                          stroke="#FFFFFF"
-                          strokeWidth={2.2}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d={topic.fallbackPath}
-                        />
-                      </Svg>
-                    </View>
-                  )}
-                  <Text
-                    style={[
-                      styles.chipText,
-                      isDark && styles.chipTextDark,
-                      selected && styles.chipTextSelected,
-                    ]}
-                  >
-                    {topic.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {INTEREST_OPTIONS.map((topic) => (
+              <InterestChip
+                key={topic.label}
+                topic={topic}
+                selected={interests.includes(topic.label)}
+                isDark={isDark}
+                onPress={() => toggleInterest(topic.label)}
+              />
+            ))}
           </View>
         </View>
       </View>
@@ -152,7 +215,7 @@ export default function AboutYouPage(props: SetupPageProps) {
 
 const styles = StyleSheet.create({
   sections: {
-    gap: 22,
+    gap: 26,
   },
   section: {
     gap: 2,
@@ -186,22 +249,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#6E6E73',
     marginTop: 2,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   chipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 9,
+    rowGap: 12,
+    columnGap: 11,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingLeft: 8,
-    paddingRight: 13,
-    paddingVertical: 7,
+    gap: 8,
+    paddingLeft: 10,
+    paddingRight: 15,
+    paddingVertical: 9,
     borderRadius: 999,
-    backgroundColor: '#F2F2F7',
   },
   chipIcon: {
     width: 22,
@@ -215,15 +278,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#0EA5E9',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  chipDark: {
-    backgroundColor: '#1B2B30',
-  },
-  chipSelected: {
-    backgroundColor: '#007AFF',
-  },
-  chipSelectedDark: {
-    backgroundColor: '#0A84FF',
   },
   chipText: {
     fontSize: 13.5,
