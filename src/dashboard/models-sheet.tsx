@@ -364,7 +364,6 @@ export default function ModelsSheet({
   const cardBg = isDark ? '#1E2024' : '#F4F5F7';
   const tileBg = isDark ? '#141518' : '#FFFFFF';
   const dividerColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
-  const accentBlue = isDark ? '#0A84FF' : '#007AFF';
 
   return (
     <BottomSheet
@@ -444,29 +443,6 @@ export default function ModelsSheet({
                         .join(' · ')}
                     </Text>
                   </View>
-
-                  {item.active ? (
-                    <View style={styles.activeCheckWrap}>
-                      <View
-                        style={[
-                          styles.activeDot,
-                          { backgroundColor: isDark ? '#30D158' : '#34C759' },
-                        ]}
-                      />
-                      <Text
-                        style={[
-                          styles.activeLabel,
-                          { color: isDark ? '#30D158' : '#248A3D' },
-                        ]}
-                      >
-                        {item.selectable ? 'Active' : 'Ready'}
-                      </Text>
-                    </View>
-                  ) : (
-                    <Text style={[styles.useLabel, { color: accentBlue }]}>
-                      Use
-                    </Text>
-                  )}
                 </Pressable>
 
                 {idx < entries.length - 1 ? (
@@ -610,24 +586,6 @@ const styles = StyleSheet.create({
   modelMeta: {
     fontSize: 12.5,
     marginTop: 2,
-  },
-  activeCheckWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  activeDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  activeLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  useLabel: {
-    fontSize: 13.5,
-    fontWeight: '500',
   },
   divider: {
     height: StyleSheet.hairlineWidth,
