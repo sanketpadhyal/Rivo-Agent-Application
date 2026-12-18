@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AllSetScreen from './src/all-set';
@@ -13,7 +13,7 @@ import {
   getNextPendingSetupIndex,
   syncUserProfileFromAuth,
 } from './src/setup-pages/user-profile';
-import UniversalLoader from './src/universal-loader';
+import SplashScreen from './src/splash-screen';
 
 function RootNavigator() {
   const isDark = useColorScheme() === 'dark';
@@ -51,20 +51,7 @@ function RootNavigator() {
   }, []);
 
   if (initializing) {
-    return (
-      <View
-        style={[
-          styles.container,
-          { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
-        ]}
-      >
-        <UniversalLoader
-          size="large"
-          color={isDark ? '#0A84FF' : '#007AFF'}
-          label="Loading Rivo"
-        />
-      </View>
-    );
+    return <SplashScreen />;
   }
 
   const mainScreens = ['auth', 'setup', 'allset', 'home'];
@@ -137,11 +124,3 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
