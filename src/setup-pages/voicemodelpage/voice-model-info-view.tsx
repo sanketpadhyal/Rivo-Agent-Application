@@ -181,7 +181,7 @@ export default function VoiceModelInfoView({
               />
               <View style={styles.topHoleLogoWrap}>
                 <Image
-                  source={require('../../assets/rivo-logo.png')}
+                  source={require('../../assets/rivo.png')}
                   accessibilityLabel="Rivo"
                   style={styles.holeLogo}
                   resizeMode="contain"
