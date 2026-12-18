@@ -2532,9 +2532,9 @@ const styles = StyleSheet.create({
         gap: 9,
     },
     assistantLogo: {
-        width: 20,
-        height: 20,
-        borderRadius: 5,
+        width: 34,
+        height: 34,
+        marginLeft: -4,
     },
     shimmerText: {
         fontSize: 14,
