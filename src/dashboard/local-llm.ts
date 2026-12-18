@@ -223,28 +223,34 @@ function buildContextMessages(
 
 function splitReasoningTags(raw: string): { thinking: string; content: string } {
   const clean = stripControlTokens(raw);
+  const thoughts: string[] = [];
+  let remaining = clean;
   for (const [openRe, closeRe] of REASONING_PAIRS) {
-    const openMatch = openRe.exec(clean);
-    if (!openMatch) continue;
-    const openIdx = openMatch.index;
-    const openEnd = openIdx + openMatch[0].length;
-    const rest = clean.slice(openEnd);
-    const closeMatch = closeRe.exec(rest);
-    if (!closeMatch) {
-      return {
-        thinking: rest.trimStart(),
-        content: clean.slice(0, openIdx).trim(),
-      };
+    let safety = 0;
+    while (safety < 8) {
+      safety += 1;
+      const openMatch = openRe.exec(remaining);
+      if (!openMatch) break;
+      const openIdx = openMatch.index;
+      const openEnd = openIdx + openMatch[0].length;
+      const rest = remaining.slice(openEnd);
+      const closeMatch = closeRe.exec(rest);
+      if (!closeMatch) {
+        const tailThought = rest.trim();
+        if (tailThought) thoughts.push(tailThought);
+        remaining = remaining.slice(0, openIdx).trimEnd();
+        break;
+      }
+      const thought = rest.slice(0, closeMatch.index).trim();
+      if (thought) thoughts.push(thought);
+      remaining = `${remaining.slice(0, openIdx)}${rest.slice(closeMatch.index + closeMatch[0].length)}`;
     }
-    const thinking = rest.slice(0, closeMatch.index).trim();
-    const before = clean.slice(0, openIdx);
-    const after = rest.slice(closeMatch.index + closeMatch[0].length);
-    return {
-      thinking,
-      content: `${before}${after}`.trimStart(),
-    };
+    remaining = remaining.replace(new RegExp(closeRe.source, 'gi'), '');
   }
-  return { thinking: '', content: clean };
+  return {
+    thinking: thoughts.join('\n\n').trim(),
+    content: remaining.trimStart(),
+  };
 }
 
 export async function getModelFilePath(modelId: string): Promise<string | null> {
@@ -384,6 +390,18 @@ function buildCompactContinuationMessages(
   accumulatedContent: string,
   compact: boolean,
 ): RNLlamaOAICompatibleMessage[] {
+  if (accumulatedContent.trim().length < 20) {
+    return [
+      {
+        role: 'system',
+        content: `${systemPrompt} Give ONLY the final clear, step-by-step answer directly. Do NOT output <think> tags or ramble.`,
+      },
+      {
+        role: 'user',
+        content: userPrompt.slice(0, 600),
+      },
+    ];
+  }
   const tailChars = compact ? 280 : 480;
   const partialTail = accumulatedContent.slice(-tailChars);
   const promptSnippet = compact ? userPrompt.slice(0, 260) : userPrompt.slice(0, 600);
