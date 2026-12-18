@@ -1998,26 +1998,35 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                             styles.toolUsedPill,
                             {
                                 backgroundColor: isDark
-                                    ? 'rgba(0, 136, 255, 0.14)'
-                                    : 'rgba(0, 136, 255, 0.1)',
+                                    ? 'rgba(255, 255, 255, 0.06)'
+                                    : 'rgba(15, 23, 42, 0.045)',
+                                borderColor: isDark
+                                    ? 'rgba(255, 255, 255, 0.12)'
+                                    : 'rgba(15, 23, 42, 0.1)',
                             },
                         ]}
                     >
-                        <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
-                            <Path
-                                d={
-                                    msg.toolUsed.kind === 'image'
-                                        ? 'M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21'
-                                        : 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6'
-                                }
-                                fill="none"
-                                stroke="#0088FF"
-                                strokeWidth={2}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
+                        {msg.toolUsed.kind === 'image' ? (
+                            <Image
+                                source={HF_LOGO}
+                                style={styles.toolUsedIcon}
+                                resizeMode="contain"
                             />
-                        </Svg>
-                        <Text style={styles.toolUsedText}>{msg.toolUsed.name}</Text>
+                        ) : (
+                            <Svg width={13} height={13} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"
+                                    fill="none"
+                                    stroke="#0088FF"
+                                    strokeWidth={2}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </Svg>
+                        )}
+                        <Text style={[styles.toolUsedText, { color: textPrimary }]}>
+                            {msg.toolUsed.name}
+                        </Text>
                     </View>
                 ) : null}
             </View>
@@ -5689,14 +5698,19 @@ const styles = StyleSheet.create({
     toolUsedPill: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 5,
+        gap: 6,
         borderRadius: 999,
-        paddingHorizontal: 9,
-        paddingVertical: 3,
+        borderWidth: StyleSheet.hairlineWidth,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+    },
+    toolUsedIcon: {
+        width: 14,
+        height: 14,
+        borderRadius: 3,
     },
     toolUsedText: {
-        color: '#0088FF',
-        fontSize: 11.5,
+        fontSize: 12,
         fontWeight: '600',
     },
     userAttachRow: {
