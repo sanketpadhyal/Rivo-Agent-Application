@@ -484,7 +484,7 @@ export async function generateLocalReply(params: {
       },
       {
         role: 'user',
-        content: `${lastText}\n\nIMPORTANT: Output ONLY :::quiz blocks (one block per question). Every block must have Q:, A), B), C), D), Answer: (one letter), Explanation:, and end with :::.`,
+        content: `${lastText}\n\nIMPORTANT: Output ONLY :::quiz blocks (one block per question). Each block must contain ONLY: Q:, A), B), C), D) (4 short choices, no duplicate letters, no Correct/Incorrect notes), Answer: (one letter), Explanation: (one short line), and end with :::.`,
       },
     ];
   }

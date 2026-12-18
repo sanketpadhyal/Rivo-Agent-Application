@@ -316,6 +316,7 @@ type FormattedBlock =
 function parseQuizLines(rawLines: string[], quizIndex: number): Extract<FormattedBlock, { type: 'quiz' }> | null {
     let question = '';
     const options: QuizOption[] = [];
+    const seenLabels = new Set<string>();
     let answer: string | undefined;
     let explanation = '';
 
@@ -325,14 +326,6 @@ function parseQuizLines(rawLines: string[], quizIndex: number): Extract<Formatte
         const qMatch = line.match(/^(?:\*{0,2}(?:Q\d*|Question\s*\d*)\s*[:.)]\*{0,2}\s*)(.+)$/i);
         if (qMatch && !question) {
             question = qMatch[1].replace(/\*\*$/g, '').trim();
-            continue;
-        }
-        const optMatch = line.match(/^(?:[-*]\s*)?\*{0,2}\(?([A-D])\)?[\).:\-]\*{0,2}\s+(.+)$/i);
-        if (optMatch) {
-            options.push({
-                label: optMatch[1].toUpperCase(),
-                text: optMatch[2].trim(),
-            });
             continue;
         }
         const ansMatch = line.match(/^(?:\*{0,2}(?:Correct\s+)?Answer\s*[:\-]\*{0,2}\s*)\(?([A-D])\)?\b/i);
@@ -345,9 +338,26 @@ function parseQuizLines(rawLines: string[], quizIndex: number): Extract<Formatte
             explanation = expMatch[1].trim();
             continue;
         }
+        const optMatch = line.match(/^(?:[-*]\s*)?\*{0,2}\(?([A-D])\)?[\).:\-]\*{0,2}\s+(.+)$/i);
+        if (optMatch && !answer && options.length < 4) {
+            const label = optMatch[1].toUpperCase();
+            const optText = optMatch[2].trim();
+            if (
+                !seenLabels.has(label) &&
+                !/^(?:correct|incorrect)\b/i.test(optText) &&
+                !/^\d+$/.test(optText)
+            ) {
+                seenLabels.add(label);
+                options.push({
+                    label,
+                    text: optText,
+                });
+            }
+            continue;
+        }
         if (!question && options.length === 0) {
             question = line.replace(/^\d+[.)]\s*/, '').replace(/^\*\*|\*\*$/g, '').trim();
-        } else if (explanation) {
+        } else if (explanation && !/^A\)|^B\)|^C\)|^D\)/i.test(line)) {
             explanation = `${explanation} ${line}`.trim();
         }
     }
@@ -999,7 +1009,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
             </Text>
 
             <View style={styles.quizOptionsWrap}>
-                {current.options.map((opt) => {
+                {current.options.map((opt, optIdx) => {
                     const isPicked = selected === opt.label;
                     const isRight = current.answer === opt.label;
                     const showRight = isAnswered && isRight;
@@ -1034,7 +1044,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
 
                     return (
                         <Pressable
-                            key={opt.label}
+                            key={`${safeIdx}-${opt.label}-${optIdx}`}
                             onPress={() => handlePick(opt.label)}
                             android_ripple={{
                                 color: isDark
