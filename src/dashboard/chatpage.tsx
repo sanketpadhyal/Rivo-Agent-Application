@@ -10,6 +10,7 @@ import {
     Image,
     type ImageSourcePropType,
     Keyboard,
+    PanResponder,
     Platform,
     Pressable,
     ScrollView,
@@ -158,7 +159,6 @@ export default function ChatPage({
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [keyboardOverlap, setKeyboardOverlap] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
-    const [drawerMounted, setDrawerMounted] = useState(false);
     const [drawerSearch, setDrawerSearch] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
     const [modelsOpen, setModelsOpen] = useState(false);
@@ -179,6 +179,8 @@ export default function ChatPage({
     const sendMorph = useRef(new Animated.Value(0)).current;
     const dropdownAnim = useRef(new Animated.Value(0)).current;
     const drawerAnim = useRef(new Animated.Value(0)).current;
+    const menuOpenRef = useRef(false);
+    const drawerWidthRef = useRef(Math.min(316, Math.round(Dimensions.get('window').width * 0.8)));
 
     const loadChatModels = useCallback(async () => {
         try {
@@ -241,38 +243,67 @@ export default function ChatPage({
         return () => clearTimeout(timer);
     }, [isActive, menuOpen, accountOpen, modelsOpen, modelDropdownOpen, activeDownloader]);
 
-    useEffect(() => {
-        if (menuOpen) {
-            setDrawerMounted(true);
-            setDrawerSearch('');
-            Animated.timing(drawerAnim, {
-                toValue: 1,
-                duration: 260,
-                easing: Easing.out(Easing.cubic),
-                useNativeDriver: true,
-            }).start();
-        } else if (drawerMounted) {
-            Animated.timing(drawerAnim, {
-                toValue: 0,
-                duration: 220,
-                easing: Easing.inOut(Easing.cubic),
-                useNativeDriver: true,
-            }).start(({ finished }) => {
-                if (finished) {
-                    setDrawerMounted(false);
-                }
-            });
+    const animateDrawer = useCallback((open: boolean) => {
+        menuOpenRef.current = open;
+        setMenuOpen(open);
+        if (open) {
+            Keyboard.dismiss();
+            setModelDropdownOpen(false);
         }
-    }, [menuOpen, drawerMounted, drawerAnim]);
+        Animated.spring(drawerAnim, {
+            toValue: open ? 1 : 0,
+            tension: 88,
+            friction: 13,
+            overshootClamping: true,
+            useNativeDriver: true,
+        }).start();
+    }, [drawerAnim]);
+
+    const drawerPanResponder = useRef(
+        PanResponder.create({
+            onMoveShouldSetPanResponder: (_evt, g) => {
+                if (modalOpenRef.current && !menuOpenRef.current) return false;
+                if (!menuOpenRef.current) {
+                    return g.dx > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4;
+                }
+                return g.dx < -10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3;
+            },
+            onPanResponderGrant: () => {
+                drawerAnim.stopAnimation();
+                Keyboard.dismiss();
+            },
+            onPanResponderMove: (_evt, g) => {
+                const width = drawerWidthRef.current || 300;
+                const base = menuOpenRef.current ? 1 : 0;
+                const next = Math.max(0, Math.min(1, base + g.dx / width));
+                drawerAnim.setValue(next);
+            },
+            onPanResponderRelease: (_evt, g) => {
+                const width = drawerWidthRef.current || 300;
+                const base = menuOpenRef.current ? 1 : 0;
+                const progress = Math.max(0, Math.min(1, base + g.dx / width));
+                const shouldOpen = menuOpenRef.current
+                    ? progress >= 0.72 && g.vx > -0.35
+                    : progress > 0.24 || g.vx > 0.35;
+                animateDrawer(shouldOpen);
+            },
+            onPanResponderTerminate: (_evt, g) => {
+                const width = drawerWidthRef.current || 300;
+                const base = menuOpenRef.current ? 1 : 0;
+                const progress = Math.max(0, Math.min(1, base + g.dx / width));
+                animateDrawer(progress >= 0.5);
+            },
+        }),
+    ).current;
 
     useEffect(() => {
         if (Platform.OS !== 'android' || !menuOpen) return undefined;
         const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-            setMenuOpen(false);
+            animateDrawer(false);
             return true;
         });
         return () => sub.remove();
-    }, [menuOpen]);
+    }, [menuOpen, animateDrawer]);
 
     useEffect(() => {
         if (!modelDropdownOpen) return undefined;
@@ -430,7 +461,7 @@ export default function ChatPage({
         try {
             await onSignOut();
             setAccountOpen(false);
-            setMenuOpen(false);
+            animateDrawer(false);
         } finally {
             setSigningOut(false);
         }
@@ -466,6 +497,7 @@ export default function ChatPage({
 
     const screenWidth = Dimensions.get('window').width;
     const drawerWidth = Math.min(316, Math.round(screenWidth * 0.8));
+    drawerWidthRef.current = drawerWidth;
     const mainTranslateX = drawerAnim.interpolate({
         inputRange: [0, 1],
         outputRange: [0, drawerWidth],
@@ -502,6 +534,7 @@ export default function ChatPage({
     return (
         <View
             ref={containerRef}
+            {...drawerPanResponder.panHandlers}
             style={[
                 styles.root,
                 { backgroundColor: bg },
@@ -524,11 +557,7 @@ export default function ChatPage({
                     <View style={styles.headerLeft}>
                         <View style={!isDark ? styles.headerShadowWrap : undefined}>
                             <TactilePillButton
-                                onPress={() => {
-                                    Keyboard.dismiss();
-                                    setModelDropdownOpen(false);
-                                    setMenuOpen(true);
-                                }}
+                                onPress={() => animateDrawer(true)}
                                 accessibilityLabel="Menu"
                                 isDark={isDark}
                                 radius={22}
@@ -825,38 +854,37 @@ export default function ChatPage({
                 </View>
             </Animated.View>
 
-            {drawerMounted ? (
-                <>
-                    <Animated.View
-                        pointerEvents={menuOpen ? 'auto' : 'none'}
-                        style={[
-                            styles.drawerDimOverlay,
-                            {
-                                opacity: drawerDimOpacity,
-                                transform: [{ translateX: mainTranslateX }],
-                            },
-                        ]}
-                    >
-                        <Pressable
-                            style={styles.drawerDimTap}
-                            onPress={() => setMenuOpen(false)}
-                            accessibilityLabel="Close menu"
-                        />
-                    </Animated.View>
+            <Animated.View
+                pointerEvents={menuOpen ? 'auto' : 'none'}
+                style={[
+                    styles.drawerDimOverlay,
+                    {
+                        opacity: drawerDimOpacity,
+                        transform: [{ translateX: mainTranslateX }],
+                    },
+                ]}
+            >
+                <Pressable
+                    style={styles.drawerDimTap}
+                    onPress={() => animateDrawer(false)}
+                    accessibilityLabel="Close menu"
+                />
+            </Animated.View>
 
-                    <Animated.View
-                        style={[
-                            styles.drawerPanel,
-                            {
-                                width: drawerWidth,
-                                backgroundColor: drawerBg,
-                                paddingTop: insets.top + 10,
-                                paddingBottom: insets.bottom + 14,
-                                paddingLeft: insets.left,
-                                transform: [{ translateX: drawerTranslateX }],
-                            },
-                        ]}
-                    >
+            <Animated.View
+                pointerEvents={menuOpen ? 'auto' : 'none'}
+                style={[
+                    styles.drawerPanel,
+                    {
+                        width: drawerWidth,
+                        backgroundColor: drawerBg,
+                        paddingTop: insets.top + 10,
+                        paddingBottom: insets.bottom + 14,
+                        paddingLeft: insets.left,
+                        transform: [{ translateX: drawerTranslateX }],
+                    },
+                ]}
+            >
                         <View style={styles.drawerTopRow}>
                             <View
                                 style={[
@@ -888,7 +916,7 @@ export default function ChatPage({
                                 <TactilePillButton
                                     onPress={() => {
                                         setMessages([]);
-                                        setMenuOpen(false);
+                                        animateDrawer(false);
                                     }}
                                     accessibilityLabel="Private chat"
                                     isDark={isDark}
@@ -921,7 +949,7 @@ export default function ChatPage({
                             <Pressable
                                 onPress={() => {
                                     setMessages([]);
-                                    setMenuOpen(false);
+                                    animateDrawer(false);
                                 }}
                                 android_ripple={{
                                     color: isDark
@@ -946,7 +974,7 @@ export default function ChatPage({
                             </Pressable>
 
                             <Pressable
-                                onPress={() => setMenuOpen(false)}
+                                onPress={() => animateDrawer(false)}
                                 android_ripple={{
                                     color: isDark
                                         ? 'rgba(255, 255, 255, 0.07)'
@@ -981,7 +1009,7 @@ export default function ChatPage({
                             </Pressable>
 
                             <Pressable
-                                onPress={() => setMenuOpen(false)}
+                                onPress={() => animateDrawer(false)}
                                 android_ripple={{
                                     color: isDark
                                         ? 'rgba(255, 255, 255, 0.07)'
@@ -1005,7 +1033,7 @@ export default function ChatPage({
                             </Pressable>
 
                             <Pressable
-                                onPress={() => setMenuOpen(false)}
+                                onPress={() => animateDrawer(false)}
                                 android_ripple={{
                                     color: isDark
                                         ? 'rgba(255, 255, 255, 0.07)'
@@ -1039,7 +1067,7 @@ export default function ChatPage({
 
                             <Pressable
                                 onPress={() => {
-                                    setMenuOpen(false);
+                                    animateDrawer(false);
                                     setModelsOpen(true);
                                 }}
                                 android_ripple={{
@@ -1071,7 +1099,7 @@ export default function ChatPage({
                             {filteredDrawerChats.map((title, idx) => (
                                 <Pressable
                                     key={`${title}-${idx}`}
-                                    onPress={() => setMenuOpen(false)}
+                                    onPress={() => animateDrawer(false)}
                                     android_ripple={{
                                         color: isDark
                                             ? 'rgba(255, 255, 255, 0.07)'
@@ -1092,7 +1120,7 @@ export default function ChatPage({
                         <View style={styles.drawerFooter}>
                             <Pressable
                                 onPress={() => {
-                                    setMenuOpen(false);
+                                    animateDrawer(false);
                                     setAccountOpen(true);
                                 }}
                                 android_ripple={{
@@ -1122,7 +1150,7 @@ export default function ChatPage({
                             <View style={styles.drawerFooterActions}>
                                 <View style={!isDark ? styles.headerShadowWrap : undefined}>
                                     <TactilePillButton
-                                        onPress={() => setMenuOpen(false)}
+                                        onPress={() => animateDrawer(false)}
                                         accessibilityLabel="Notifications"
                                         isDark={isDark}
                                         radius={22}
@@ -1148,7 +1176,7 @@ export default function ChatPage({
                                 <View style={!isDark ? styles.headerShadowWrap : undefined}>
                                     <TactilePillButton
                                         onPress={() => {
-                                            setMenuOpen(false);
+                                            animateDrawer(false);
                                             setAccountOpen(true);
                                         }}
                                         accessibilityLabel="Settings"
@@ -1174,8 +1202,6 @@ export default function ChatPage({
                             </View>
                         </View>
                     </Animated.View>
-                </>
-            ) : null}
 
             {modelDropdownOpen ? (
                 <View style={styles.modelDropdownOverlay} pointerEvents="box-none">
