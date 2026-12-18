@@ -16,6 +16,7 @@ import type { LocalUserProfile } from './user-profile';
 
 export interface SetupPageProps {
   profile: LocalUserProfile;
+  isActive?: boolean;
   onNext: () => void;
   onBack?: () => void;
   onSkip?: () => void;
@@ -135,6 +136,7 @@ export default function SetupShell({
   ctaLabel,
   nextDisabled = false,
   showPlaceholder = true,
+  isActive = true,
   onNext,
   onBack,
   onSkip,
@@ -145,6 +147,9 @@ export default function SetupShell({
   const [showBlurredLayer, setShowBlurredLayer] = useState(true);
 
   useEffect(() => {
+    if (!isActive) return;
+    focusAnim.setValue(0);
+    setShowBlurredLayer(true);
     Animated.timing(focusAnim, {
       toValue: 1,
       duration: 520,
@@ -153,7 +158,7 @@ export default function SetupShell({
     }).start(({ finished }) => {
       if (finished) setShowBlurredLayer(false);
     });
-  }, [focusAnim]);
+  }, [isActive, focusAnim]);
 
   const logoScale = focusAnim.interpolate({
     inputRange: [0, 1],

@@ -93,6 +93,7 @@ export default function SetupFlow({ profile: initialProfile, onComplete }) {
       renderPage={(PageComponent, index) => (
         <PageComponent
           profile={profile}
+          isActive={index === activeIndex}
           onNext={() => advance('done')}
           onSkip={PageComponent === ChatModelPage ? () => advance('skipped') : undefined}
           onBack={index > 0 ? handleBack : undefined}

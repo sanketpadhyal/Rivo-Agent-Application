@@ -57,6 +57,7 @@ const ICON_SIZE = 72;
 const TARGET_SCALE = 0.56;
 
 export default function ChatModelPage({
+    isActive = true,
     onNext,
     onBack,
     onSkip,
@@ -96,6 +97,9 @@ export default function ChatModelPage({
     }, [stageAnim]);
 
     useEffect(() => {
+        if (!isActive) return;
+        focusAnim.setValue(0);
+        setShowBlurredLayer(true);
         Animated.timing(focusAnim, {
             toValue: 1,
             duration: 520,
@@ -104,7 +108,7 @@ export default function ChatModelPage({
         }).start(({ finished }) => {
             if (finished) setShowBlurredLayer(false);
         });
-    }, [focusAnim]);
+    }, [isActive, focusAnim]);
 
     const openDownload = useCallback(() => {
         setShowDownload(true);

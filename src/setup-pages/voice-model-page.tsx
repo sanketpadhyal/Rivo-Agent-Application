@@ -52,6 +52,7 @@ const ICON_SIZE = 72;
 const TARGET_SCALE = 0.56;
 
 export default function VoiceModelPage({
+    isActive = true,
     onNext,
     onBack,
     onSkip,
@@ -91,6 +92,9 @@ export default function VoiceModelPage({
     }, [stageAnim]);
 
     useEffect(() => {
+        if (!isActive) return;
+        focusAnim.setValue(0);
+        setShowBlurredLayer(true);
         Animated.timing(focusAnim, {
             toValue: 1,
             duration: 520,
@@ -99,7 +103,7 @@ export default function VoiceModelPage({
         }).start(({ finished }) => {
             if (finished) setShowBlurredLayer(false);
         });
-    }, [focusAnim]);
+    }, [isActive, focusAnim]);
 
     const openDownload = useCallback(() => {
         setShowDownload(true);

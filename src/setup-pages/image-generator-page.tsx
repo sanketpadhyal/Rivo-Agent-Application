@@ -24,6 +24,7 @@ import {
     type SetupPageProps,
 } from './setup-shell';
 
+const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
 const ICON_SIZE = 72;
 const TARGET_SCALE = 0.56;
 
@@ -56,6 +57,7 @@ function ImageGenSquircleIcon() {
 }
 
 export default function ImageGeneratorPage({
+    isActive = true,
     onNext,
     onBack,
     onSkip,
@@ -65,8 +67,10 @@ export default function ImageGeneratorPage({
     const { width } = useWindowDimensions();
     const [showDownload, setShowDownload] = useState(false);
     const [hasInstalledModel, setHasInstalledModel] = useState(false);
+    const [showBlurredLayer, setShowBlurredLayer] = useState(SUPPORTS_BLUR);
 
     const focusAnim = useRef(new Animated.Value(0)).current;
+    const blurAnim = useRef(new Animated.Value(0)).current;
     const stageAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
@@ -90,13 +94,28 @@ export default function ImageGeneratorPage({
     }, [stageAnim]);
 
     useEffect(() => {
+        if (!isActive) return;
+        focusAnim.setValue(0);
         Animated.timing(focusAnim, {
             toValue: 1,
             duration: 520,
             easing: Easing.bezier(0.22, 1, 0.36, 1),
             useNativeDriver: true,
         }).start();
-    }, [focusAnim]);
+
+        if (SUPPORTS_BLUR) {
+            blurAnim.setValue(0);
+            setShowBlurredLayer(true);
+            Animated.timing(blurAnim, {
+                toValue: 1,
+                duration: 520,
+                easing: Easing.bezier(0.22, 1, 0.36, 1),
+                useNativeDriver: false,
+            }).start(({ finished }) => {
+                if (finished) setShowBlurredLayer(false);
+            });
+        }
+    }, [isActive, focusAnim, blurAnim]);
 
     const openDownload = useCallback(() => {
         setShowDownload(true);
@@ -138,7 +157,11 @@ export default function ImageGeneratorPage({
     const sharpOpacity = focusAnim;
     const iconScale = focusAnim.interpolate({
         inputRange: [0, 1],
-        outputRange: [0.92, 1],
+        outputRange: [1.18, 1],
+    });
+    const iconBlurRadius = blurAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [18, 0],
     });
 
     const headerTop = insets.top + 12;
@@ -271,7 +294,15 @@ export default function ImageGeneratorPage({
                     },
                 ]}
             >
-                <ImageGenSquircleIcon />
+                <Animated.View
+                    style={
+                        showBlurredLayer && SUPPORTS_BLUR
+                            ? { filter: [{ blur: iconBlurRadius }] }
+                            : undefined
+                    }
+                >
+                    <ImageGenSquircleIcon />
+                </Animated.View>
             </Animated.View>
 
             <Animated.View
