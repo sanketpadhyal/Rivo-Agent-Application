@@ -315,21 +315,7 @@ export default function ModelsSheet({
       visible={visible}
       onClose={onClose}
       header={
-        <View style={styles.sheetHeaderRow}>
-          <Text style={[styles.sheetTitle, { color: textPrimary }]}>Models</Text>
-          {entries.length > 0 ? (
-            <View
-              style={[
-                styles.summaryPill,
-                { backgroundColor: isDark ? '#1F2023' : '#F2F2F7' },
-              ]}
-            >
-              <Text style={[styles.summaryText, { color: mutedColor }]}>
-                {entries.length} installed · {formatBytes(totalBytes)}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        <Text style={[styles.sheetTitle, { color: textPrimary }]}>Models</Text>
       }
     >
       <ScrollView
@@ -337,6 +323,20 @@ export default function ModelsSheet({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {entries.length > 0 && !loading ? (
+          <View style={styles.summaryRow}>
+            <View
+              style={[
+                styles.summaryPill,
+                { backgroundColor: isDark ? '#1B2528' : '#F2F2F7' },
+              ]}
+            >
+              <Text style={[styles.summaryText, { color: mutedColor }]}>
+                {entries.length} installed · {formatBytes(totalBytes)} on device
+              </Text>
+            </View>
+          </View>
+        ) : null}
         {loading ? (
           <View style={styles.loaderWrap}>
             <UniversalLoader size="small" color={isDark ? '#0A84FF' : '#007AFF'} />
@@ -519,21 +519,18 @@ export default function ModelsSheet({
 }
 
 const styles = StyleSheet.create({
-  sheetHeaderRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingRight: 8,
-  },
   sheetTitle: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '600',
     letterSpacing: -0.3,
   },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   summaryPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
   },
   summaryText: {
