@@ -1142,48 +1142,41 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
 }) {
     const [expanded, setExpanded] = useState(false);
     const cleanSummary = summary.replace(/^>\s*\[!NOTE\]\s*Context (?:auto-)?compacted\s*\n?/i, '').trim();
-    const lineColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.1)';
-    const pillBg = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.05)';
+    const lineColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
+    const accent = '#10B981';
 
     return (
         <View style={styles.compactWrap}>
-            <View style={styles.compactRow}>
+            <Pressable
+                onPress={() => {
+                    triggerHaptic('tap');
+                    setExpanded((prev) => !prev);
+                }}
+                hitSlop={6}
+                style={styles.compactRow}
+            >
                 <View style={[styles.compactLine, { backgroundColor: lineColor }]} />
-                <Pressable
-                    onPress={() => {
-                        triggerHaptic('tap');
-                        setExpanded((prev) => !prev);
-                    }}
-                    hitSlop={6}
-                    style={[
-                        styles.compactPill,
-                        { backgroundColor: pillBg, borderColor: lineColor },
-                    ]}
-                >
-                    <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
-                        <Path
-                            d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"
-                            fill="none"
-                            stroke={mutedColor}
-                            strokeWidth={2}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        />
-                    </Svg>
+                <View style={styles.compactLabelRow}>
+                    <View style={[styles.compactDot, { backgroundColor: accent }]} />
                     <Text style={[styles.compactPillText, { color: mutedColor }]}>
-                        Context compacted
+                        {expanded ? 'Hide summary' : 'Context compacted'}
                     </Text>
-                </Pressable>
+                </View>
                 <View style={[styles.compactLine, { backgroundColor: lineColor }]} />
-            </View>
+            </Pressable>
             {expanded && cleanSummary ? (
                 <View
                     style={[
                         styles.compactSummaryCard,
-                        { backgroundColor: pillBg, borderColor: lineColor },
+                        {
+                            borderLeftColor: accent,
+                            backgroundColor: isDark
+                                ? 'rgba(16, 185, 129, 0.06)'
+                                : 'rgba(16, 185, 129, 0.05)',
+                        },
                     ]}
                 >
-                    <Text style={[styles.compactSummaryText, { color: mutedColor }]}>
+                    <Text style={[styles.compactSummaryText, { color: isDark ? '#D1D5DB' : '#374151' }]}>
                         {cleanSummary}
                     </Text>
                 </View>
@@ -4442,25 +4435,26 @@ const styles = StyleSheet.create({
         flex: 1,
         height: StyleSheet.hairlineWidth,
     },
-    compactPill: {
+    compactLabelRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        paddingHorizontal: 12,
-        paddingVertical: 5,
-        borderRadius: 999,
-        borderWidth: StyleSheet.hairlineWidth,
+    },
+    compactDot: {
+        width: 5.5,
+        height: 5.5,
+        borderRadius: 3,
     },
     compactPillText: {
         fontSize: 12,
         fontWeight: '500',
-        letterSpacing: -0.1,
+        letterSpacing: 0.1,
     },
     compactSummaryCard: {
-        borderRadius: 10,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderLeftWidth: 2,
+        borderRadius: 6,
         paddingHorizontal: 12,
-        paddingVertical: 9,
+        paddingVertical: 8,
     },
     compactSummaryText: {
         fontSize: 13,
