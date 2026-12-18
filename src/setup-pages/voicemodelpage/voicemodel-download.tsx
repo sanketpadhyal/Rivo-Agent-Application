@@ -51,8 +51,8 @@ export interface VoiceModelItem {
     logo: ReturnType<typeof require>;
 }
 
-type VoiceProviderKey = 'whisper' | 'moonshine' | 'parakeet' | 'kokoro' | 'huggingface';
-type FilterKey = 'all' | 'recommended' | 'streaming' | 'tts' | VoiceProviderKey;
+type VoiceProviderKey = 'kokoro' | 'outetts' | 'qwen' | 'orpheus' | 'huggingface';
+type FilterKey = 'all' | 'recommended' | VoiceProviderKey;
 
 interface HfFetchedItem {
     id: string;
@@ -76,21 +76,24 @@ const PROVIDER_FILTERS: {
 }[] = [
         { key: 'all', label: 'All' },
         { key: 'recommended', label: 'Recommended' },
-        { key: 'streaming', label: 'Live STT' },
-        { key: 'tts', label: 'Voice TTS' },
         {
-            key: 'whisper',
-            label: 'Whisper',
-            logo: require('../../assets/setup-icons/voice-model.png'),
-        },
-        {
-            key: 'moonshine',
-            label: 'Moonshine',
+            key: 'kokoro',
+            label: 'Kokoro',
             logo: require('../../assets/hugging-face.png'),
         },
         {
-            key: 'parakeet',
-            label: 'Parakeet',
+            key: 'outetts',
+            label: 'OuteTTS',
+            logo: require('../../assets/hugging-face.png'),
+        },
+        {
+            key: 'qwen',
+            label: 'Qwen3 TTS',
+            logo: require('../../assets/model-logos/qwen.png'),
+        },
+        {
+            key: 'orpheus',
+            label: 'Orpheus',
             logo: require('../../assets/hugging-face.png'),
         },
         {
@@ -102,171 +105,165 @@ const PROVIDER_FILTERS: {
 
 export const VOICE_MODELS: VoiceModelItem[] = [
     {
-        id: 'moonshine-tiny',
-        name: 'Moonshine Tiny',
-        company: 'Useful Sensors',
-        providerKey: 'moonshine',
-        params: '27M',
+        id: 'piper-en-us-lessac',
+        name: 'Piper US Lessac',
+        company: 'Piper',
+        providerKey: 'huggingface',
+        params: '60M',
         quant: 'F16',
-        size: '57 MB',
-        downloads: '240K',
-        summary: 'Ultra-fast edge speech recognition for any phone',
-        streaming: true,
+        size: '30 MB',
+        downloads: '420K',
+        summary: 'Ultra-lightweight instant English talk-back voice',
+        tts: true,
         recommended: true,
         logo: require('../../assets/hugging-face.png'),
     },
     {
         id: 'kokoro-82m',
-        name: 'Kokoro 82M TTS',
+        name: 'Kokoro 82M',
         company: 'Kokoro',
         providerKey: 'kokoro',
         params: '82M',
         quant: 'F32',
         size: '59 MB',
         downloads: '310K',
-        summary: 'Natural offline text-to-speech voice synthesis',
+        summary: 'Natural offline talk-back voice for any phone',
         tts: true,
         recommended: true,
         logo: require('../../assets/hugging-face.png'),
     },
     {
-        id: 'whisper-tiny',
-        name: 'Whisper Tiny',
-        company: 'OpenAI',
-        providerKey: 'whisper',
-        params: '39M',
-        quant: 'F16',
-        size: '76 MB',
-        downloads: '1.2M',
-        summary: 'Compact multilingual voice-to-text in 99 languages',
+        id: 'kokoro-82m-q8',
+        name: 'Kokoro 82M HQ',
+        company: 'Kokoro',
+        providerKey: 'kokoro',
+        params: '82M',
+        quant: 'Q8_0',
+        size: '135 MB',
+        downloads: '185K',
+        summary: 'Crisp studio-quality conversational voice synthesis',
+        tts: true,
         recommended: true,
         logo: require('../../assets/hugging-face.png'),
     },
     {
-        id: 'moonshine-base',
-        name: 'Moonshine Base',
-        company: 'Useful Sensors',
-        providerKey: 'moonshine',
-        params: '61M',
-        quant: 'F16',
-        size: '126 MB',
-        downloads: '190K',
-        summary: 'Accurate low-latency voice commands on mobile CPUs',
-        streaming: true,
+        id: 'vieneu-tts-0.3b',
+        name: 'VieNeu TTS 0.3B',
+        company: 'VieNeu',
+        providerKey: 'huggingface',
+        params: '0.3B',
+        quant: 'Q4_0',
+        size: '193 MB',
+        downloads: '271K',
+        summary: 'Fast lightweight voice synthesis for mobile calls',
+        tts: true,
         recommended: true,
         logo: require('../../assets/hugging-face.png'),
     },
     {
-        id: 'moonshine-streaming-small',
-        name: 'Moonshine Streaming Small',
-        company: 'Useful Sensors',
-        providerKey: 'moonshine',
-        params: '123M',
-        quant: 'F16',
-        size: '269 MB',
-        downloads: '110K',
-        summary: 'Real-time live streaming captions while speaking',
-        streaming: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'whisper-small',
-        name: 'Whisper Small',
-        company: 'OpenAI',
-        providerKey: 'whisper',
-        params: '244M',
-        quant: 'F16',
-        size: '470 MB',
-        downloads: '940K',
-        summary: 'Balanced accuracy & punctuation for everyday dictation',
+        id: 'outetts-1.0-0.6b',
+        name: 'OuteTTS 1.0 0.6B',
+        company: 'OuteAI',
+        providerKey: 'outetts',
+        params: '0.6B',
+        quant: 'Q4_K_M',
+        size: '383 MB',
+        downloads: '220K',
+        summary: 'Expressive natural talk-back voice for live calls',
+        tts: true,
         recommended: true,
         logo: require('../../assets/hugging-face.png'),
     },
     {
-        id: 'moonshine-streaming-medium',
-        name: 'Moonshine Streaming Medium',
-        company: 'Useful Sensors',
-        providerKey: 'moonshine',
-        params: '245M',
-        quant: 'F16',
-        size: '509 MB',
-        downloads: '85K',
-        summary: 'High-accuracy live streaming speech recognition',
-        streaming: true,
+        id: 'outetts-0.3-500m',
+        name: 'OuteTTS 0.3 500M',
+        company: 'OuteAI',
+        providerKey: 'outetts',
+        params: '0.5B',
+        quant: 'Q4_K_M',
+        size: '385 MB',
+        downloads: '165K',
+        summary: 'Compact conversational voice with low latency',
+        tts: true,
         logo: require('../../assets/hugging-face.png'),
     },
     {
-        id: 'parakeet-unified-en',
-        name: 'Parakeet Unified EN 0.6B',
-        company: 'NVIDIA',
-        providerKey: 'parakeet',
+        id: 'spark-tts-0.5b',
+        name: 'Spark TTS 0.5B',
+        company: 'SparkAudio',
+        providerKey: 'huggingface',
+        params: '0.5B',
+        quant: 'Q4_K_M',
+        size: '393 MB',
+        downloads: '140K',
+        summary: 'Smooth zero-shot voice output on mobile CPUs',
+        tts: true,
+        logo: require('../../assets/hugging-face.png'),
+    },
+    {
+        id: 'qwen3-tts-0.6b',
+        name: 'Qwen3 TTS 0.6B',
+        company: 'Alibaba Qwen',
+        providerKey: 'qwen',
         params: '0.6B',
-        quant: 'F16',
-        size: '1.18 GB',
-        downloads: '2.1M',
-        summary: 'Crisp English transcription with automatic punctuation',
-        streaming: true,
+        quant: 'Q4_K_M',
+        size: '600 MB',
+        downloads: '1.8M',
+        summary: 'High-clarity Qwen3 talker voice for voice calls',
+        tts: true,
+        recommended: true,
+        logo: require('../../assets/model-logos/qwen.png'),
+    },
+    {
+        id: 'outetts-1.0-1b',
+        name: 'OuteTTS 1.0 1B',
+        company: 'OuteAI',
+        providerKey: 'outetts',
+        params: '1B',
+        quant: 'Q4_K_M',
+        size: '780 MB',
+        downloads: '195K',
+        summary: 'Rich human-like cadence for extended voice chats',
+        tts: true,
         logo: require('../../assets/hugging-face.png'),
     },
     {
-        id: 'parakeet-tdt-v3',
-        name: 'Parakeet TDT 0.6B v3',
-        company: 'NVIDIA',
-        providerKey: 'parakeet',
-        params: '0.6B',
-        quant: 'F16',
-        size: '1.20 GB',
-        downloads: '925K',
-        summary: 'Multilingual fast TDT speech recognition model',
-        streaming: true,
+        id: 'audio8-tts-air',
+        name: 'Audio8 Realistic Air',
+        company: 'Audio8',
+        providerKey: 'huggingface',
+        params: '1.5B',
+        quant: 'Q8_0',
+        size: '1.43 GB',
+        downloads: '112K',
+        summary: 'Natural breathing & realistic phone-call voice',
+        tts: true,
         logo: require('../../assets/hugging-face.png'),
     },
     {
-        id: 'parakeet-ultra',
-        name: 'Parakeet Ultra',
-        company: 'NVIDIA',
-        providerKey: 'parakeet',
-        params: '0.6B',
-        quant: 'F16',
-        size: '1.20 GB',
-        downloads: '3.5M',
-        summary: 'Top-ranked accuracy for noisy environments',
+        id: 'orpheus-3b',
+        name: 'Orpheus 3B Voice',
+        company: 'Canopy Labs',
+        providerKey: 'orpheus',
+        params: '3B',
+        quant: 'Q4_K_M',
+        size: '2.00 GB',
+        downloads: '390K',
+        summary: 'Ultra-expressive emotional voice for 6 GB+ RAM',
+        tts: true,
         logo: require('../../assets/hugging-face.png'),
     },
     {
-        id: 'whisper-medium',
-        name: 'Whisper Medium',
-        company: 'OpenAI',
-        providerKey: 'whisper',
-        params: '769M',
-        quant: 'F16',
-        size: '1.47 GB',
-        downloads: '680K',
-        summary: 'Studio-grade multilingual transcription on 6 GB+ RAM',
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'whisper-large-v3-turbo',
-        name: 'Whisper Large v3 Turbo',
-        company: 'OpenAI',
-        providerKey: 'whisper',
-        params: '809M',
-        quant: 'F16',
-        size: '1.55 GB',
-        downloads: '800K',
-        summary: 'Fast pruned Whisper v3 with near-flagship accuracy',
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'whisper-large-v3',
-        name: 'Whisper Large v3',
-        company: 'OpenAI',
-        providerKey: 'whisper',
-        params: '1.55B',
-        quant: 'F16',
-        size: '2.96 GB',
-        downloads: '1.3M',
-        summary: 'Flagship Whisper model for 8 GB+ RAM devices',
+        id: 'llasa-3b',
+        name: 'Llasa 3B Voice',
+        company: 'HKUST',
+        providerKey: 'huggingface',
+        params: '3B',
+        quant: 'Q4_K_M',
+        size: '2.40 GB',
+        downloads: '125K',
+        summary: 'Multilingual natural speech synthesis for 6 GB+ RAM',
+        tts: true,
         logo: require('../../assets/hugging-face.png'),
     },
 ];
@@ -308,9 +305,9 @@ function extractQuant(filename: string): string {
 }
 
 const VOICE_ONLY_PATTERN =
-    /(whisper|moonshine|parakeet|kokoro|piper|tts|speech|audio|voice|asr|stt|wav2vec|hubert|silero)/i;
+    /(kokoro|outetts|orpheus|spark-tts|llasa|piper|tts|talker|voice|speech|audio|vieneu|audio8)/i;
 const NON_VOICE_PATTERN =
-    /(diffusion|flux|sdxl|stable-diffusion|controlnet|lora|vision|vlm|llava|embedding|rerank|coder|deepseek-r1|llama-3|gemma-3)/i;
+    /(whisper|moonshine|parakeet|asr|stt|wav2vec|hubert|diffusion|flux|sdxl|stable-diffusion|controlnet|lora|vision|vlm|llava|embedding|rerank|coder|deepseek-r1|llama-3|gemma-3)/i;
 
 function isVoiceModelRepo(
     repoId: string,
@@ -321,10 +318,8 @@ function isVoiceModelRepo(
     if (NON_VOICE_PATTERN.test(repoId)) return false;
     const tagList = (tags || []).map((t) => t.toLowerCase());
     if (
-        pipelineTag === 'automatic-speech-recognition' ||
         pipelineTag === 'text-to-speech' ||
         pipelineTag === 'audio-to-audio' ||
-        tagList.includes('automatic-speech-recognition') ||
         tagList.includes('text-to-speech')
     ) {
         return true;
@@ -911,7 +906,7 @@ export default function VoiceModelDownload({
                         );
                     }
                 } else {
-                    const searchTerm = trimmed || 'whisper gguf';
+                    const searchTerm = trimmed || 'tts gguf';
                     const res = await fetch(
                         `https://huggingface.co/api/models?search=${encodeURIComponent(searchTerm)}&filter=gguf&sort=downloads&direction=-1&limit=24`,
                         { signal: controller.signal },
@@ -982,10 +977,6 @@ export default function VoiceModelDownload({
             .filter(({ item, compat }) => {
                 if (provider === 'recommended') {
                     if (compat.tier !== 'perfect') return false;
-                } else if (provider === 'streaming') {
-                    if (!item.streaming) return false;
-                } else if (provider === 'tts') {
-                    if (!item.tts) return false;
                 } else if (provider !== 'all' && item.providerKey !== provider) {
                     return false;
                 }
@@ -1306,7 +1297,7 @@ export default function VoiceModelDownload({
                                     Download Voice Model
                                 </Text>
                                 <Text style={[styles.subtitle, isDark && styles.subtitleDark]}>
-                                    Pick a local GGUF speech or TTS model to run offline.
+                                    Pick a local talk-back voice GGUF model for offline voice calls.
                                 </Text>
                             </View>
 
@@ -1335,7 +1326,7 @@ export default function VoiceModelDownload({
                                         onChangeText={setQuery}
                                         onFocus={() => setSearchFocused(true)}
                                         onBlur={() => setSearchFocused(false)}
-                                        placeholder="Search voice models or providers"
+                                        placeholder="Search talk-back voice models or providers"
                                         placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
                                         selectionColor={isDark ? '#0A84FF' : '#007AFF'}
                                         returnKeyType="search"
@@ -1418,28 +1409,6 @@ export default function VoiceModelDownload({
                                                         <Path
                                                             d="M12 2.5l2.8 6.1 6.7.8-5 4.6 1.3 6.6L12 17.3l-5.8 3.3 1.3-6.6-5-4.6 6.7-.8z"
                                                             fill={selected ? (isDark ? '#60A5FA' : '#007AFF') : '#007AFF'}
-                                                        />
-                                                    </Svg>
-                                                ) : item.key === 'streaming' ? (
-                                                    <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
-                                                        <Path
-                                                            d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3"
-                                                            fill="none"
-                                                            stroke={selected ? (isDark ? '#60A5FA' : '#007AFF') : (isDark ? '#CBD5E1' : '#3A3A3C')}
-                                                            strokeWidth={2.1}
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                        />
-                                                    </Svg>
-                                                ) : item.key === 'tts' ? (
-                                                    <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
-                                                        <Path
-                                                            d="M11 5L6 9H2v6h4l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7m2.8-9.8a9 9 0 0 1 0 12.6"
-                                                            fill="none"
-                                                            stroke={selected ? (isDark ? '#60A5FA' : '#007AFF') : (isDark ? '#CBD5E1' : '#3A3A3C')}
-                                                            strokeWidth={2}
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
                                                         />
                                                     </Svg>
                                                 ) : (
@@ -1769,7 +1738,7 @@ export default function VoiceModelDownload({
                                 ref={hfInputRef}
                                 value={importRepo}
                                 onChangeText={setImportRepo}
-                                placeholder="Search Whisper, Moonshine, Parakeet or owner/repo"
+                                placeholder="Search Kokoro, OuteTTS, Orpheus or owner/repo"
                                 placeholderTextColor={isDark ? '#64748B' : '#8E8E93'}
                                 selectionColor={isDark ? '#0A84FF' : '#007AFF'}
                                 returnKeyType="search"

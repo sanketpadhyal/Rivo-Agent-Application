@@ -73,19 +73,18 @@ function toFriendlyNetworkError(rawMsg: string): string {
 }
 
 const VOICE_HF_REPO_MAP: Record<string, string> = {
-  'whisper-tiny': 'handy-computer/whisper-tiny-gguf',
-  'whisper-small': 'handy-computer/whisper-small-gguf',
-  'whisper-medium': 'handy-computer/whisper-medium-gguf',
-  'whisper-large-v3-turbo': 'handy-computer/whisper-large-v3-turbo-gguf',
-  'whisper-large-v3': 'handy-computer/whisper-large-v3-gguf',
-  'moonshine-tiny': 'handy-computer/moonshine-tiny-gguf',
-  'moonshine-base': 'handy-computer/moonshine-base-gguf',
-  'moonshine-streaming-small': 'handy-computer/moonshine-streaming-small-gguf',
-  'moonshine-streaming-medium': 'handy-computer/moonshine-streaming-medium-gguf',
-  'parakeet-tdt-v3': 'handy-computer/parakeet-tdt-0.6b-v3-gguf',
-  'parakeet-unified-en': 'handy-computer/parakeet-unified-en-0.6b-gguf',
-  'parakeet-ultra': 'handy-computer/parakeet-ultra-gguf',
+  'piper-en-us-lessac': 'cstr/piper-en_US-lessac-medium-GGUF',
   'kokoro-82m': 'ggml-org/Kokoro-82M-GGUF',
+  'kokoro-82m-q8': 'cstr/kokoro-82m-GGUF',
+  'vieneu-tts-0.3b': 'pnnbao-ump/VieNeu-TTS-0.3B-q4-gguf',
+  'outetts-1.0-0.6b': 'BricksDisplay/OuteTTS-1.0-0.6B-GGUF',
+  'outetts-0.3-500m': 'BricksDisplay/OuteTTS-0.3-500M-GGUF',
+  'spark-tts-0.5b': 'mradermacher/Spark-TTS-0.5B-GGUF',
+  'qwen3-tts-0.6b': 'Serveurperso/Qwen3-TTS-GGUF',
+  'outetts-1.0-1b': 'OuteAI/Llama-OuteTTS-1.0-1B-GGUF',
+  'audio8-tts-air': 'Hansda/Audio8-TTS-Realistic-Air-GGUF',
+  'orpheus-3b': 'unsloth/orpheus-3b-0.1-ft-GGUF',
+  'llasa-3b': 'mradermacher/llasa-3b-GGUF',
 };
 
 function parseTotalMb(size: string): number {
@@ -465,7 +464,7 @@ export default function VoiceModelDownloadingView({
         (hasSpecificQuant
           ? singleGgufs.find((f) => new RegExp(model.quant, 'i').test(f.path || ''))
           : undefined) ||
-        singleGgufs.find((f) => /q8_0|q5_0|q4_k_m/i.test(f.path || '')) ||
+        singleGgufs.find((f) => /q4_k_m|q8_0|q4_0/i.test(f.path || '')) ||
         singleGgufs[0];
 
       if (!picked?.path) {

@@ -27,23 +27,23 @@ import {
 
 const VOICE_PROVIDERS = [
     {
-        company: 'OpenAI',
-        model: 'Whisper Tiny · Small · Large v3',
-        logo: require('../assets/setup-icons/voice-model.png'),
-    },
-    {
-        company: 'Useful Sensors',
-        model: 'Moonshine Streaming STT',
-        logo: require('../assets/hugging-face.png'),
-    },
-    {
-        company: 'NVIDIA',
-        model: 'Parakeet TDT & Ultra',
-        logo: require('../assets/hugging-face.png'),
-    },
-    {
         company: 'Kokoro',
-        model: 'Kokoro 82M Offline TTS',
+        model: 'Kokoro 82M · Natural Talk-Back Voice',
+        logo: require('../assets/hugging-face.png'),
+    },
+    {
+        company: 'Alibaba Qwen',
+        model: 'Qwen3 TTS 0.6B · Voice Call Talker',
+        logo: require('../assets/model-logos/qwen.png'),
+    },
+    {
+        company: 'OuteAI',
+        model: 'OuteTTS 1.0 · Expressive Speech',
+        logo: require('../assets/hugging-face.png'),
+    },
+    {
+        company: 'Canopy Labs',
+        model: 'Orpheus 3B · Human-Like Voice',
         logo: require('../assets/hugging-face.png'),
     },
 ] as const;
@@ -356,7 +356,7 @@ export default function VoiceModelPage({
                             Voice Model
                         </Text>
                         <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-                            Download local speech & voice GGUF models from Hugging Face.
+                            Download local talk-back voice models so Rivo can speak during voice calls.
                         </Text>
                     </View>
 
@@ -389,8 +389,8 @@ export default function VoiceModelPage({
                     <View style={styles.infoGap}>
                         <AppleCard>
                             <AppleInfoRow
-                                title="Offline Voice Models"
-                                description="Once you continue, you'll be redirected to the Voice Model Download page where you can install local speech and TTS models."
+                                title="Offline Talk-Back Voices"
+                                description="Once you continue, you can download local voice models so Rivo can talk back naturally during voice calls."
                                 iconBg={isDark ? '#1D2D33' : '#F4F5F7'}
                                 icon={
                                     <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
