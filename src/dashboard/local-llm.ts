@@ -463,7 +463,21 @@ export async function generateLocalReply(params: {
   });
 
   const systemPrompt = buildSystemPrompt(profile, mode, lastUserTurn);
+  const quizMode = isQuizQuery(lastUserTurn);
   let messages = buildContextMessages(history, systemPrompt, cfg.nCtx);
+  if (quizMode && messages.length >= 2) {
+    const lastMsg = messages[messages.length - 1];
+    messages = [
+      ...messages.slice(0, -1),
+      { role: 'user', content: 'Give me a 1-question MCQ quiz on water.' },
+      {
+        role: 'assistant',
+        content:
+          ':::quiz\nQ: What is the chemical formula of water?\nA) CO2\nB) H2O\nC) NaCl\nD) O2\nAnswer: B\nExplanation: A water molecule contains two hydrogen atoms and one oxygen atom.\n:::',
+      },
+      lastMsg,
+    ];
+  }
 
   let accumulatedContent = '';
   let accumulatedThinking = '';

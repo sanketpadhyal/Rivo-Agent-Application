@@ -861,88 +861,149 @@ function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
     );
 }
 
-const QuizCardView = React.memo(function QuizCardView({
-    index,
-    question,
-    options,
-    answer,
-    explanation,
+const QuizDeckView = React.memo(function QuizDeckView({
+    items,
     isDark,
 }: {
-    index: number;
-    question: string;
-    options: QuizOption[];
-    answer?: string;
-    explanation?: string;
+    items: Array<Extract<FormattedBlock, { type: 'quiz' }>>;
     isDark: boolean;
 }) {
-    const [selected, setSelected] = useState<string | null>(null);
+    const [activeIdx, setActiveIdx] = useState(0);
+    const [answers, setAnswers] = useState<Record<number, string>>({});
+    const [showResults, setShowResults] = useState(false);
     const revealAnim = useRef(new Animated.Value(0)).current;
+
+    const safeIdx = Math.min(activeIdx, Math.max(0, items.length - 1));
+    const current = items[safeIdx];
+    const selected = answers[safeIdx] ?? null;
+    const isAnswered = selected !== null;
+    const isCorrectSelection = Boolean(isAnswered && current?.answer && selected === current.answer);
+
+    const correctCount = items.reduce((acc, q, i) => {
+        if (q.answer && answers[i] === q.answer) return acc + 1;
+        return acc;
+    }, 0);
+    const answeredCount = Object.keys(answers).length;
+    const progressPct = items.length > 0 ? ((safeIdx + 1) / items.length) * 100 : 0;
+
     const textPrimary = isDark ? '#F3F4F6' : '#111827';
     const muted = isDark ? '#9CA3AF' : '#6B7280';
     const cardBg = isDark ? '#18191D' : '#F8FAFC';
     const cardBorder = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.09)';
+    const trackBg = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.08)';
 
     useEffect(() => {
-        Animated.timing(revealAnim, {
-            toValue: selected ? 1 : 0,
-            duration: 220,
-            easing: Easing.bezier(0.22, 1, 0.36, 1),
-            useNativeDriver: true,
-        }).start();
-    }, [selected, revealAnim]);
+        revealAnim.setValue(0);
+        if (isAnswered) {
+            Animated.timing(revealAnim, {
+                toValue: 1,
+                duration: 220,
+                easing: Easing.bezier(0.22, 1, 0.36, 1),
+                useNativeDriver: true,
+            }).start();
+        }
+    }, [isAnswered, safeIdx, revealAnim]);
 
     const handlePick = (label: string) => {
         if (selected !== null) return;
-        setSelected(label);
-        if (answer && label === answer) {
+        setAnswers((prev) => ({ ...prev, [safeIdx]: label }));
+        if (current.answer && label === current.answer) {
             triggerHaptic('done');
         } else {
             triggerHaptic('select');
         }
     };
 
-    const isAnswered = selected !== null;
-    const isCorrectSelection = Boolean(isAnswered && answer && selected === answer);
+    const handleRetake = () => {
+        triggerHaptic('tap');
+        setAnswers({});
+        setActiveIdx(0);
+        setShowResults(false);
+    };
+
+    if (showResults) {
+        const pct = items.length > 0 ? Math.round((correctCount / items.length) * 100) : 0;
+        const badgeColor = pct >= 80 ? '#10B981' : pct >= 50 ? '#F59E0B' : '#EF4444';
+        const message =
+            pct >= 80
+                ? 'Awesome work — you nailed this topic!'
+                : pct >= 50
+                    ? 'Good progress — review the missed ones and try again.'
+                    : 'Keep practicing — every attempt locks it in.';
+        return (
+            <View style={[styles.quizCard, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+                <View style={styles.quizResultsWrap}>
+                    <View style={[styles.quizScoreCircle, { borderColor: badgeColor }]}>
+                        <Text style={[styles.quizScoreNum, { color: textPrimary }]}>
+                            {`${correctCount}/${items.length}`}
+                        </Text>
+                        <Text style={[styles.quizScorePct, { color: badgeColor }]}>
+                            {`${pct}%`}
+                        </Text>
+                    </View>
+                    <Text style={[styles.quizResultsTitle, { color: textPrimary }]}>
+                        Quiz Complete
+                    </Text>
+                    <Text style={[styles.quizResultsSub, { color: muted }]}>
+                        {message}
+                    </Text>
+                    <Pressable
+                        onPress={handleRetake}
+                        android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
+                        style={styles.quizPrimaryBtn}
+                    >
+                        <Text style={styles.quizPrimaryBtnText}>Retake Quiz</Text>
+                    </Pressable>
+                </View>
+            </View>
+        );
+    }
 
     return (
         <View style={[styles.quizCard, { backgroundColor: cardBg, borderColor: cardBorder }]}>
             <View style={styles.quizTopRow}>
+                <Text style={[styles.quizStepText, { color: muted }]}>
+                    {`${safeIdx + 1} / ${items.length}`}
+                </Text>
+                <View style={styles.quizStatsRow}>
+                    {answeredCount > 0 ? (
+                        <View
+                            style={[
+                                styles.quizBadge,
+                                {
+                                    backgroundColor: isDark
+                                        ? 'rgba(16, 185, 129, 0.16)'
+                                        : 'rgba(16, 185, 129, 0.12)',
+                                },
+                            ]}
+                        >
+                            <Text style={[styles.quizBadgeText, { color: '#10B981' }]}>
+                                {`✓ ${correctCount}`}
+                            </Text>
+                        </View>
+                    ) : null}
+                </View>
+            </View>
+
+            <View style={[styles.quizProgressTrack, { backgroundColor: trackBg }]}>
                 <View
                     style={[
-                        styles.quizBadge,
-                        {
-                            backgroundColor: isDark
-                                ? 'rgba(0, 136, 255, 0.18)'
-                                : 'rgba(0, 136, 255, 0.12)',
-                        },
+                        styles.quizProgressFill,
+                        { width: `${progressPct}%` },
                     ]}
-                >
-                    <Text style={styles.quizBadgeText}>{`Question ${index}`}</Text>
-                </View>
-                {isAnswered ? (
-                    <Pressable
-                        onPress={() => {
-                            triggerHaptic('tap');
-                            setSelected(null);
-                        }}
-                        hitSlop={8}
-                    >
-                        <Text style={[styles.quizResetText, { color: muted }]}>Retry</Text>
-                    </Pressable>
-                ) : null}
+                />
             </View>
 
             <Text style={[styles.quizQuestionText, { color: textPrimary }]}>
-                {renderInlineMarkdown(question, textPrimary, isDark, `qz-q-${index}`)}
+                {renderInlineMarkdown(current.question, textPrimary, isDark, `qz-q-${safeIdx}`)}
             </Text>
 
             <View style={styles.quizOptionsWrap}>
-                {options.map((opt) => {
+                {current.options.map((opt) => {
                     const isPicked = selected === opt.label;
-                    const isRight = answer === opt.label;
+                    const isRight = current.answer === opt.label;
                     const showRight = isAnswered && isRight;
-                    const showWrong = isAnswered && isPicked && !isRight && Boolean(answer);
+                    const showWrong = isAnswered && isPicked && !isRight && Boolean(current.answer);
 
                     const optBg = showRight
                         ? isDark
@@ -991,14 +1052,14 @@ const QuizCardView = React.memo(function QuizCardView({
                                 </Text>
                             </View>
                             <Text style={[styles.quizOptionText, { color: textPrimary }]}>
-                                {renderInlineMarkdown(opt.text, textPrimary, isDark, `qz-${index}-${opt.label}`)}
+                                {renderInlineMarkdown(opt.text, textPrimary, isDark, `qz-${safeIdx}-${opt.label}`)}
                             </Text>
                         </Pressable>
                     );
                 })}
             </View>
 
-            {isAnswered && (explanation || answer) ? (
+            {isAnswered && (current.explanation || current.answer) ? (
                 <Animated.View
                     style={[
                         styles.quizFeedbackBox,
@@ -1022,7 +1083,7 @@ const QuizCardView = React.memo(function QuizCardView({
                         },
                     ]}
                 >
-                    {answer ? (
+                    {current.answer ? (
                         <Text
                             style={[
                                 styles.quizFeedbackTitle,
@@ -1030,17 +1091,56 @@ const QuizCardView = React.memo(function QuizCardView({
                             ]}
                         >
                             {isCorrectSelection
-                                ? 'Correct!'
-                                : `Correct answer: ${answer}`}
+                                ? 'Right answer!'
+                                : `Not quite — answer is ${current.answer}`}
                         </Text>
                     ) : null}
-                    {explanation ? (
+                    {current.explanation ? (
                         <Text style={[styles.quizExplanationText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                            {explanation}
+                            {current.explanation}
                         </Text>
                     ) : null}
                 </Animated.View>
             ) : null}
+
+            <View style={styles.quizNavRow}>
+                <Pressable
+                    onPress={() => {
+                        if (safeIdx > 0) {
+                            triggerHaptic('tap');
+                            setActiveIdx(safeIdx - 1);
+                        }
+                    }}
+                    disabled={safeIdx === 0}
+                    style={[
+                        styles.quizSecondaryBtn,
+                        {
+                            borderColor: cardBorder,
+                            opacity: safeIdx === 0 ? 0.35 : 1,
+                        },
+                    ]}
+                >
+                    <Text style={[styles.quizSecondaryBtnText, { color: textPrimary }]}>
+                        Back
+                    </Text>
+                </Pressable>
+                <Pressable
+                    onPress={() => {
+                        triggerHaptic('tap');
+                        if (safeIdx < items.length - 1) {
+                            setActiveIdx(safeIdx + 1);
+                        } else {
+                            setShowResults(true);
+                        }
+                    }}
+                    android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
+                    style={styles.quizPrimaryBtn}
+                >
+                    <Text style={styles.quizPrimaryBtnText}>
+                        {safeIdx < items.length - 1 ? 'Next' : 'See results'}
+                    </Text>
+                </Pressable>
+            </View>
         </View>
     );
 });
@@ -1051,16 +1151,18 @@ function renderFormattedText(
     isDark: boolean,
 ) {
     const blocks = splitStreamingBlocks(text);
+    const quizItems = blocks.filter(
+        (b): b is Extract<FormattedBlock, { type: 'quiz' }> => b.type === 'quiz',
+    );
+    let renderedDeck = false;
     return blocks.map((block, idx) => {
         if (block.type === 'quiz') {
+            if (renderedDeck) return null;
+            renderedDeck = true;
             return (
-                <QuizCardView
-                    key={`quiz-${idx}`}
-                    index={block.index}
-                    question={block.question}
-                    options={block.options}
-                    answer={block.answer}
-                    explanation={block.explanation}
+                <QuizDeckView
+                    key={`quiz-deck-${idx}`}
+                    items={quizItems}
                     isDark={isDark}
                 />
             );
@@ -4953,6 +5055,86 @@ const styles = StyleSheet.create({
     quizExplanationText: {
         fontSize: 13.5,
         lineHeight: 19,
+    },
+    quizStepText: {
+        fontSize: 13,
+        fontWeight: '600',
+        letterSpacing: 0.2,
+    },
+    quizStatsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    quizProgressTrack: {
+        height: 4,
+        borderRadius: 2,
+        overflow: 'hidden',
+    },
+    quizProgressFill: {
+        height: '100%',
+        borderRadius: 2,
+        backgroundColor: '#0088FF',
+    },
+    quizNavRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+        marginTop: 2,
+    },
+    quizSecondaryBtn: {
+        borderRadius: 10,
+        borderWidth: 1,
+        paddingHorizontal: 14,
+        paddingVertical: 9,
+    },
+    quizSecondaryBtnText: {
+        fontSize: 13.5,
+        fontWeight: '600',
+    },
+    quizPrimaryBtn: {
+        borderRadius: 10,
+        backgroundColor: '#0088FF',
+        paddingHorizontal: 18,
+        paddingVertical: 9,
+        overflow: 'hidden',
+    },
+    quizPrimaryBtnText: {
+        color: '#FFFFFF',
+        fontSize: 13.5,
+        fontWeight: '600',
+    },
+    quizResultsWrap: {
+        alignItems: 'center',
+        paddingVertical: 14,
+        gap: 10,
+    },
+    quizScoreCircle: {
+        width: 82,
+        height: 82,
+        borderRadius: 41,
+        borderWidth: 3.5,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    quizScoreNum: {
+        fontSize: 20,
+        fontWeight: '700',
+    },
+    quizScorePct: {
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    quizResultsTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+    },
+    quizResultsSub: {
+        fontSize: 13.5,
+        textAlign: 'center',
+        lineHeight: 19,
+        paddingHorizontal: 12,
     },
     compactCard: {
         borderRadius: 12,
