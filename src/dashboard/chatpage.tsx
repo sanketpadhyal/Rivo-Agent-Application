@@ -2058,10 +2058,16 @@ const ImageGenCard = React.memo(function ImageGenCard({
     const handleShareImage = () => {
         if (!generatedImage) return;
         triggerHaptic('tap');
-        Share.share({
-            url: generatedImage,
-            message: generatedImage,
-        }).catch(() => { });
+        const mediaLib = NativeModules.RivoMediaLibrary as
+            | { shareImage?: (uri: string) => Promise<string> }
+            | undefined;
+        if (mediaLib?.shareImage) {
+            mediaLib.shareImage(generatedImage).catch(() => {
+                Share.share({ url: generatedImage }).catch(() => { });
+            });
+            return;
+        }
+        Share.share({ url: generatedImage }).catch(() => { });
     };
 
     const cardBorder = isDark
