@@ -58,8 +58,11 @@ import SettingsPage, {
     type AppSettings,
 } from './settings-page';
 import {
+    buildContributionWeeks,
     createEmptyTokenUsage,
     estimateTokens,
+    formatExactTokens,
+    formatShortDate,
     formatTokenCount,
     loadTokenUsage,
     recordTokenUsage,
@@ -3024,6 +3027,7 @@ export default function ChatPage({
     const [accountOpen, setAccountOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [usageSheetOpen, setUsageSheetOpen] = useState(false);
+    const [selectedUsageDay, setSelectedUsageDay] = useState<{ key: string; tokens: number } | null>(null);
     const [tokenUsage, setTokenUsage] = useState<TokenUsageRecord>(createEmptyTokenUsage);
     const tokenUsageRef = useRef<TokenUsageRecord>(tokenUsage);
     tokenUsageRef.current = tokenUsage;
@@ -5839,106 +5843,240 @@ export default function ChatPage({
 
             <BottomSheet
                 visible={usageSheetOpen}
-                onClose={() => setUsageSheetOpen(false)}
+                onClose={() => {
+                    setUsageSheetOpen(false);
+                    setSelectedUsageDay(null);
+                }}
                 header={
                     <Text style={[styles.sheetTitle, { color: textPrimary }]}>
                         Token Usage
                     </Text>
                 }
             >
-                <View style={styles.ctxSheetContent}>
-                    <View
-                        style={[
-                            styles.usageHeroCard,
-                            {
-                                backgroundColor: isDark
-                                    ? 'rgba(255, 255, 255, 0.05)'
-                                    : 'rgba(15, 23, 42, 0.04)',
-                            },
-                        ]}
-                    >
-                        <Text style={[styles.usageHeroLabel, { color: mutedColor }]}>
-                            Total tokens used
-                        </Text>
-                        <Text style={[styles.usageHeroValue, { color: textPrimary }]}>
-                            {tokenUsage.totalTokens.toLocaleString()}
-                        </Text>
-                    </View>
+                {(() => {
+                    const { weeks, activeDays, streak } = buildContributionWeeks(
+                        tokenUsage.daily,
+                        tokenUsage.firstUsedAt,
+                        14,
+                    );
+                    const heatColors = isDark
+                        ? ['#1E2228', '#0E4429', '#006D32', '#26A641', '#39D353']
+                        : ['#EBEDF0', '#9BE9A8', '#40C463', '#30A14E', '#216E39'];
+                    const sinceDate = new Date(tokenUsage.firstUsedAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                    });
+                    const surfaceBg = isDark
+                        ? 'rgba(255, 255, 255, 0.05)'
+                        : 'rgba(15, 23, 42, 0.04)';
+                    const showExact = tokenUsage.totalTokens >= 1000 && tokenUsage.totalTokens < 1e15;
 
-                    <View
-                        style={[
-                            styles.usageListCard,
-                            {
-                                backgroundColor: isDark
-                                    ? 'rgba(255, 255, 255, 0.05)'
-                                    : 'rgba(15, 23, 42, 0.04)',
-                            },
-                        ]}
-                    >
-                        {[
-                            ['Chat LLM', `${tokenUsage.chatCount} replies`, tokenUsage.chatTokens],
-                            ['Image Reader', `${tokenUsage.visionCount} scans`, tokenUsage.visionTokens],
-                            ['Image Generator', `${tokenUsage.imageGenCount} images`, tokenUsage.imageGenTokens],
-                        ].map(([label, sub, count], idx, arr) => (
-                            <View key={String(label)}>
-                                <View style={styles.usageRow}>
-                                    <View style={styles.usageRowLeft}>
-                                        <Text style={[styles.usageRowLabel, { color: textPrimary }]}>
-                                            {label}
-                                        </Text>
-                                        <Text style={[styles.usageRowSub, { color: mutedColor }]}>
-                                            {sub}
-                                        </Text>
-                                    </View>
-                                    <Text style={[styles.usageRowValue, { color: accentBlue }]}>
-                                        {Number(count).toLocaleString()}
+                    return (
+                        <View style={styles.ctxSheetContent}>
+                            <View style={[styles.usageHeroCard, { backgroundColor: surfaceBg }]}>
+                                <View
+                                    style={[
+                                        styles.usageUnlimitedBadge,
+                                        {
+                                            backgroundColor: isDark
+                                                ? 'rgba(34, 197, 94, 0.16)'
+                                                : 'rgba(22, 163, 74, 0.12)',
+                                        },
+                                    ]}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.usageUnlimitedText,
+                                            { color: isDark ? '#4ADE80' : '#15803D' },
+                                        ]}
+                                    >
+                                        ∞ Unlimited tokens · On-device
                                     </Text>
                                 </View>
-                                {idx < arr.length - 1 ? (
-                                    <View
-                                        style={[
-                                            styles.usageDivider,
-                                            {
-                                                backgroundColor: isDark
-                                                    ? 'rgba(255, 255, 255, 0.08)'
-                                                    : 'rgba(15, 23, 42, 0.08)',
-                                            },
-                                        ]}
-                                    />
-                                ) : null}
+                                <Text style={[styles.usageHeroValue, { color: textPrimary }]}>
+                                    {formatTokenCount(tokenUsage.totalTokens)}
+                                </Text>
+                                <Text style={[styles.usageHeroLabel, { color: mutedColor }]}>
+                                    {showExact
+                                        ? `${formatExactTokens(tokenUsage.totalTokens)} total tokens used`
+                                        : 'Total tokens used'}
+                                </Text>
                             </View>
-                        ))}
-                    </View>
 
-                    <Pressable
-                        onPress={() => {
-                            triggerHaptic('tap');
-                            resetTokenUsage()
-                                .then((empty) => {
-                                    tokenUsageRef.current = empty;
-                                    setTokenUsage(empty);
-                                })
-                                .catch(() => { });
-                        }}
-                        style={[
-                            styles.usageResetBtn,
-                            {
-                                backgroundColor: isDark
-                                    ? 'rgba(248, 113, 113, 0.14)'
-                                    : 'rgba(220, 38, 38, 0.1)',
-                            },
-                        ]}
-                    >
-                        <Text
-                            style={[
-                                styles.usageResetText,
-                                { color: isDark ? '#F87171' : '#DC2626' },
-                            ]}
-                        >
-                            Reset usage record
-                        </Text>
-                    </Pressable>
-                </View>
+                            <View style={styles.usageStatsRow}>
+                                <View style={[styles.usageStatChip, { backgroundColor: surfaceBg }]}>
+                                    <Text style={[styles.usageStatVal, { color: textPrimary }]}>
+                                        {`${streak}d`}
+                                    </Text>
+                                    <Text style={[styles.usageStatKey, { color: mutedColor }]}>
+                                        Streak
+                                    </Text>
+                                </View>
+                                <View style={[styles.usageStatChip, { backgroundColor: surfaceBg }]}>
+                                    <Text style={[styles.usageStatVal, { color: textPrimary }]}>
+                                        {`${activeDays}`}
+                                    </Text>
+                                    <Text style={[styles.usageStatKey, { color: mutedColor }]}>
+                                        Active days
+                                    </Text>
+                                </View>
+                                <View style={[styles.usageStatChip, { backgroundColor: surfaceBg }]}>
+                                    <Text
+                                        numberOfLines={1}
+                                        style={[styles.usageStatValSm, { color: textPrimary }]}
+                                    >
+                                        {sinceDate}
+                                    </Text>
+                                    <Text style={[styles.usageStatKey, { color: mutedColor }]}>
+                                        Since
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={[styles.heatmapCard, { backgroundColor: surfaceBg }]}>
+                                <View style={styles.heatmapHeader}>
+                                    <Text style={[styles.heatmapTitle, { color: textPrimary }]}>
+                                        Activity
+                                    </Text>
+                                    <Text style={[styles.heatmapSub, { color: mutedColor }]}>
+                                        {selectedUsageDay
+                                            ? `${formatShortDate(selectedUsageDay.key)} · ${formatTokenCount(selectedUsageDay.tokens)} tokens`
+                                            : 'Tap a square'}
+                                    </Text>
+                                </View>
+
+                                <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    contentContainerStyle={styles.heatmapScrollContent}
+                                >
+                                    <View style={styles.heatmapGrid}>
+                                        {weeks.map((week, wIdx) => (
+                                            <View key={wIdx} style={styles.heatmapCol}>
+                                                <Text
+                                                    numberOfLines={1}
+                                                    style={[styles.heatmapMonth, { color: mutedColor }]}
+                                                >
+                                                    {week.monthLabel}
+                                                </Text>
+                                                {week.days.map((day) => {
+                                                    const isSelected = selectedUsageDay?.key === day.key;
+                                                    return (
+                                                        <Pressable
+                                                            key={day.key}
+                                                            disabled={day.isFuture}
+                                                            onPress={() => {
+                                                                triggerHaptic('tap');
+                                                                setSelectedUsageDay({
+                                                                    key: day.key,
+                                                                    tokens: day.tokens,
+                                                                });
+                                                            }}
+                                                            style={[
+                                                                styles.heatmapCell,
+                                                                {
+                                                                    backgroundColor: day.isFuture
+                                                                        ? 'transparent'
+                                                                        : heatColors[day.level],
+                                                                    borderColor: isSelected
+                                                                        ? accentBlue
+                                                                        : 'transparent',
+                                                                    borderWidth: isSelected ? 1.5 : 0,
+                                                                },
+                                                            ]}
+                                                        />
+                                                    );
+                                                })}
+                                            </View>
+                                        ))}
+                                    </View>
+                                </ScrollView>
+
+                                <View style={styles.heatmapLegend}>
+                                    <Text style={[styles.heatmapLegendText, { color: mutedColor }]}>
+                                        Less
+                                    </Text>
+                                    {heatColors.map((c, idx) => (
+                                        <View
+                                            key={idx}
+                                            style={[styles.heatmapLegendCell, { backgroundColor: c }]}
+                                        />
+                                    ))}
+                                    <Text style={[styles.heatmapLegendText, { color: mutedColor }]}>
+                                        More
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={[styles.usageListCard, { backgroundColor: surfaceBg }]}>
+                                {[
+                                    ['Chat LLM', `${tokenUsage.chatCount} replies`, tokenUsage.chatTokens],
+                                    ['Image Reader', `${tokenUsage.visionCount} scans`, tokenUsage.visionTokens],
+                                    ['Image Generator', `${tokenUsage.imageGenCount} images`, tokenUsage.imageGenTokens],
+                                ].map(([label, sub, count], idx, arr) => (
+                                    <View key={String(label)}>
+                                        <View style={styles.usageRow}>
+                                            <View style={styles.usageRowLeft}>
+                                                <Text style={[styles.usageRowLabel, { color: textPrimary }]}>
+                                                    {label}
+                                                </Text>
+                                                <Text style={[styles.usageRowSub, { color: mutedColor }]}>
+                                                    {sub}
+                                                </Text>
+                                            </View>
+                                            <Text style={[styles.usageRowValue, { color: accentBlue }]}>
+                                                {formatTokenCount(Number(count))}
+                                            </Text>
+                                        </View>
+                                        {idx < arr.length - 1 ? (
+                                            <View
+                                                style={[
+                                                    styles.usageDivider,
+                                                    {
+                                                        backgroundColor: isDark
+                                                            ? 'rgba(255, 255, 255, 0.08)'
+                                                            : 'rgba(15, 23, 42, 0.08)',
+                                                    },
+                                                ]}
+                                            />
+                                        ) : null}
+                                    </View>
+                                ))}
+                            </View>
+
+                            <Pressable
+                                onPress={() => {
+                                    triggerHaptic('tap');
+                                    setSelectedUsageDay(null);
+                                    resetTokenUsage(tokenUsageRef.current.firstUsedAt)
+                                        .then((empty) => {
+                                            tokenUsageRef.current = empty;
+                                            setTokenUsage(empty);
+                                        })
+                                        .catch(() => { });
+                                }}
+                                style={[
+                                    styles.usageResetBtn,
+                                    {
+                                        backgroundColor: isDark
+                                            ? 'rgba(248, 113, 113, 0.14)'
+                                            : 'rgba(220, 38, 38, 0.1)',
+                                    },
+                                ]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.usageResetText,
+                                        { color: isDark ? '#F87171' : '#DC2626' },
+                                    ]}
+                                >
+                                    Reset usage record
+                                </Text>
+                            </Pressable>
+                        </View>
+                    );
+                })()}
             </BottomSheet>
 
             <BottomSheet
@@ -6210,19 +6348,109 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     usageHeroCard: {
-        borderRadius: 18,
+        borderRadius: 20,
         paddingHorizontal: 18,
         paddingVertical: 16,
         alignItems: 'center',
-        gap: 4,
+        gap: 6,
+    },
+    usageUnlimitedBadge: {
+        borderRadius: 999,
+        paddingHorizontal: 12,
+        paddingVertical: 4,
+    },
+    usageUnlimitedText: {
+        fontSize: 12,
+        fontWeight: '600',
     },
     usageHeroLabel: {
-        fontSize: 13,
+        fontSize: 12.5,
         fontWeight: '500',
     },
     usageHeroValue: {
-        fontSize: 32,
+        fontSize: 36,
         fontWeight: '700',
+    },
+    usageStatsRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 10,
+    },
+    usageStatChip: {
+        flex: 1,
+        borderRadius: 16,
+        paddingHorizontal: 10,
+        paddingVertical: 10,
+        alignItems: 'center',
+        gap: 2,
+    },
+    usageStatVal: {
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    usageStatValSm: {
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    usageStatKey: {
+        fontSize: 11.5,
+        fontWeight: '500',
+    },
+    heatmapCard: {
+        borderRadius: 18,
+        padding: 14,
+        marginTop: 12,
+        gap: 10,
+    },
+    heatmapHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    heatmapTitle: {
+        fontSize: 14,
+        fontWeight: '600',
+    },
+    heatmapSub: {
+        fontSize: 12,
+        fontWeight: '500',
+    },
+    heatmapScrollContent: {
+        paddingBottom: 2,
+    },
+    heatmapGrid: {
+        flexDirection: 'row',
+        gap: 4,
+    },
+    heatmapCol: {
+        gap: 4,
+        alignItems: 'center',
+    },
+    heatmapMonth: {
+        fontSize: 10,
+        fontWeight: '500',
+        height: 14,
+        minWidth: 14,
+    },
+    heatmapCell: {
+        width: 14,
+        height: 14,
+        borderRadius: 3.5,
+    },
+    heatmapLegend: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        gap: 4,
+    },
+    heatmapLegendText: {
+        fontSize: 10.5,
+        marginHorizontal: 2,
+    },
+    heatmapLegendCell: {
+        width: 11,
+        height: 11,
+        borderRadius: 2.5,
     },
     usageListCard: {
         borderRadius: 18,
