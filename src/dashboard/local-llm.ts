@@ -417,3 +417,51 @@ export async function generateLocalReply(params: {
     thinking: (finalReasoning || parsedFinal.thinking).trim(),
   };
 }
+
+export async function generateChatTitle(
+  history: ChatHistoryTurn[],
+): Promise<string | null> {
+  if (!cachedCtx || history.length < 2) return null;
+  if (activeCtx) return null;
+
+  const snippet = history
+    .slice(-4)
+    .map((m) => `${m.role === 'user' ? 'User' : 'AI'}: ${m.text.slice(0, 180)}`)
+    .join('\n');
+
+  try {
+    const res = await cachedCtx.completion({
+      messages: [
+        {
+          role: 'system',
+          content:
+            'Write a short 2 to 4 word topic title summarizing this chat. Reply with only the title, no quotes, no punctuation.',
+        },
+        {
+          role: 'user',
+          content: snippet,
+        },
+      ],
+      jinja: true,
+      n_predict: 12,
+      temperature: 0.3,
+      top_p: 0.9,
+      chat_template_kwargs: {
+        enable_thinking: false,
+      },
+      stop: ['\n', '.', '</s>', '<|im_end|>', '<|eot_id|>', '<end_of_turn>'],
+    });
+    const raw = splitReasoningTags(res.content || res.text || '').content;
+    const cleaned = raw
+      .replace(/["'`#*.:!?]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .slice(0, 4)
+      .join(' ');
+    if (!cleaned || cleaned.length < 3) return null;
+    return cleaned;
+  } catch {
+    return null;
+  }
+}

@@ -35,6 +35,7 @@ import type { LocalUserProfile } from '../setup-pages/user-profile';
 import VoiceModelDownload from '../setup-pages/voicemodelpage/voicemodel-download';
 import UniversalLoader from '../universal-loader';
 import {
+    generateChatTitle,
     generateLocalReply,
     stopLocalGeneration,
     type GenerationPhase,
@@ -883,7 +884,11 @@ function deriveChatTitle(msgs: ChatMessage[]): string {
 
     const firstUser = msgs.find((m) => m.role === 'user');
     if (firstUser) {
-        const words = cleanText(firstUser.text)
+        const trimmedUser = firstUser.text.trim();
+        if (/^(hi+|h+e+y+|h+y+|hello+|yo+|sup+|good\s*(morning|afternoon|evening|night))[!.,?\s]*$/i.test(trimmedUser)) {
+            return 'Quick Greeting';
+        }
+        const words = cleanText(trimmedUser)
             .split(' ')
             .filter((w) => w.length > 1)
             .slice(0, 3);
@@ -1366,6 +1371,11 @@ export default function ChatPage({
             name: 'Qwen 3.5 0.8B',
         };
 
+        const sessionId = activeChatId || `chat-${now}`;
+        if (!activeChatId) {
+            setActiveChatId(sessionId);
+        }
+
         try {
             const final = await generateLocalReply({
                 modelId: targetModel.id,
@@ -1389,18 +1399,36 @@ export default function ChatPage({
                     );
                 },
             });
+            const finalReplyText = final.content || 'Done.';
             setMessages((prev) =>
                 prev.map((m) =>
                     m.id === assistantId
                         ? {
                             ...m,
-                            text: final.content || m.text || 'Done.',
+                            text: finalReplyText,
                             thinking: final.thinking || m.thinking,
                             streaming: false,
                         }
                         : m,
                 ),
             );
+            setIsGenerating(false);
+            const titleHistory = [
+                ...nextHistory,
+                { role: 'assistant' as const, text: finalReplyText },
+            ];
+            generateChatTitle(titleHistory)
+                .then((aiTitle) => {
+                    if (!aiTitle) return;
+                    setSavedChats((prev) => {
+                        const next = prev.map((c) =>
+                            c.id === sessionId ? { ...c, title: aiTitle } : c,
+                        );
+                        AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+                        return next;
+                    });
+                })
+                .catch(() => { });
         } catch (err) {
             const errMsg =
                 err instanceof Error
@@ -1517,9 +1545,11 @@ export default function ChatPage({
             statusText: undefined,
         }));
         setSavedChats((prev) => {
+            const existing = prev.find((c) => c.id === sessionId);
             const others = prev.filter((c) => c.id !== sessionId);
+            const resolvedTitle = existing?.title || title;
             const next: SavedChatSession[] = [
-                { id: sessionId, title, updatedAt: Date.now(), messages: cleaned },
+                { id: sessionId, title: resolvedTitle, updatedAt: Date.now(), messages: cleaned },
                 ...others,
             ].slice(0, 40);
             AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
