@@ -158,22 +158,6 @@ export default function AllSetScreen({ profile, isActive = true, onContinue }) {
             },
           ]}
         >
-          <View
-            style={[
-              styles.statusPill,
-              isDark ? styles.statusPillDark : styles.statusPillLight,
-            ]}
-          >
-            <Text
-              style={[
-                styles.statusPillText,
-                { color: isDark ? '#30D158' : '#248A3D' },
-              ]}
-            >
-              Setup Done
-            </Text>
-          </View>
-
           <Text style={[styles.title, isDark && styles.titleDark]}>
             You're All Set
           </Text>
@@ -249,23 +233,6 @@ const styles = StyleSheet.create({
   textBlock: {
     alignItems: 'center',
     paddingHorizontal: 12,
-  },
-  statusPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    marginBottom: 14,
-  },
-  statusPillLight: {
-    backgroundColor: 'rgba(52, 199, 89, 0.14)',
-  },
-  statusPillDark: {
-    backgroundColor: 'rgba(48, 209, 88, 0.16)',
-  },
-  statusPillText: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.2,
   },
   title: {
     fontSize: 32,
