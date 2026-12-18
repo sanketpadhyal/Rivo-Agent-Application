@@ -1715,7 +1715,7 @@ export default function ChatPage({
     const scrollRef = useRef<ScrollView>(null);
     const inputRef = useRef<TextInput>(null);
     const lastSentUserMsgIdRef = useRef<string | null>(null);
-    const latestUserBubbleYRef = useRef<number | null>(null);
+    const latestUserBubbleLayoutRef = useRef<{ y: number; height: number } | null>(null);
     const scrollAfterSendRef = useRef(false);
     const userScrolledUpRef = useRef(false);
     const isUserDraggingRef = useRef(false);
@@ -2084,7 +2084,7 @@ export default function ChatPage({
         }));
 
         lastSentUserMsgIdRef.current = userMsg.id;
-        latestUserBubbleYRef.current = null;
+        latestUserBubbleLayoutRef.current = null;
         scrollAfterSendRef.current = true;
         userScrolledUpRef.current = false;
         lastContentHeightRef.current = 0;
@@ -2096,15 +2096,24 @@ export default function ChatPage({
         triggerHaptic('send');
         Keyboard.dismiss();
         setIsGenerating(true);
+        const scrollToUserPrompt = (y: number, height: number) => {
+            const headerBottom = insets.top + 96;
+            const maxVisiblePromptHeight = Math.round(Dimensions.get('window').height * 0.24);
+            const targetY =
+                height > maxVisiblePromptHeight
+                    ? y + height - maxVisiblePromptHeight - headerBottom
+                    : y - headerBottom;
+            scrollRef.current?.scrollTo({
+                y: Math.max(0, targetY),
+                animated: true,
+            });
+        };
         const tryScrollToNewTurn = (attempt: number) => {
             if (!scrollAfterSendRef.current) return;
-            const settledY = latestUserBubbleYRef.current;
-            if (typeof settledY === 'number') {
+            const settled = latestUserBubbleLayoutRef.current;
+            if (settled) {
                 scrollAfterSendRef.current = false;
-                scrollRef.current?.scrollTo({
-                    y: Math.max(0, settledY - (insets.top + 96)),
-                    animated: true,
-                });
+                scrollToUserPrompt(settled.y, settled.height);
                 return;
             }
             if (attempt < 8) {
@@ -2727,12 +2736,20 @@ export default function ChatPage({
                                         style={styles.userBubbleGroup}
                                         onLayout={(e) => {
                                             if (msg.id === lastSentUserMsgIdRef.current) {
-                                                const y = e.nativeEvent.layout.y;
-                                                latestUserBubbleYRef.current = y;
+                                                const { y, height } = e.nativeEvent.layout;
+                                                latestUserBubbleLayoutRef.current = { y, height };
                                                 if (scrollAfterSendRef.current) {
                                                     scrollAfterSendRef.current = false;
+                                                    const headerBottom = insets.top + 96;
+                                                    const maxVisiblePromptHeight = Math.round(
+                                                        Dimensions.get('window').height * 0.24,
+                                                    );
+                                                    const targetY =
+                                                        height > maxVisiblePromptHeight
+                                                            ? y + height - maxVisiblePromptHeight - headerBottom
+                                                            : y - headerBottom;
                                                     scrollRef.current?.scrollTo({
-                                                        y: Math.max(0, y - (insets.top + 96)),
+                                                        y: Math.max(0, targetY),
                                                         animated: true,
                                                     });
                                                 }
