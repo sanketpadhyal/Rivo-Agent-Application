@@ -1142,8 +1142,7 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
 }) {
     const [expanded, setExpanded] = useState(false);
     const cleanSummary = summary.replace(/^>\s*\[!NOTE\]\s*Context (?:auto-)?compacted\s*\n?/i, '').trim();
-    const lineColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
-    const accent = '#10B981';
+    const surfaceBg = isDark ? 'rgba(255, 255, 255, 0.045)' : 'rgba(15, 23, 42, 0.035)';
 
     return (
         <View style={styles.compactWrap}>
@@ -1152,35 +1151,54 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
                     triggerHaptic('tap');
                     setExpanded((prev) => !prev);
                 }}
-                hitSlop={6}
-                style={styles.compactRow}
+                style={[styles.compactCard, { backgroundColor: surfaceBg }]}
             >
-                <View style={[styles.compactLine, { backgroundColor: lineColor }]} />
-                <View style={styles.compactLabelRow}>
-                    <View style={[styles.compactDot, { backgroundColor: accent }]} />
-                    <Text style={[styles.compactPillText, { color: mutedColor }]}>
-                        {expanded ? 'Hide summary' : 'Context compacted'}
-                    </Text>
+                <View style={styles.compactCardHeader}>
+                    <View style={styles.compactLabelRow}>
+                        <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
+                            <Path
+                                d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"
+                                fill="none"
+                                stroke={mutedColor}
+                                strokeWidth={1.75}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                        <Text style={[styles.compactPillText, { color: mutedColor }]}>
+                            Earlier context summarized
+                        </Text>
+                    </View>
+                    <Svg
+                        width={14}
+                        height={14}
+                        viewBox="0 0 24 24"
+                        accessible={false}
+                        style={{
+                            transform: [{ rotate: expanded ? '180deg' : '0deg' }],
+                        }}
+                    >
+                        <Path
+                            d="M6 9l6 6 6-6"
+                            fill="none"
+                            stroke={mutedColor}
+                            strokeWidth={1.9}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        />
+                    </Svg>
                 </View>
-                <View style={[styles.compactLine, { backgroundColor: lineColor }]} />
-            </Pressable>
-            {expanded && cleanSummary ? (
-                <View
-                    style={[
-                        styles.compactSummaryCard,
-                        {
-                            borderLeftColor: accent,
-                            backgroundColor: isDark
-                                ? 'rgba(16, 185, 129, 0.06)'
-                                : 'rgba(16, 185, 129, 0.05)',
-                        },
-                    ]}
-                >
-                    <Text style={[styles.compactSummaryText, { color: isDark ? '#D1D5DB' : '#374151' }]}>
+                {expanded && cleanSummary ? (
+                    <Text
+                        style={[
+                            styles.compactSummaryText,
+                            { color: isDark ? '#CBD5E1' : '#475569' },
+                        ]}
+                    >
                         {cleanSummary}
                     </Text>
-                </View>
-            ) : null}
+                ) : null}
+            </Pressable>
         </View>
     );
 });
@@ -4423,42 +4441,31 @@ const styles = StyleSheet.create({
     },
     compactWrap: {
         alignSelf: 'stretch',
-        marginVertical: 10,
+        marginVertical: 8,
+    },
+    compactCard: {
+        borderRadius: 12,
+        paddingHorizontal: 13,
+        paddingVertical: 10,
         gap: 8,
     },
-    compactRow: {
+    compactCardHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-    },
-    compactLine: {
-        flex: 1,
-        height: StyleSheet.hairlineWidth,
+        justifyContent: 'space-between',
     },
     compactLabelRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
-    },
-    compactDot: {
-        width: 5.5,
-        height: 5.5,
-        borderRadius: 3,
+        gap: 8,
     },
     compactPillText: {
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: '500',
-        letterSpacing: 0.1,
-    },
-    compactSummaryCard: {
-        borderLeftWidth: 2,
-        borderRadius: 6,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
     },
     compactSummaryText: {
         fontSize: 13,
-        lineHeight: 18,
+        lineHeight: 19,
     },
     interruptedText: {
         fontSize: 12.5,
