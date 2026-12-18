@@ -1,20 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Animated,
-  AppState,
-  Easing,
-  Image,
-  Keyboard,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type StyleProp,
-  type ViewStyle,
-  useColorScheme,
+    Animated,
+    AppState,
+    Easing,
+    Image,
+    Keyboard,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+    type StyleProp,
+    type ViewStyle,
+    useColorScheme,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -24,16 +24,16 @@ import type { LocalUserProfile } from '../setup-pages/user-profile';
 import UniversalLoader from '../universal-loader';
 
 export interface ChatPageProps {
-  user?: User | null;
-  profile?: LocalUserProfile | null;
-  isActive?: boolean;
-  onSignOut?: () => void | Promise<void>;
+    user?: User | null;
+    profile?: LocalUserProfile | null;
+    isActive?: boolean;
+    onSignOut?: () => void | Promise<void>;
 }
 
 interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  text: string;
+    id: string;
+    role: 'user' | 'assistant';
+    text: string;
 }
 
 type ChatMode = 'Instant' | 'Thinking';
@@ -61,28 +61,28 @@ function TactilePillButton({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const pressScale = useRef(new Animated.Value(1)).current;
-  const pressOverlay = useRef(new Animated.Value(0)).current;
+    const pressScale = useRef(new Animated.Value(1)).current;
+    const pressOverlay = useRef(new Animated.Value(0)).current;
 
-  const animatePress = (down: boolean) => {
-    Animated.parallel([
-      Animated.spring(pressScale, {
-        toValue: down ? 0.96 : 1,
-        speed: 40,
-        bounciness: 0,
-        useNativeDriver: true,
-      }),
-      Animated.timing(pressOverlay, {
-        toValue: down ? 1 : 0,
-        duration: down ? 90 : 160,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
+    const animatePress = (down: boolean) => {
+        Animated.parallel([
+            Animated.spring(pressScale, {
+                toValue: down ? 0.96 : 1,
+                speed: 40,
+                bounciness: 0,
+                useNativeDriver: true,
+            }),
+            Animated.timing(pressOverlay, {
+                toValue: down ? 1 : 0,
+                duration: down ? 90 : 160,
+                useNativeDriver: true,
+            }),
+        ]).start();
+    };
 
-  const defaultRipple = isDark
-    ? 'rgba(255, 255, 255, 0.12)'
-    : 'rgba(15, 23, 42, 0.08)';
+    const defaultRipple = isDark
+        ? 'rgba(255, 255, 255, 0.12)'
+        : 'rgba(15, 23, 42, 0.08)';
 
   return (
     <Animated.View
@@ -91,505 +91,505 @@ function TactilePillButton({
         alignSelf: fullWidth ? 'stretch' : 'flex-start',
       }}
     >
-      <View style={[style, { borderRadius: radius, overflow: 'hidden' }]}>
-        <Pressable
-          onPress={onPress}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
-          onPressIn={() => animatePress(true)}
-          onPressOut={() => animatePress(false)}
-          android_ripple={{ color: rippleColor ?? defaultRipple }}
-          style={[styles.pillPressableFill, horizontalPadding > 0 && { paddingHorizontal: horizontalPadding }]}
-        >
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(255, 255, 255, 0.08)'
-                  : 'rgba(15, 23, 42, 0.05)',
-                opacity: pressOverlay,
-              },
-            ]}
-          />
-          {children}
-        </Pressable>
-      </View>
-    </Animated.View>
-  );
+            <View style={[style, { borderRadius: radius, overflow: 'hidden' }]}>
+                <Pressable
+                    onPress={onPress}
+                    disabled={disabled}
+                    accessibilityRole="button"
+                    accessibilityLabel={accessibilityLabel}
+                    onPressIn={() => animatePress(true)}
+                    onPressOut={() => animatePress(false)}
+                    android_ripple={{ color: rippleColor ?? defaultRipple }}
+                    style={[styles.pillPressableFill, horizontalPadding > 0 && { paddingHorizontal: horizontalPadding }]}
+                >
+                    <Animated.View
+                        pointerEvents="none"
+                        style={[
+                            StyleSheet.absoluteFill,
+                            {
+                                backgroundColor: isDark
+                                    ? 'rgba(255, 255, 255, 0.08)'
+                                    : 'rgba(15, 23, 42, 0.05)',
+                                opacity: pressOverlay,
+                            },
+                        ]}
+                    />
+                    {children}
+                </Pressable>
+            </View>
+        </Animated.View>
+    );
 }
 
 export default function ChatPage({
-  user,
-  profile,
-  isActive = true,
-  onSignOut,
+    user,
+    profile,
+    isActive = true,
+    onSignOut,
 }: ChatPageProps) {
-  const insets = useSafeAreaInsets();
-  const isDark = useColorScheme() === 'dark';
+    const insets = useSafeAreaInsets();
+    const isDark = useColorScheme() === 'dark';
 
-  const [input, setInput] = useState('');
-  const [mode, setMode] = useState<ChatMode>('Instant');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [keyboardOverlap, setKeyboardOverlap] = useState(0);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
+    const [input, setInput] = useState('');
+    const [mode, setMode] = useState<ChatMode>('Instant');
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [keyboardOverlap, setKeyboardOverlap] = useState(0);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [signingOut, setSigningOut] = useState(false);
 
-  const containerRef = useRef<View>(null);
-  const scrollRef = useRef<ScrollView>(null);
-  const inputRef = useRef<TextInput>(null);
-  const menuOpenRef = useRef(menuOpen);
-  const logoFloat = useRef(new Animated.Value(0)).current;
-  const enterAnim = useRef(new Animated.Value(0)).current;
+    const containerRef = useRef<View>(null);
+    const scrollRef = useRef<ScrollView>(null);
+    const inputRef = useRef<TextInput>(null);
+    const menuOpenRef = useRef(menuOpen);
+    const logoFloat = useRef(new Animated.Value(0)).current;
+    const enterAnim = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    if (!isActive) return;
-    enterAnim.setValue(0);
-    Animated.timing(enterAnim, {
-      toValue: 1,
-      duration: 380,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-      useNativeDriver: true,
-    }).start();
-  }, [isActive, enterAnim]);
+    useEffect(() => {
+        if (!isActive) return;
+        enterAnim.setValue(0);
+        Animated.timing(enterAnim, {
+            toValue: 1,
+            duration: 380,
+            easing: Easing.bezier(0.22, 1, 0.36, 1),
+            useNativeDriver: true,
+        }).start();
+    }, [isActive, enterAnim]);
 
-  useEffect(() => {
-    menuOpenRef.current = menuOpen;
-  }, [menuOpen]);
+    useEffect(() => {
+        menuOpenRef.current = menuOpen;
+    }, [menuOpen]);
 
-  useEffect(() => {
-    if (!isActive || menuOpen) return undefined;
-    const timer = setTimeout(() => {
-      inputRef.current?.focus();
-    }, 280);
-    return () => clearTimeout(timer);
-  }, [isActive, menuOpen]);
+    useEffect(() => {
+        if (!isActive || menuOpen) return undefined;
+        const timer = setTimeout(() => {
+            inputRef.current?.focus();
+        }, 280);
+        return () => clearTimeout(timer);
+    }, [isActive, menuOpen]);
 
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && isActive && !menuOpenRef.current) {
+    useEffect(() => {
+        const sub = AppState.addEventListener('change', (nextState) => {
+            if (nextState === 'active' && isActive && !menuOpenRef.current) {
+                setTimeout(() => {
+                    inputRef.current?.focus();
+                }, 180);
+            }
+        });
+        return () => sub.remove();
+    }, [isActive]);
+
+    useEffect(() => {
+        const loop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(logoFloat, {
+                    toValue: 1,
+                    duration: 2400,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(logoFloat, {
+                    toValue: 0,
+                    duration: 2400,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+            ]),
+        );
+        loop.start();
+        return () => loop.stop();
+    }, [logoFloat]);
+
+    useEffect(() => {
+        const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+        const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+        const showSub = Keyboard.addListener(showEvent, (event) => {
+            const keyboardTop = event.endCoordinates?.screenY;
+            const keyboardHeight = event.endCoordinates?.height ?? 0;
+            if (!containerRef.current || typeof keyboardTop !== 'number') {
+                setKeyboardOverlap(Math.max(0, keyboardHeight - insets.bottom));
+                return;
+            }
+            containerRef.current.measureInWindow((_x, y, _w, h) => {
+                const containerBottom = y + h;
+                const overlap = Math.max(0, containerBottom - keyboardTop);
+                setKeyboardOverlap(overlap > 0 ? Math.max(0, overlap - insets.bottom) : 0);
+            });
+        });
+        const hideSub = Keyboard.addListener(hideEvent, () => {
+            setKeyboardOverlap(0);
+        });
+        return () => {
+            showSub.remove();
+            hideSub.remove();
+        };
+    }, [insets.bottom]);
+
+    const logoScale = logoFloat.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 1.045],
+    });
+    const enterTranslateY = enterAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [44, 0],
+    });
+
+    const hasText = input.trim().length > 0;
+    const displayName = profile?.name || user?.displayName || 'Rivo User';
+    const photoUrl = profile?.['profile-photo'] || user?.photoURL || '';
+
+    const handleSend = () => {
+        const trimmed = input.trim();
+        if (!trimmed) return;
+        const userMsg: ChatMessage = {
+            id: `${Date.now()}-u`,
+            role: 'user',
+            text: trimmed,
+        };
+        setMessages((prev) => [...prev, userMsg]);
+        setInput('');
         setTimeout(() => {
-          inputRef.current?.focus();
-        }, 180);
-      }
-    });
-    return () => sub.remove();
-  }, [isActive]);
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(logoFloat, {
-          toValue: 1,
-          duration: 2400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(logoFloat, {
-          toValue: 0,
-          duration: 2400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [logoFloat]);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      const keyboardTop = event.endCoordinates?.screenY;
-      const keyboardHeight = event.endCoordinates?.height ?? 0;
-      if (!containerRef.current || typeof keyboardTop !== 'number') {
-        setKeyboardOverlap(Math.max(0, keyboardHeight - insets.bottom));
-        return;
-      }
-      containerRef.current.measureInWindow((_x, y, _w, h) => {
-        const containerBottom = y + h;
-        const overlap = Math.max(0, containerBottom - keyboardTop);
-        setKeyboardOverlap(overlap > 0 ? Math.max(0, overlap - insets.bottom) : 0);
-      });
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardOverlap(0);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
+            scrollRef.current?.scrollToEnd({ animated: true });
+        }, 60);
     };
-  }, [insets.bottom]);
 
-  const logoScale = logoFloat.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.045],
-  });
-  const enterTranslateY = enterAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [44, 0],
-  });
-
-  const hasText = input.trim().length > 0;
-  const displayName = profile?.name || user?.displayName || 'Rivo User';
-  const photoUrl = profile?.['profile-photo'] || user?.photoURL || '';
-
-  const handleSend = () => {
-    const trimmed = input.trim();
-    if (!trimmed) return;
-    const userMsg: ChatMessage = {
-      id: `${Date.now()}-u`,
-      role: 'user',
-      text: trimmed,
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
-    setTimeout(() => {
-      scrollRef.current?.scrollToEnd({ animated: true });
-    }, 60);
-  };
-
-  const handleSignOutPress = async () => {
-    if (signingOut || !onSignOut) return;
-    setSigningOut(true);
-    try {
-      await onSignOut();
-      setMenuOpen(false);
-    } finally {
-      setSigningOut(false);
-    }
-  };
-
-  const bg = isDark ? '#0F1012' : '#FFFFFF';
-  const headerSurface = isDark ? '#1F2023' : '#FFFFFF';
-  const composerBg = isDark ? '#1F2023' : '#FFFFFF';
-  const navBarBackdrop = isDark ? '#1B1C1F' : '#F3F4F6';
-  const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.12)';
-  const textPrimary = isDark ? '#F2F3F5' : '#111827';
-  const mutedColor = isDark ? '#8E9299' : '#71767B';
-  const accentBlue = '#007AFF';
-
-  return (
-    <View
-      ref={containerRef}
-      style={[
-        styles.root,
-        {
-          backgroundColor: bg,
-          paddingTop: insets.top + 10,
-          paddingBottom: insets.bottom + 14 + keyboardOverlap,
-          paddingLeft: insets.left + 16,
-          paddingRight: insets.right + 16,
-        },
-      ]}
-    >
-      <Animated.View
-        style={[
-          styles.enterWrap,
-          {
-            opacity: enterAnim,
-            transform: [{ translateY: enterTranslateY }],
-          },
-        ]}
-      >
-        <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={!isDark ? styles.headerShadowWrap : undefined}>
-            <TactilePillButton
-              onPress={() => setMenuOpen(true)}
-              accessibilityLabel="Menu"
-              isDark={isDark}
-              radius={22}
-              style={[
-                styles.menuBtn,
-                { backgroundColor: headerSurface },
-              ]}
-            >
-              <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                <Path
-                  d="M5 9.5h14M5 14.5h14"
-                  stroke={textPrimary}
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                />
-              </Svg>
-            </TactilePillButton>
-          </View>
-
-          <Text style={[styles.headerTitle, { color: textPrimary }]}>
-            Rivo AI
-          </Text>
-        </View>
-
-        <View style={!isDark ? styles.headerShadowWrap : undefined}>
-          <TactilePillButton
-            onPress={() => {}}
-            accessibilityLabel="Models"
-            isDark={isDark}
-            radius={22}
-            horizontalPadding={16}
-            style={[
-              styles.modelsPill,
-              { backgroundColor: headerSurface },
-            ]}
-          >
-            <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-              <Path
-                d="M12 3l2.1 5.2L19.5 10l-5.4 1.8L12 17l-2.1-5.2L4.5 10l5.4-1.8z"
-                fill="none"
-                stroke={textPrimary}
-                strokeWidth={1.9}
-                strokeLinejoin="round"
-              />
-            </Svg>
-            <Text style={[styles.modelsPillText, { color: textPrimary }]}>
-              Models
-            </Text>
-          </TactilePillButton>
-        </View>
-      </View>
-
-      {messages.length === 0 ? (
-        <View style={styles.emptyStage}>
-          <Animated.Image
-            source={require('../assets/rivo.png')}
-            accessibilityLabel="Rivo AI"
-            style={[styles.centerLogo, { transform: [{ scale: logoScale }] }]}
-            resizeMode="contain"
-          />
-        </View>
-      ) : (
-        <ScrollView
-          ref={scrollRef}
-          style={styles.messageList}
-          contentContainerStyle={styles.messageListContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {messages.map((msg) => {
-            const isUser = msg.role === 'user';
-            return (
-              <View
-                key={msg.id}
-                style={[
-                  styles.bubble,
-                  isUser
-                    ? [styles.userBubble, { backgroundColor: accentBlue }]
-                    : [
-                        styles.assistantBubble,
-                        { backgroundColor: isDark ? '#1E1F22' : '#F2F2F7' },
-                      ],
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.bubbleText,
-                    { color: isUser ? '#FFFFFF' : textPrimary },
-                  ]}
-                >
-                  {msg.text}
-                </Text>
-              </View>
-            );
-          })}
-        </ScrollView>
-      )}
-
-      <View
-        style={[
-          styles.composerCard,
-          { backgroundColor: composerBg },
-          !isDark && styles.composerShadow,
-        ]}
-      >
-        <Pressable
-          onPress={() => inputRef.current?.focus()}
-          style={styles.inputTapArea}
-        >
-          <TextInput
-            ref={inputRef}
-            value={input}
-            onChangeText={setInput}
-            placeholder="Ask Rivo AI..."
-            placeholderTextColor={mutedColor}
-            selectionColor={accentBlue}
-            multiline
-            maxLength={2000}
-            style={[styles.composerInput, { color: textPrimary }]}
-          />
-        </Pressable>
-
-        <View style={styles.composerActions}>
-          <TactilePillButton
-            onPress={() => {}}
-            accessibilityLabel="Attach"
-            isDark={isDark}
-            radius={19}
-            style={[styles.circleAction, { borderColor: actionBorder }]}
-          >
-            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
-              <Path
-                d="M12 5v14M5 12h14"
-                stroke={textPrimary}
-                strokeWidth={2}
-                strokeLinecap="round"
-              />
-            </Svg>
-          </TactilePillButton>
-
-          <View style={styles.composerRight}>
-            <TactilePillButton
-              onPress={() =>
-                setMode((prev) => (prev === 'Instant' ? 'Thinking' : 'Instant'))
-              }
-              accessibilityLabel={`Mode ${mode}`}
-              isDark={isDark}
-              radius={19}
-              horizontalPadding={15}
-              style={[styles.modePill, { borderColor: actionBorder }]}
-            >
-              <Text style={[styles.modePillText, { color: textPrimary }]}>
-                {mode}
-              </Text>
-            </TactilePillButton>
-
-            <TactilePillButton
-              onPress={() => {}}
-              accessibilityLabel="Voice input"
-              isDark={isDark}
-              radius={19}
-              style={[styles.circleAction, { borderColor: actionBorder }]}
-            >
-              <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-                <Rect
-                  x={9}
-                  y={3}
-                  width={6}
-                  height={11}
-                  rx={3}
-                  fill="none"
-                  stroke={textPrimary}
-                  strokeWidth={1.9}
-                />
-                <Path
-                  d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"
-                  fill="none"
-                  stroke={textPrimary}
-                  strokeWidth={1.9}
-                  strokeLinecap="round"
-                />
-              </Svg>
-            </TactilePillButton>
-
-            <TactilePillButton
-              onPress={hasText ? handleSend : () => {}}
-              accessibilityLabel={hasText ? 'Send message' : 'Start voice call'}
-              isDark={isDark}
-              radius={19}
-              rippleColor="rgba(255, 255, 255, 0.24)"
-              style={[styles.primaryAction, { backgroundColor: accentBlue }]}
-            >
-              {hasText ? (
-                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                  <Path
-                    d="M12 19V5M6 11l6-6 6 6"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth={2.4}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
-              ) : (
-                <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
-                  <Path
-                    d="M5 10v4M9.5 6.5v11M14.5 4.5v15M19 9v6"
-                    stroke="#FFFFFF"
-                    strokeWidth={2.2}
-                    strokeLinecap="round"
-                  />
-                </Svg>
-              )}
-            </TactilePillButton>
-          </View>
-        </View>
-      </View>
-      </Animated.View>
-
-      <BottomSheet
-        visible={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        header={
-          <Text style={[styles.sheetTitle, { color: textPrimary }]}>Account</Text>
+    const handleSignOutPress = async () => {
+        if (signingOut || !onSignOut) return;
+        setSigningOut(true);
+        try {
+            await onSignOut();
+            setMenuOpen(false);
+        } finally {
+            setSigningOut(false);
         }
-      >
-        <View style={styles.sheetContent}>
-          <View style={styles.profileRow}>
-            {photoUrl ? (
-              <Image source={{ uri: photoUrl }} style={styles.profileAvatar} />
-            ) : (
-              <View style={[styles.profileFallback, { backgroundColor: accentBlue }]}>
-                <Text style={styles.profileInitial}>
-                  {displayName.slice(0, 1).toUpperCase()}
-                </Text>
-              </View>
-            )}
-            <View style={styles.profileMeta}>
-              <Text style={[styles.profileName, { color: textPrimary }]}>
-                {displayName}
-              </Text>
-              {user?.email ? (
-                <Text style={[styles.profileEmail, { color: mutedColor }]}>
-                  {user.email}
-                </Text>
-              ) : null}
-            </View>
-          </View>
+    };
 
-          {onSignOut ? (
-            <View style={styles.signOutWrap}>
-              <TactilePillButton
-                onPress={handleSignOutPress}
-                disabled={signingOut}
-                accessibilityLabel="Sign out"
-                isDark={isDark}
-                radius={24}
-                fullWidth
-                style={[
-                  styles.signOutBtn,
-                  { backgroundColor: isDark ? '#202124' : '#F2F2F7' },
-                ]}
-              >
-                {signingOut ? (
-                  <UniversalLoader size="mini" color={textPrimary} />
-                ) : (
-                  <Text style={[styles.signOutText, { color: '#EF4444' }]}>
-                    Sign out
-                  </Text>
-                )}
-              </TactilePillButton>
-            </View>
-          ) : null}
-        </View>
-      </BottomSheet>
+    const bg = isDark ? '#0F1012' : '#FFFFFF';
+    const headerSurface = isDark ? '#1F2023' : '#FFFFFF';
+    const composerBg = isDark ? '#1F2023' : '#FFFFFF';
+    const navBarBackdrop = isDark ? '#1B1C1F' : '#F3F4F6';
+    const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.12)';
+    const textPrimary = isDark ? '#F2F3F5' : '#111827';
+    const mutedColor = isDark ? '#8E9299' : '#71767B';
+    const accentBlue = '#007AFF';
 
-      {insets.bottom > 0 && keyboardOverlap === 0 ? (
+    return (
         <View
-          pointerEvents="none"
-          style={[
-            styles.navBarBackdrop,
-            {
-              height: insets.bottom,
-              backgroundColor: navBarBackdrop,
-            },
-          ]}
-        />
-      ) : null}
-    </View>
-  );
+            ref={containerRef}
+            style={[
+                styles.root,
+                {
+                    backgroundColor: bg,
+                    paddingTop: insets.top + 10,
+                    paddingBottom: insets.bottom + 14 + keyboardOverlap,
+                    paddingLeft: insets.left + 16,
+                    paddingRight: insets.right + 16,
+                },
+            ]}
+        >
+            <Animated.View
+                style={[
+                    styles.enterWrap,
+                    {
+                        opacity: enterAnim,
+                        transform: [{ translateY: enterTranslateY }],
+                    },
+                ]}
+            >
+                <View style={styles.header}>
+                    <View style={styles.headerLeft}>
+                        <View style={!isDark ? styles.headerShadowWrap : undefined}>
+                            <TactilePillButton
+                                onPress={() => setMenuOpen(true)}
+                                accessibilityLabel="Menu"
+                                isDark={isDark}
+                                radius={22}
+                                style={[
+                                    styles.menuBtn,
+                                    { backgroundColor: headerSurface },
+                                ]}
+                            >
+                                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M5 9.5h14M5 14.5h14"
+                                        stroke={textPrimary}
+                                        strokeWidth={2}
+                                        strokeLinecap="round"
+                                    />
+                                </Svg>
+                            </TactilePillButton>
+                        </View>
+
+                        <Text style={[styles.headerTitle, { color: textPrimary }]}>
+                            Rivo AI
+                        </Text>
+                    </View>
+
+                    <View style={!isDark ? styles.headerShadowWrap : undefined}>
+                        <TactilePillButton
+                            onPress={() => { }}
+                            accessibilityLabel="Models"
+                            isDark={isDark}
+                            radius={22}
+                            horizontalPadding={16}
+                            style={[
+                                styles.modelsPill,
+                                { backgroundColor: headerSurface },
+                            ]}
+                        >
+                            <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M12 3l2.1 5.2L19.5 10l-5.4 1.8L12 17l-2.1-5.2L4.5 10l5.4-1.8z"
+                                    fill="none"
+                                    stroke={textPrimary}
+                                    strokeWidth={1.9}
+                                    strokeLinejoin="round"
+                                />
+                            </Svg>
+                            <Text style={[styles.modelsPillText, { color: textPrimary }]}>
+                                Models
+                            </Text>
+                        </TactilePillButton>
+                    </View>
+                </View>
+
+                {messages.length === 0 ? (
+                    <View style={styles.emptyStage}>
+                        <Animated.Image
+                            source={require('../assets/rivo.png')}
+                            accessibilityLabel="Rivo AI"
+                            style={[styles.centerLogo, { transform: [{ scale: logoScale }] }]}
+                            resizeMode="contain"
+                        />
+                    </View>
+                ) : (
+                    <ScrollView
+                        ref={scrollRef}
+                        style={styles.messageList}
+                        contentContainerStyle={styles.messageListContent}
+                        showsVerticalScrollIndicator={false}
+                        keyboardShouldPersistTaps="handled"
+                    >
+                        {messages.map((msg) => {
+                            const isUser = msg.role === 'user';
+                            return (
+                                <View
+                                    key={msg.id}
+                                    style={[
+                                        styles.bubble,
+                                        isUser
+                                            ? [styles.userBubble, { backgroundColor: accentBlue }]
+                                            : [
+                                                styles.assistantBubble,
+                                                { backgroundColor: isDark ? '#1E1F22' : '#F2F2F7' },
+                                            ],
+                                    ]}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.bubbleText,
+                                            { color: isUser ? '#FFFFFF' : textPrimary },
+                                        ]}
+                                    >
+                                        {msg.text}
+                                    </Text>
+                                </View>
+                            );
+                        })}
+                    </ScrollView>
+                )}
+
+                <View
+                    style={[
+                        styles.composerCard,
+                        { backgroundColor: composerBg },
+                        !isDark && styles.composerShadow,
+                    ]}
+                >
+                    <Pressable
+                        onPress={() => inputRef.current?.focus()}
+                        style={styles.inputTapArea}
+                    >
+                        <TextInput
+                            ref={inputRef}
+                            value={input}
+                            onChangeText={setInput}
+                            placeholder="Ask Rivo AI..."
+                            placeholderTextColor={mutedColor}
+                            selectionColor={accentBlue}
+                            multiline
+                            maxLength={2000}
+                            style={[styles.composerInput, { color: textPrimary }]}
+                        />
+                    </Pressable>
+
+                    <View style={styles.composerActions}>
+                        <TactilePillButton
+                            onPress={() => { }}
+                            accessibilityLabel="Attach"
+                            isDark={isDark}
+                            radius={19}
+                            style={[styles.circleAction, { borderColor: actionBorder }]}
+                        >
+                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M12 5v14M5 12h14"
+                                    stroke={textPrimary}
+                                    strokeWidth={2}
+                                    strokeLinecap="round"
+                                />
+                            </Svg>
+                        </TactilePillButton>
+
+                        <View style={styles.composerRight}>
+                            <TactilePillButton
+                                onPress={() =>
+                                    setMode((prev) => (prev === 'Instant' ? 'Thinking' : 'Instant'))
+                                }
+                                accessibilityLabel={`Mode ${mode}`}
+                                isDark={isDark}
+                                radius={19}
+                                horizontalPadding={15}
+                                style={[styles.modePill, { borderColor: actionBorder }]}
+                            >
+                                <Text style={[styles.modePillText, { color: textPrimary }]}>
+                                    {mode}
+                                </Text>
+                            </TactilePillButton>
+
+                            <TactilePillButton
+                                onPress={() => {}}
+                                accessibilityLabel="Voice input"
+                                isDark={isDark}
+                                radius={19}
+                                style={[styles.circleAction, { borderColor: actionBorder }]}
+                            >
+                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                    <Rect
+                                        x={9}
+                                        y={3}
+                                        width={6}
+                                        height={11}
+                                        rx={3}
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.9}
+                                    />
+                                    <Path
+                                        d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.9}
+                                        strokeLinecap="round"
+                                    />
+                                </Svg>
+                            </TactilePillButton>
+
+                            <TactilePillButton
+                                onPress={hasText ? handleSend : () => { }}
+                                accessibilityLabel={hasText ? 'Send message' : 'Start voice call'}
+                                isDark={isDark}
+                                radius={19}
+                                rippleColor="rgba(255, 255, 255, 0.24)"
+                                style={[styles.primaryAction, { backgroundColor: accentBlue }]}
+                            >
+                                {hasText ? (
+                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                        <Path
+                                            d="M12 19V5M6 11l6-6 6 6"
+                                            fill="none"
+                                            stroke="#FFFFFF"
+                                            strokeWidth={2.4}
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </Svg>
+                                ) : (
+                                    <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                        <Path
+                                            d="M5 10v4M9.5 6.5v11M14.5 4.5v15M19 9v6"
+                                            stroke="#FFFFFF"
+                                            strokeWidth={2.2}
+                                            strokeLinecap="round"
+                                        />
+                                    </Svg>
+                                )}
+                            </TactilePillButton>
+                        </View>
+                    </View>
+                </View>
+            </Animated.View>
+
+            <BottomSheet
+                visible={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                header={
+                    <Text style={[styles.sheetTitle, { color: textPrimary }]}>Account</Text>
+                }
+            >
+                <View style={styles.sheetContent}>
+                    <View style={styles.profileRow}>
+                        {photoUrl ? (
+                            <Image source={{ uri: photoUrl }} style={styles.profileAvatar} />
+                        ) : (
+                            <View style={[styles.profileFallback, { backgroundColor: accentBlue }]}>
+                                <Text style={styles.profileInitial}>
+                                    {displayName.slice(0, 1).toUpperCase()}
+                                </Text>
+                            </View>
+                        )}
+                        <View style={styles.profileMeta}>
+                            <Text style={[styles.profileName, { color: textPrimary }]}>
+                                {displayName}
+                            </Text>
+                            {user?.email ? (
+                                <Text style={[styles.profileEmail, { color: mutedColor }]}>
+                                    {user.email}
+                                </Text>
+                            ) : null}
+                        </View>
+                    </View>
+
+                    {onSignOut ? (
+                        <View style={styles.signOutWrap}>
+                            <TactilePillButton
+                                onPress={handleSignOutPress}
+                                disabled={signingOut}
+                                accessibilityLabel="Sign out"
+                                isDark={isDark}
+                                radius={24}
+                                fullWidth
+                                style={[
+                                    styles.signOutBtn,
+                                    { backgroundColor: isDark ? '#202124' : '#F2F2F7' },
+                                ]}
+                            >
+                                {signingOut ? (
+                                    <UniversalLoader size="mini" color={textPrimary} />
+                                ) : (
+                                    <Text style={[styles.signOutText, { color: '#EF4444' }]}>
+                                        Sign out
+                                    </Text>
+                                )}
+                            </TactilePillButton>
+                        </View>
+                    ) : null}
+                </View>
+            </BottomSheet>
+
+            {insets.bottom > 0 && keyboardOverlap === 0 ? (
+                <View
+                    pointerEvents="none"
+                    style={[
+                        styles.navBarBackdrop,
+                        {
+                            height: insets.bottom,
+                            backgroundColor: navBarBackdrop,
+                        },
+                    ]}
+                />
+            ) : null}
+        </View>
+    );
 }
 
 const styles = StyleSheet.create({
