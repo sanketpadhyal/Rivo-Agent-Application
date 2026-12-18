@@ -4803,42 +4803,14 @@ export default function ChatPage({
                 <View
                     style={[
                         styles.downloaderOverlay,
-                        { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
+                        {
+                            backgroundColor: isDark ? '#131F22' : '#FFFFFF',
+                            paddingTop: insets.top + 8,
+                            paddingBottom: insets.bottom,
+                        },
                     ]}
                 >
-                    <ChatModelDownload
-                        visible={activeDownloader === 'chat'}
-                        closeModelRef={closeModelRef}
-                        closeDownloadingRef={closeDownloadingRef}
-                        onContinue={() => {
-                            setActiveDownloader(null);
-                            loadChatModels();
-                        }}
-                    />
-                    <VoiceModelDownload
-                        visible={activeDownloader === 'voice'}
-                        closeModelRef={closeModelRef}
-                        closeDownloadingRef={closeDownloadingRef}
-                        onContinue={() => setActiveDownloader(null)}
-                    />
-                    <VisionModelDownloadingView
-                        visible={activeDownloader === 'vision'}
-                        onContinue={() => setActiveDownloader(null)}
-                    />
-                    <ImageGenDownloadingView
-                        visible={activeDownloader === 'imagegen'}
-                        onContinue={() => setActiveDownloader(null)}
-                    />
-
-                    <View
-                        style={[
-                            styles.downloaderTopBar,
-                            {
-                                paddingTop: insets.top + 10,
-                                paddingHorizontal: 18,
-                            },
-                        ]}
-                    >
+                    <View style={styles.downloaderTopBar}>
                         <TactilePillButton
                             onPress={() => {
                                 if (closeDownloadingRef.current) {
@@ -4871,6 +4843,42 @@ export default function ChatPage({
                                 />
                             </Svg>
                         </TactilePillButton>
+                        <Text style={[styles.downloaderHeaderTitle, { color: textPrimary }]}>
+                            {activeDownloader === 'chat'
+                                ? 'Chat Models'
+                                : activeDownloader === 'voice'
+                                    ? 'Voice Models'
+                                    : activeDownloader === 'vision'
+                                        ? 'Vision Model'
+                                        : 'Image Model'}
+                        </Text>
+                        <View style={styles.downloaderHeaderSpacer} />
+                    </View>
+
+                    <View style={styles.downloaderBody}>
+                        <ChatModelDownload
+                            visible={activeDownloader === 'chat'}
+                            closeModelRef={closeModelRef}
+                            closeDownloadingRef={closeDownloadingRef}
+                            onContinue={() => {
+                                setActiveDownloader(null);
+                                loadChatModels();
+                            }}
+                        />
+                        <VoiceModelDownload
+                            visible={activeDownloader === 'voice'}
+                            closeModelRef={closeModelRef}
+                            closeDownloadingRef={closeDownloadingRef}
+                            onContinue={() => setActiveDownloader(null)}
+                        />
+                        <VisionModelDownloadingView
+                            visible={activeDownloader === 'vision'}
+                            onContinue={() => setActiveDownloader(null)}
+                        />
+                        <ImageGenDownloadingView
+                            visible={activeDownloader === 'imagegen'}
+                            onContinue={() => setActiveDownloader(null)}
+                        />
                     </View>
                 </View>
             ) : null}
@@ -6020,16 +6028,26 @@ const styles = StyleSheet.create({
         right: 0,
         bottom: 0,
         zIndex: 40,
+        flexDirection: 'column',
     },
     downloaderTopBar: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        zIndex: 50,
+        paddingHorizontal: 16,
+        paddingBottom: 10,
+    },
+    downloaderHeaderTitle: {
+        fontSize: 17,
+        fontWeight: '600',
+    },
+    downloaderHeaderSpacer: {
+        width: 40,
+    },
+    downloaderBody: {
+        flex: 1,
+        paddingHorizontal: 16,
+        overflow: 'hidden',
     },
     downloaderBackBtn: {
         width: 40,
