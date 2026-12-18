@@ -60,6 +60,9 @@ interface ChatMessage {
     phase?: GenerationPhase;
     statusText?: string;
     streaming?: boolean;
+    interrupted?: boolean;
+    thoughtMs?: number;
+    elapsedMs?: number;
     feedback?: 'up' | 'down';
 }
 
@@ -160,7 +163,7 @@ function renderInlineMarkdown(
     isDark: boolean,
     keyPrefix: string,
 ) {
-    const tokens = line.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\*[^*]+\*)/g);
+    const tokens = line.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\\\([^)]+\\\)|\$[^$\n]+\$|\*[^*]+\*)/g);
     return tokens.map((tok, i) => {
         if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
             return (
@@ -194,6 +197,26 @@ function renderInlineMarkdown(
                     ]}
                 >
                     {` ${tok.slice(1, -1)} `}
+                </Text>
+            );
+        }
+        if (tok.startsWith('\\(') && tok.endsWith('\\)') && tok.length > 4) {
+            return (
+                <Text
+                    key={`${keyPrefix}-im-${i}`}
+                    style={{ fontStyle: 'italic', color: textColor }}
+                >
+                    {prettifyLatex(tok.slice(2, -2))}
+                </Text>
+            );
+        }
+        if (tok.startsWith('$') && tok.endsWith('$') && tok.length > 2) {
+            return (
+                <Text
+                    key={`${keyPrefix}-dm-${i}`}
+                    style={{ fontStyle: 'italic', color: textColor }}
+                >
+                    {prettifyLatex(tok.slice(1, -1))}
                 </Text>
             );
         }
@@ -285,6 +308,28 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
             continue;
         }
 
+        if (!inCode && !inMath) {
+            const singleBracketMath = line.match(/^\s*\\\[(.+?)\\\]\s*$/);
+            if (singleBracketMath) {
+                flushText();
+                blocks.push({ type: 'math', content: singleBracketMath[1].trim() });
+                i += 1;
+                continue;
+            }
+            if (/^\s*\\\[\s*$/.test(line)) {
+                flushText();
+                inMath = true;
+                i += 1;
+                continue;
+            }
+        }
+        if (inMath && /^\s*\\\]\s*$/.test(line)) {
+            blocks.push({ type: 'math', content: buffer.join('\n').trim() });
+            buffer = [];
+            inMath = false;
+            i += 1;
+            continue;
+        }
         if (!inCode && line.trim() === '$$') {
             if (!inMath) {
                 flushText();
@@ -530,48 +575,67 @@ function prettifyLatex(input: string): string {
         .trim();
 }
 
+function parseBalancedGroup(str: string, startIdx: number): { value: string; nextIdx: number } | null {
+    if (str[startIdx] !== '{') return null;
+    let depth = 0;
+    for (let i = startIdx; i < str.length; i += 1) {
+        if (str[i] === '{') depth += 1;
+        else if (str[i] === '}') {
+            depth -= 1;
+            if (depth === 0) {
+                return { value: str.slice(startIdx + 1, i), nextIdx: i + 1 };
+            }
+        }
+    }
+    return null;
+}
+
 function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
     const cleaned = raw
         .replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1')
         .trim();
-    const fracMatch = cleaned.match(/^(.*?)\\frac\{([^{}]*)\}\{([^{}]*)\}(.*)$/s);
-    if (fracMatch) {
-        const prefix = prettifyLatex(fracMatch[1]);
-        const num = prettifyLatex(fracMatch[2]);
-        const den = prettifyLatex(fracMatch[3]);
-        const suffix = prettifyLatex(fracMatch[4]);
-        return (
-            <View style={styles.mathFracRow}>
-                {prefix ? (
-                    <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
-                        {`${prefix} `}
-                    </Text>
-                ) : null}
-                <View style={styles.mathFracCol}>
-                    <Text selectable style={[styles.mathFracPart, { color: textColor }]}>
-                        {num}
-                    </Text>
-                    <View
-                        style={[
-                            styles.mathFracBar,
-                            {
-                                backgroundColor: isDark
-                                    ? 'rgba(255, 255, 255, 0.55)'
-                                    : 'rgba(15, 23, 42, 0.55)',
-                            },
-                        ]}
-                    />
-                    <Text selectable style={[styles.mathFracPart, { color: textColor }]}>
-                        {den}
-                    </Text>
+    const fracIdx = cleaned.indexOf('\\frac{');
+    if (fracIdx !== -1) {
+        const numGroup = parseBalancedGroup(cleaned, fracIdx + 5);
+        const denGroup = numGroup ? parseBalancedGroup(cleaned, numGroup.nextIdx) : null;
+        if (numGroup && denGroup) {
+            const prefix = prettifyLatex(cleaned.slice(0, fracIdx));
+            const num = prettifyLatex(numGroup.value);
+            const den = prettifyLatex(denGroup.value);
+            const suffix = prettifyLatex(cleaned.slice(denGroup.nextIdx));
+            return (
+                <View style={styles.mathFracRow}>
+                    {prefix ? (
+                        <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
+                            {`${prefix} `}
+                        </Text>
+                    ) : null}
+                    <View style={styles.mathFracCol}>
+                        <Text selectable style={[styles.mathFracPart, { color: textColor }]}>
+                            {num}
+                        </Text>
+                        <View
+                            style={[
+                                styles.mathFracBar,
+                                {
+                                    backgroundColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.55)'
+                                        : 'rgba(15, 23, 42, 0.55)',
+                                },
+                            ]}
+                        />
+                        <Text selectable style={[styles.mathFracPart, { color: textColor }]}>
+                            {den}
+                        </Text>
+                    </View>
+                    {suffix ? (
+                        <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
+                            {` ${suffix}`}
+                        </Text>
+                    ) : null}
                 </View>
-                {suffix ? (
-                    <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
-                        {` ${suffix}`}
-                    </Text>
-                ) : null}
-            </View>
-        );
+            );
+        }
     }
     return (
         <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
@@ -956,7 +1020,11 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                         style={styles.thinkingToggle}
                     >
                         <Text style={[styles.thinkingToggleText, { color: mutedColor }]}>
-                            {showThinking ? 'Hide reasoning' : 'Thought process'}
+                            {showThinking
+                                ? 'Hide reasoning'
+                                : msg.thoughtMs
+                                    ? `Thought for ${(msg.thoughtMs / 1000).toFixed(1)}s`
+                                    : 'Thought process'}
                         </Text>
                         <Svg
                             width={13}
@@ -1003,58 +1071,72 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                 </View>
             ) : null}
 
-            {!msg.streaming && msg.text ? (
+            {!msg.streaming && (msg.text || msg.interrupted) ? (
                 <View style={styles.assistantActions}>
-                    <Pressable
-                        onPress={() => {
-                            triggerHaptic('tap');
-                            copyToClipboard(msg.text);
-                        }}
-                        hitSlop={8}
-                        accessibilityLabel="Copy response"
-                        style={styles.assistantActionBtn}
-                    >
-                        <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                            <Rect
-                                x={9}
-                                y={9}
-                                width={13}
-                                height={13}
-                                rx={2}
-                                fill="none"
-                                stroke={mutedColor}
-                                strokeWidth={1.7}
-                            />
-                            <Path
-                                d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-                                fill="none"
-                                stroke={mutedColor}
-                                strokeWidth={1.7}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                        </Svg>
-                    </Pressable>
-                    <Pressable
-                        onPress={() => {
-                            triggerHaptic('tap');
-                            Share.share({ message: msg.text }).catch(() => { });
-                        }}
-                        hitSlop={8}
-                        accessibilityLabel="Share response"
-                        style={styles.assistantActionBtn}
-                    >
-                        <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                            <Path
-                                d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"
-                                fill="none"
-                                stroke={mutedColor}
-                                strokeWidth={1.7}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                        </Svg>
-                    </Pressable>
+                    {msg.text ? (
+                        <>
+                            <Pressable
+                                onPress={() => {
+                                    triggerHaptic('tap');
+                                    copyToClipboard(msg.text);
+                                }}
+                                hitSlop={8}
+                                accessibilityLabel="Copy response"
+                                style={styles.assistantActionBtn}
+                            >
+                                <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                                    <Rect
+                                        x={9}
+                                        y={9}
+                                        width={13}
+                                        height={13}
+                                        rx={2}
+                                        fill="none"
+                                        stroke={mutedColor}
+                                        strokeWidth={1.7}
+                                    />
+                                    <Path
+                                        d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                                        fill="none"
+                                        stroke={mutedColor}
+                                        strokeWidth={1.7}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </Pressable>
+                            <Pressable
+                                onPress={() => {
+                                    triggerHaptic('tap');
+                                    Share.share({ message: msg.text }).catch(() => { });
+                                }}
+                                hitSlop={8}
+                                accessibilityLabel="Share response"
+                                style={styles.assistantActionBtn}
+                            >
+                                <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"
+                                        fill="none"
+                                        stroke={mutedColor}
+                                        strokeWidth={1.7}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </Pressable>
+                        </>
+                    ) : null}
+                    {msg.interrupted ? (
+                        <Text style={[styles.interruptedText, { color: '#F59E0B' }]}>
+                            Chat interrupted
+                        </Text>
+                    ) : null}
+                    {msg.elapsedMs ? (
+                        <Text style={[styles.elapsedText, { color: mutedColor }]}>
+                            {`${(msg.elapsedMs / 1000).toFixed(1)}s`}
+                        </Text>
+                    ) : null}
                 </View>
             ) : null}
         </View>
@@ -1278,6 +1360,7 @@ export default function ChatPage({
     const scrollAfterSendRef = useRef(false);
     const userScrolledUpRef = useRef(false);
     const lastContentHeightRef = useRef(0);
+    const wasInterruptedRef = useRef(false);
     const modalOpenRef = useRef(false);
     const closeModelRef = useRef<(() => void) | null>(null);
     const closeDownloadingRef = useRef<(() => void) | null>(null);
@@ -1580,6 +1663,9 @@ export default function ChatPage({
         const distanceFromBottom =
             contentSize.height - (contentOffset.y + layoutMeasurement.height);
         const minScrollSpacer = Math.round(Dimensions.get('window').height * 0.56);
+        if (distanceFromBottom <= minScrollSpacer + 60) {
+            userScrolledUpRef.current = false;
+        }
         const shouldShow =
             distanceFromBottom > minScrollSpacer &&
             contentSize.height > layoutMeasurement.height + 160;
@@ -1692,6 +1778,11 @@ export default function ChatPage({
             setActiveChatId(sessionId);
         }
 
+        const genStart = Date.now();
+        let thoughtStart: number | null = null;
+        let thoughtDurationMs = 0;
+        wasInterruptedRef.current = false;
+
         try {
             const final = await generateLocalReply({
                 modelId: targetModel.id,
@@ -1700,6 +1791,11 @@ export default function ChatPage({
                 history: effectiveHistory,
                 profile,
                 onUpdate: (update) => {
+                    if (update.phase === 'thinking' && thoughtStart === null) {
+                        thoughtStart = Date.now();
+                    } else if (update.phase === 'generating' && thoughtStart !== null && thoughtDurationMs === 0) {
+                        thoughtDurationMs = Date.now() - thoughtStart;
+                    }
                     setMessages((prev) =>
                         prev.map((m) =>
                             m.id === assistantId
@@ -1715,7 +1811,9 @@ export default function ChatPage({
                     );
                 },
             });
-            const finalReplyText = final.content || 'Done.';
+            const totalMs = Date.now() - genStart;
+            const interrupted = wasInterruptedRef.current;
+            const finalReplyText = final.content || (interrupted ? '' : 'Done.');
             setMessages((prev) =>
                 prev.map((m) =>
                     m.id === assistantId
@@ -1723,6 +1821,9 @@ export default function ChatPage({
                             ...m,
                             text: finalReplyText,
                             thinking: final.thinking || m.thinking,
+                            thoughtMs: thoughtDurationMs > 0 ? thoughtDurationMs : undefined,
+                            elapsedMs: totalMs,
+                            interrupted,
                             streaming: false,
                         }
                         : m,
@@ -2173,8 +2274,8 @@ export default function ChatPage({
                         contentContainerStyle={[
                             styles.messageListContent,
                             {
-                                paddingTop: insets.top + 74,
-                                paddingBottom: insets.bottom + 148 + keyboardOverlap,
+                                paddingTop: insets.top + 82,
+                                paddingBottom: insets.bottom + 188 + keyboardOverlap,
                             },
                         ]}
                         showsVerticalScrollIndicator={false}
@@ -2213,7 +2314,7 @@ export default function ChatPage({
                                                 scrollAfterSendRef.current = false;
                                                 const targetY = Math.max(
                                                     0,
-                                                    e.nativeEvent.layout.y - (insets.top + 68),
+                                                    e.nativeEvent.layout.y - (insets.top + 96),
                                                 );
                                                 scrollRef.current?.scrollTo({
                                                     y: targetY,
@@ -2518,6 +2619,7 @@ export default function ChatPage({
                                         isGenerating
                                             ? () => {
                                                 triggerHaptic('stop');
+                                                wasInterruptedRef.current = true;
                                                 stopLocalGeneration();
                                             }
                                             : hasText
@@ -3996,6 +4098,16 @@ const styles = StyleSheet.create({
     },
     assistantActionBtn: {
         paddingVertical: 2,
+    },
+    interruptedText: {
+        fontSize: 12.5,
+        fontWeight: '500',
+        marginLeft: 2,
+    },
+    elapsedText: {
+        fontSize: 12,
+        fontWeight: '400',
+        marginLeft: 2,
     },
     stopSquare: {
         width: 12,
