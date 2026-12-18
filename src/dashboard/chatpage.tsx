@@ -377,17 +377,22 @@ export default function ChatPage({
           !isDark && styles.composerShadow,
         ]}
       >
-        <TextInput
-          ref={inputRef}
-          value={input}
-          onChangeText={setInput}
-          placeholder="Ask Rivo AI..."
-          placeholderTextColor={mutedColor}
-          selectionColor={accentBlue}
-          multiline
-          maxLength={2000}
-          style={[styles.composerInput, { color: textPrimary }]}
-        />
+        <Pressable
+          onPress={() => inputRef.current?.focus()}
+          style={styles.inputTapArea}
+        >
+          <TextInput
+            ref={inputRef}
+            value={input}
+            onChangeText={setInput}
+            placeholder="Ask Rivo AI..."
+            placeholderTextColor={mutedColor}
+            selectionColor={accentBlue}
+            multiline
+            maxLength={2000}
+            style={[styles.composerInput, { color: textPrimary }]}
+          />
+        </Pressable>
 
         <View style={styles.composerActions}>
           <TactilePillButton
@@ -659,6 +664,9 @@ const styles = StyleSheet.create({
     maxHeight: 112,
     paddingVertical: 0,
     paddingHorizontal: 2,
+  },
+  inputTapArea: {
+    width: '100%',
   },
   composerActions: {
     flexDirection: 'row',
