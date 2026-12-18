@@ -68,7 +68,6 @@ export default function AboutYouPage(props: SetupPageProps) {
       step={7}
       totalSteps={7}
       showPlaceholder={false}
-      headerLogo
       ctaLabel="Get Started"
       title={firstName ? `About You, ${firstName}` : 'About You'}
       subtitle="Share a few details so Rivo tailors replies in your chats."
