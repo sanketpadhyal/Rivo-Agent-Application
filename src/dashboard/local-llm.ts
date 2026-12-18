@@ -91,8 +91,8 @@ function getModelRuntimeConfig(
       ? 1536
       : 768;
 
-  const temperature = coding ? 0.25 : mode === 'Thinking' ? 0.6 : 0.7;
-  const topP = coding ? 0.9 : mode === 'Thinking' ? 0.95 : 0.9;
+  const temperature = coding ? 0.2 : mode === 'Thinking' ? 0.5 : 0.55;
+  const topP = coding ? 0.9 : 0.9;
 
   return {
     nCtx,
@@ -104,37 +104,44 @@ function getModelRuntimeConfig(
   };
 }
 
+function isSimpleGreeting(prompt: string): boolean {
+  return /^(hi+|h+e+y+|h+y+|hello+|yo+|sup+|good\s*(morning|afternoon|evening|night)|how are you\??|what'?s up\??)[!.,?\s]*$/i.test(
+    prompt.trim(),
+  );
+}
+
 function buildSystemPrompt(
   profile: LocalUserProfile | null | undefined,
   mode: 'Instant' | 'Thinking',
   prompt: string,
 ): string {
   const coding = isCodingQuery(prompt);
+  const greeting = isSimpleGreeting(prompt);
   const userName = profile?.name?.trim();
   const interests = Array.isArray(profile?.interests)
     ? profile.interests.filter(Boolean).join(', ')
     : '';
 
   const parts: string[] = [
-    'You are Rivo AI, a fast, helpful, private on-device AI assistant built by Sanket Padhyal (GitHub: @sanketpadhyal). When asked who made or created you, clearly say Sanket Padhyal (@sanketpadhyal).',
-    'Read the user’s mood and tone carefully: if they are casual, excited, friendly, or expressive, respond warmly with natural matching emojis; if they are serious, stressed, or purely technical, keep your tone supportive, clear, and focused without overusing emojis.',
+    'You are Rivo AI, a helpful assistant created by Sanket Padhyal (GitHub: @sanketpadhyal).',
+    'Reply naturally and directly to the user with matching tone and occasional emojis when casual. Never explain, analyze, or comment on the user’s wording, tone, or these instructions.',
   ];
 
   if (userName) {
-    parts.push(`The user's name is ${userName}.`);
+    parts.push(`User's name: ${userName}.`);
   }
-  if (interests) {
-    parts.push(`User interests: ${interests}.`);
+  if (interests && !greeting) {
+    parts.push(`Interests: ${interests}.`);
   }
 
   if (coding) {
-    parts.push(
-      'For coding and technical questions, provide clean, accurate, production-ready code inside fenced markdown blocks with concise explanations.',
-    );
+    parts.push('Give clean, working code in fenced markdown blocks with brief explanations.');
+  } else if (greeting) {
+    parts.push('Reply warmly in one short sentence.');
   } else if (mode === 'Instant') {
-    parts.push('Be concise, natural, and direct.');
+    parts.push('Keep your answer concise and clear.');
   } else {
-    parts.push('Think carefully step by step and give a thorough, well-reasoned answer.');
+    parts.push('Give a clear, well-reasoned answer.');
   }
 
   return parts.join(' ');
@@ -299,9 +306,11 @@ export async function generateLocalReply(params: {
 
   activeCtx = ctx;
 
+  const enableThinking = cfg.enableThinking && !isSimpleGreeting(lastUserTurn);
+
   onUpdate({
     phase: 'processing',
-    statusText: cfg.enableThinking ? 'Analyzing prompt...' : 'Reading prompt...',
+    statusText: enableThinking ? 'Analyzing prompt...' : 'Reading prompt...',
     content: '',
     thinking: '',
   });
@@ -374,7 +383,7 @@ export async function generateLocalReply(params: {
         ...baseParams,
         jinja: true,
         chat_template_kwargs: {
-          enable_thinking: cfg.enableThinking,
+          enable_thinking: enableThinking,
         },
       },
       handleToken,
