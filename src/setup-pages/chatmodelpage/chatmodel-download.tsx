@@ -927,20 +927,53 @@ export default function ChatModelDownload({
                         .slice(0, 12);
 
                     if (ggufFiles.length === 0) {
-                        throw new Error('No chat GGUF files found in this repository.');
+                        const modelName = directRepo.split('/').pop() || directRepo;
+                        const fallbackRes = await fetch(
+                            `https://huggingface.co/api/models?search=${encodeURIComponent(modelName)}&pipeline_tag=text-generation&filter=gguf&sort=downloads&direction=-1&limit=12`,
+                            { signal: controller.signal },
+                        );
+                        const fallbackRows = fallbackRes.ok
+                            ? ((await fallbackRes.json()) as {
+                                id?: string;
+                                downloads?: number;
+                                likes?: number;
+                                pipeline_tag?: string;
+                                tags?: string[];
+                            }[])
+                            : [];
+                        const matchingGgufs = fallbackRows.filter(
+                            (r) =>
+                                Boolean(r.id) &&
+                                isChatModelRepo(r.id as string, r.pipeline_tag, r.tags),
+                        );
+                        if (matchingGgufs.length === 0) {
+                            throw new Error('This repo has Safetensors weights only (no GGUF files found).');
+                        }
+                        setImportError(`No GGUF in ${directRepo} — showing GGUF versions:`);
+                        setHfResults(
+                            matchingGgufs.map((r) => ({
+                                id: r.id as string,
+                                name: (r.id as string).split('/').pop() || (r.id as string),
+                                repo: r.id as string,
+                                quant: 'GGUF',
+                                size: 'Hugging Face',
+                                downloads: formatDownloads(r.downloads),
+                                likes: r.likes ?? 0,
+                            })),
+                        );
+                    } else {
+                        setHfResults(
+                            ggufFiles.map((f) => ({
+                                id: `${directRepo}/${f.path}`,
+                                name: f.path?.split('/').pop()?.replace(/\.gguf$/i, '') || directRepo,
+                                repo: directRepo,
+                                quant: extractQuant(f.path || ''),
+                                size: formatBytes(f.size),
+                                downloads: formatDownloads(meta.downloads),
+                                likes: meta.likes ?? 0,
+                            })),
+                        );
                     }
-
-                    setHfResults(
-                        ggufFiles.map((f) => ({
-                            id: `${directRepo}/${f.path}`,
-                            name: f.path?.split('/').pop()?.replace(/\.gguf$/i, '') || directRepo,
-                            repo: directRepo,
-                            quant: extractQuant(f.path || ''),
-                            size: formatBytes(f.size),
-                            downloads: formatDownloads(meta.downloads),
-                            likes: meta.likes ?? 0,
-                        })),
-                    );
                 } else {
                     const searchTerm = trimmed || 'gguf';
                     const res = await fetch(
