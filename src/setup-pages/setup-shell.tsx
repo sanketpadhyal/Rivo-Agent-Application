@@ -35,6 +35,7 @@ interface SetupShellProps extends SetupPageProps {
   ctaLabel?: string;
   nextDisabled?: boolean;
   showPlaceholder?: boolean;
+  headerLogo?: boolean;
 }
 
 interface AppleCardProps {
@@ -136,6 +137,7 @@ export default function SetupShell({
   ctaLabel,
   nextDisabled = false,
   showPlaceholder = true,
+  headerLogo = false,
   isActive = true,
   onNext,
   onBack,
@@ -195,29 +197,66 @@ export default function SetupShell({
       ]}
     >
       <View style={styles.topRow}>
-        {onBack ? (
-          <UniversalButton
-            onPress={onBack}
-            pressedScale={0.92}
-            pressedOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            style={[styles.backCircle, isDark && styles.backCircleDark]}
-          >
-            <Svg width={18} height={18} viewBox="0 0 24 24">
-              <Path
-                fill="none"
-                stroke={isDark ? '#F8FAFC' : '#0F172A'}
-                strokeWidth={2.4}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M15 6l-6 6 6 6"
+        <View style={styles.topLeftRow}>
+          {onBack ? (
+            <UniversalButton
+              onPress={onBack}
+              pressedScale={0.92}
+              pressedOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={[styles.backCircle, isDark && styles.backCircleDark]}
+            >
+              <Svg width={18} height={18} viewBox="0 0 24 24">
+                <Path
+                  fill="none"
+                  stroke={isDark ? '#F8FAFC' : '#0F172A'}
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15 6l-6 6 6 6"
+                />
+              </Svg>
+            </UniversalButton>
+          ) : (
+            <View style={styles.backPlaceholder} />
+          )}
+          {headerLogo ? (
+            <View style={styles.headerLogoBox}>
+              {showBlurredLayer ? (
+                <Animated.Image
+                  source={iconSource ?? require('../assets/rivo.png')}
+                  blurRadius={16}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                  style={[
+                    styles.heroLogo,
+                    styles.heroLogoOverlay,
+                    styles.headerLogoSize,
+                    {
+                      opacity: blurredOpacity,
+                      transform: [{ scale: logoScale }],
+                    },
+                  ]}
+                  resizeMode="contain"
+                />
+              ) : null}
+              <Animated.Image
+                source={iconSource ?? require('../assets/rivo.png')}
+                accessibilityLabel={iconLabel ?? 'Rivo'}
+                style={[
+                  styles.heroLogo,
+                  styles.headerLogoSize,
+                  {
+                    opacity: sharpOpacity,
+                    transform: [{ scale: logoScale }],
+                  },
+                ]}
+                resizeMode="contain"
               />
-            </Svg>
-          </UniversalButton>
-        ) : (
-          <View style={styles.backPlaceholder} />
-        )}
+            </View>
+          ) : null}
+        </View>
         <Text style={[styles.stepText, isDark && styles.mutedDark]}>
           {step} / {totalSteps}
         </Text>
@@ -225,10 +264,14 @@ export default function SetupShell({
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          headerLogo && styles.scrollContentWithHeaderLogo,
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.heroIconWrap}>
+        {!headerLogo ? (
+          <View style={styles.heroIconWrap}>
           {icon ?? (
             <View style={styles.heroLogoBox}>
               {showBlurredLayer ? (
@@ -266,7 +309,8 @@ export default function SetupShell({
               />
             </View>
           )}
-        </View>
+          </View>
+        ) : null}
 
         <Animated.View
           style={{
@@ -356,6 +400,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 40,
   },
+  topLeftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  headerLogoBox: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerLogoSize: {
+    width: 36,
+    height: 36,
+  },
   backCircle: {
     width: 38,
     height: 38,
@@ -382,6 +441,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingTop: 22,
     paddingBottom: 20,
+  },
+  scrollContentWithHeaderLogo: {
+    paddingTop: 14,
   },
   heroIconWrap: {
     alignItems: 'center',
