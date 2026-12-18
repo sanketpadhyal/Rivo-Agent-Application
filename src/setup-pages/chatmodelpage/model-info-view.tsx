@@ -46,6 +46,7 @@ interface ModelInfoViewProps {
   model: ModelDetailData;
   isDownloaded: boolean;
   isDownloading: boolean;
+  resumePercent?: number;
   onDownload: () => void;
   onContinue?: () => void;
   onUninstall?: () => void;
@@ -55,6 +56,7 @@ export default function ModelInfoView({
   model,
   isDownloaded,
   isDownloading,
+  resumePercent,
   onDownload,
   onContinue,
   onUninstall,
@@ -427,7 +429,11 @@ export default function ModelInfoView({
                     ? 'Too Heavy for Device'
                     : isDownloaded
                       ? 'Continue'
-                      : `Download (${model.size})`}
+                      : typeof resumePercent === 'number'
+                        ? resumePercent > 0
+                          ? `Continue Downloading (${resumePercent}%)`
+                          : 'Continue Downloading'
+                        : `Download (${model.size})`}
                 </Text>
               )}
             </UniversalButton>

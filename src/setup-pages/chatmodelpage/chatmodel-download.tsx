@@ -5,6 +5,7 @@ import {
     Easing,
     Image,
     Keyboard,
+    NativeEventEmitter,
     NativeModules,
     Platform,
     Pressable,
@@ -672,6 +673,11 @@ export default function ChatModelDownload({
     const [fetchingInfoId, setFetchingInfoId] = useState<string | null>(null);
     const [selectedModelInfo, setSelectedModelInfo] = useState<ModelDetailData | null>(null);
     const [downloadViewModel, setDownloadViewModel] = useState<ModelDetailData | null>(null);
+    const [cachedDownload, setCachedDownload] = useState<{
+        modelId: string;
+        status: 'downloading' | 'paused' | 'error';
+        percent: number;
+    } | null>(null);
     const [isFiltering, setIsFiltering] = useState(false);
     const [isEntering, setIsEntering] = useState(false);
     const [specsOpen, setSpecsOpen] = useState(false);
@@ -780,6 +786,18 @@ export default function ChatModelDownload({
                 if (rawActive) setActiveId(rawActive);
                 if (rawResumeModel && nativeState) {
                     const st = nativeState.status as string | undefined;
+                    if (st === 'downloading' || st === 'paused' || st === 'error') {
+                        const written = Number(nativeState.bytesWritten ?? 0);
+                        const total = Number(nativeState.totalBytes ?? 0);
+                        const pct = total > 0 ? Math.min(99, Math.max(0, Math.round((written / total) * 100))) : 0;
+                        if (nativeState.modelId) {
+                            setCachedDownload({
+                                modelId: nativeState.modelId as string,
+                                status: st,
+                                percent: pct,
+                            });
+                        }
+                    }
                     if (st === 'downloading' || st === 'paused' || st === 'done' || st === 'error') {
                         try {
                             const saved = JSON.parse(rawResumeModel) as ModelDetailData;
@@ -819,6 +837,68 @@ export default function ChatModelDownload({
             if (downloadTimerRef.current) clearTimeout(downloadTimerRef.current);
         };
     }, []);
+
+    useEffect(() => {
+        const downloader = NativeModules.RivoModelDownloader as
+            | {
+                getDownloadState?: (id: string | null) => Promise<{
+                    status?: string;
+                    modelId?: string;
+                    bytesWritten?: number;
+                    totalBytes?: number;
+                }>;
+            }
+            | undefined;
+        if (!downloader) return;
+
+        const syncState = () => {
+            downloader
+                .getDownloadState?.(null)
+                .then((snap) => {
+                    const st = snap?.status;
+                    if ((st === 'downloading' || st === 'paused' || st === 'error') && snap?.modelId) {
+                        const written = Number(snap.bytesWritten ?? 0);
+                        const total = Number(snap.totalBytes ?? 0);
+                        const pct = total > 0 ? Math.min(99, Math.max(0, Math.round((written / total) * 100))) : 0;
+                        setCachedDownload({
+                            modelId: snap.modelId,
+                            status: st,
+                            percent: pct,
+                        });
+                    } else {
+                        setCachedDownload(null);
+                    }
+                })
+                .catch(() => { });
+        };
+
+        syncState();
+        const emitter = new NativeEventEmitter(NativeModules.RivoModelDownloader);
+        const sub = emitter.addListener(
+            'RivoModelDownloadProgress',
+            (snap: {
+                status?: string;
+                modelId?: string;
+                bytesWritten?: number;
+                totalBytes?: number;
+            }) => {
+                const st = snap?.status;
+                if ((st === 'downloading' || st === 'paused' || st === 'error') && snap?.modelId) {
+                    const written = Number(snap.bytesWritten ?? 0);
+                    const total = Number(snap.totalBytes ?? 0);
+                    const pct = total > 0 ? Math.min(99, Math.max(0, Math.round((written / total) * 100))) : 0;
+                    setCachedDownload({
+                        modelId: snap.modelId,
+                        status: st,
+                        percent: pct,
+                    });
+                } else if (st === 'done' || st === 'cancelled' || st === 'idle') {
+                    setCachedDownload(null);
+                }
+            },
+        );
+        return () => sub.remove();
+    }, [downloadViewModel]);
 
     useEffect(() => {
         onInstalledChange?.(downloadedIds.length > 0);
@@ -1227,6 +1307,34 @@ export default function ChatModelDownload({
         });
     };
 
+    const handleResumeFromList = (item: ChatModelItem, compat: ModelCompat) => {
+        const effectiveSizeGb = parseSizeGb(item.size, item.name);
+        const metrics = estimateResponseMetrics(effectiveSizeGb, deviceSpecs);
+        const isHfRepo = item.summary.includes('/');
+        const detail: ModelDetailData = {
+            id: item.id,
+            name: item.name,
+            ownedBy: item.company,
+            params: item.params,
+            quant: item.quant,
+            size: item.size,
+            downloads: item.downloads,
+            summary: isHfRepo ? `Hugging Face repository ${item.summary}` : item.summary,
+            repo: isHfRepo ? item.summary : undefined,
+            reasoning: item.reasoning,
+            compatTier: compat.tier,
+            compatLabel: compat.pillLabel,
+            compatDetail: compat.detail,
+            responseTime: metrics.responseTime,
+            firstToken: metrics.firstToken,
+            speedRating: metrics.speedRating,
+            phoneName,
+            logo: item.logo,
+        };
+        setSelectedModelInfo(detail);
+        setDownloadViewModel(detail);
+    };
+
     const handleModelAction = (modelId: string) => {
         if (downloadingId === modelId) {
             if (downloadTimerRef.current) clearTimeout(downloadTimerRef.current);
@@ -1395,6 +1503,11 @@ export default function ChatModelDownload({
                         model={selectedModelInfo}
                         isDownloaded={downloadedIds.includes(selectedModelInfo.id)}
                         isDownloading={downloadingId === selectedModelInfo.id}
+                        resumePercent={
+                            cachedDownload?.modelId === selectedModelInfo.id
+                                ? cachedDownload.percent
+                                : undefined
+                        }
                         onDownload={() => setDownloadViewModel(selectedModelInfo)}
                         onContinue={onContinue}
                         onUninstall={() => handleUninstallModel(selectedModelInfo.id)}
@@ -1582,8 +1695,11 @@ export default function ChatModelDownload({
                                         {filteredModels.map(({ item, compat }, index) => {
                                             const isDownloaded = downloadedIds.includes(item.id);
                                             const isDownloading = downloadingId === item.id;
+                                            const isCachedResume =
+                                                !isDownloaded && cachedDownload?.modelId === item.id;
                                             const isSelected = activeId === item.id;
-                                            const isIncompatible = compat.tier === 'incompatible' && !isDownloaded;
+                                            const isIncompatible =
+                                                compat.tier === 'incompatible' && !isDownloaded && !isCachedResume;
 
                                             return (
                                                 <View key={item.id}>
@@ -1692,7 +1808,11 @@ export default function ChatModelDownload({
                                                         </View>
 
                                                         <UniversalButton
-                                                            onPress={() => handleOpenModelInfo(item, compat)}
+                                                            onPress={() =>
+                                                                isCachedResume
+                                                                    ? handleResumeFromList(item, compat)
+                                                                    : handleOpenModelInfo(item, compat)
+                                                            }
                                                             accessibilityRole="button"
                                                             pressedScale={0.93}
                                                             style={[
@@ -1700,6 +1820,7 @@ export default function ChatModelDownload({
                                                                 isDark && styles.actionBtnDark,
                                                                 isIncompatible && (isDark ? styles.actionBtnDisabledDark : styles.actionBtnDisabled),
                                                                 isDownloaded && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
+                                                                isCachedResume && (isDark ? styles.actionBtnResumeDark : styles.actionBtnResume),
                                                             ]}
                                                         >
                                                             {fetchingInfoId === item.id || isDownloading ? (
@@ -1720,6 +1841,17 @@ export default function ChatModelDownload({
                                                                     ]}
                                                                 >
                                                                     Ready
+                                                                </Text>
+                                                            ) : isCachedResume ? (
+                                                                <Text
+                                                                    style={[
+                                                                        styles.actionTextResume,
+                                                                        isDark && styles.actionTextResumeDark,
+                                                                    ]}
+                                                                >
+                                                                    {cachedDownload.percent > 0
+                                                                        ? `Continue ${cachedDownload.percent}%`
+                                                                        : 'Continue'}
                                                                 </Text>
                                                             ) : isIncompatible ? (
                                                                 <Text style={[styles.actionTextDisabled, isDark && styles.mutedDark]}>
@@ -2454,6 +2586,24 @@ const styles = StyleSheet.create({
     },
     actionBtnSelectedDark: {
         backgroundColor: '#0A84FF',
+    },
+    actionBtnResume: {
+        backgroundColor: 'rgba(245, 158, 11, 0.14)',
+        borderWidth: 1,
+        borderColor: 'rgba(245, 158, 11, 0.30)',
+    },
+    actionBtnResumeDark: {
+        backgroundColor: 'rgba(245, 158, 11, 0.18)',
+        borderWidth: 1,
+        borderColor: 'rgba(245, 158, 11, 0.36)',
+    },
+    actionTextResume: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#D97706',
+    },
+    actionTextResumeDark: {
+        color: '#FBBF24',
     },
     actionText: {
         fontSize: 13,
