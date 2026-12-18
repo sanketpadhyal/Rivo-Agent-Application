@@ -203,9 +203,10 @@ export default function SettingsPage({
         outputRange: [route === 'main' ? -18 : 26, 0],
     });
 
-    const handleTag = email
-        ? `@${email.split('@')[0]}`
-        : `@${(profile?.name || displayName).toLowerCase().replace(/\s+/g, '_')}`;
+    const interestsText =
+        profile?.interests && profile.interests.length > 0
+            ? profile.interests.join(' · ')
+            : '';
 
     const headerTitle: Record<SettingsRoute, string> = {
         main: 'Settings',
@@ -361,10 +362,7 @@ export default function SettingsPage({
                 >
                     {route === 'main' ? (
                         <>
-                            <Pressable
-                                onPress={() => goToRoute('info')}
-                                style={[styles.profileCard, { backgroundColor: cardBg }]}
-                            >
+                            <View style={[styles.profileCard, { backgroundColor: cardBg }]}>
                                 {photoUrl ? (
                                     <Image source={{ uri: photoUrl }} style={styles.profileAvatar} />
                                 ) : (
@@ -378,12 +376,16 @@ export default function SettingsPage({
                                     <Text style={[styles.profileName, { color: textPrimary }]}>
                                         {displayName}
                                     </Text>
-                                    <Text style={[styles.profileHandle, { color: activeAccent.color }]}>
-                                        {handleTag}
-                                    </Text>
+                                    {interestsText ? (
+                                        <Text
+                                            numberOfLines={2}
+                                            style={[styles.profileHandle, { color: muted }]}
+                                        >
+                                            {interestsText}
+                                        </Text>
+                                    ) : null}
                                 </View>
-                                {renderChevron()}
-                            </Pressable>
+                            </View>
 
                             <Text style={[styles.sectionLabel, { color: muted }]}>
                                 Rivo AI settings
