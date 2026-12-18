@@ -2723,38 +2723,38 @@ export default function ChatPage({
                                     accessibilityLabel={`Context window ${contextStats.percent}% used`}
                                     isDark={isDark}
                                     radius={19}
-                                    style={[styles.circleAction, { borderColor: actionBorder }]}
+                                    style={styles.contextRingBtn}
                                 >
-                                    <Svg width={30} height={30} viewBox="0 0 28 28" accessible={false}>
+                                    <Svg width={38} height={38} viewBox="0 0 38 38" accessible={false}>
                                         <Circle
-                                            cx={14}
-                                            cy={14}
-                                            r={ringRadius}
+                                            cx={19}
+                                            cy={19}
+                                            r={17.5}
                                             fill="none"
-                                            stroke={isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)'}
-                                            strokeWidth={1.75}
+                                            stroke={actionBorder}
+                                            strokeWidth={1.4}
                                         />
                                         <Circle
-                                            cx={14}
-                                            cy={14}
-                                            r={ringRadius}
+                                            cx={19}
+                                            cy={19}
+                                            r={17.5}
                                             fill="none"
                                             stroke={contextRingColor}
-                                            strokeWidth={1.75}
-                                            strokeDasharray={`${ringCircumference} ${ringCircumference}`}
-                                            strokeDashoffset={ringStrokeOffset}
+                                            strokeWidth={1.6}
+                                            strokeDasharray={`${2 * Math.PI * 17.5} ${2 * Math.PI * 17.5}`}
+                                            strokeDashoffset={2 * Math.PI * 17.5 * (1 - Math.max(0.02, contextStats.percent / 100))}
                                             strokeLinecap="round"
-                                            transform="rotate(-90 14 14)"
+                                            transform="rotate(-90 19 19)"
                                         />
                                         <SvgText
-                                            x={14}
-                                            y={17}
-                                            fontSize={contextStats.percent >= 100 ? 7.2 : 8.5}
-                                            fontWeight="600"
+                                            x={19}
+                                            y={22.2}
+                                            fontSize={contextStats.percent >= 100 ? 9 : 10}
+                                            fontWeight="500"
                                             textAnchor="middle"
                                             fill={contextStats.percent >= 65 ? contextRingColor : textPrimary}
                                         >
-                                            {`${contextStats.percent}`}
+                                            {`${contextStats.percent}%`}
                                         </SvgText>
                                     </Svg>
                                 </TactilePillButton>
@@ -4382,6 +4382,10 @@ const styles = StyleSheet.create({
         width: 38,
         height: 38,
         borderWidth: 1,
+    },
+    contextRingBtn: {
+        width: 38,
+        height: 38,
     },
     modePill: {
         height: 38,
