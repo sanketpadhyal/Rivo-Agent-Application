@@ -87,8 +87,8 @@ function TactilePillButton({
     };
 
     const defaultRipple = isDark
-        ? 'rgba(255, 255, 255, 0.12)'
-        : 'rgba(15, 23, 42, 0.08)';
+        ? 'rgba(255, 255, 255, 0.07)'
+        : 'rgba(15, 23, 42, 0.05)';
 
   return (
     <Animated.View
@@ -114,7 +114,7 @@ function TactilePillButton({
                             StyleSheet.absoluteFill,
                             {
                                 backgroundColor: isDark
-                                    ? 'rgba(255, 255, 255, 0.08)'
+                                    ? 'rgba(255, 255, 255, 0.07)'
                                     : 'rgba(15, 23, 42, 0.05)',
                                 opacity: pressOverlay,
                             },
