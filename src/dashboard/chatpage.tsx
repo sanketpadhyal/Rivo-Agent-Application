@@ -68,7 +68,6 @@ interface ChatMessage {
 }
 
 const RIVO_LOGO = require('../assets/rivo.png');
-const CONTEXT_WINDOW_ICON = require('../assets/context-window-icon.png');
 
 function formatTime12h(timestamp: number): string {
     const d = new Date(timestamp);
@@ -2726,11 +2725,38 @@ export default function ChatPage({
                                     radius={19}
                                     style={styles.contextRingBtn}
                                 >
-                                    <Image
-                                        source={CONTEXT_WINDOW_ICON}
-                                        style={styles.contextWindowImg}
-                                        resizeMode="cover"
-                                    />
+                                    <Svg width={38} height={38} viewBox="0 0 38 38" accessible={false}>
+                                        <Circle
+                                            cx={19}
+                                            cy={19}
+                                            r={17.5}
+                                            fill="none"
+                                            stroke={actionBorder}
+                                            strokeWidth={1.4}
+                                        />
+                                        <Circle
+                                            cx={19}
+                                            cy={19}
+                                            r={17.5}
+                                            fill="none"
+                                            stroke={contextRingColor}
+                                            strokeWidth={1.6}
+                                            strokeDasharray={`${2 * Math.PI * 17.5} ${2 * Math.PI * 17.5}`}
+                                            strokeDashoffset={2 * Math.PI * 17.5 * (1 - Math.max(0.02, contextStats.percent / 100))}
+                                            strokeLinecap="round"
+                                            transform="rotate(-90 19 19)"
+                                        />
+                                        <SvgText
+                                            x={19}
+                                            y={22.2}
+                                            fontSize={contextStats.percent >= 100 ? 9 : 10}
+                                            fontWeight="500"
+                                            textAnchor="middle"
+                                            fill={contextStats.percent >= 65 ? contextRingColor : textPrimary}
+                                        >
+                                            {`${contextStats.percent}%`}
+                                        </SvgText>
+                                    </Svg>
                                 </TactilePillButton>
 
                                 <TactilePillButton
@@ -4360,11 +4386,6 @@ const styles = StyleSheet.create({
     contextRingBtn: {
         width: 38,
         height: 38,
-    },
-    contextWindowImg: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
     },
     modePill: {
         height: 38,
