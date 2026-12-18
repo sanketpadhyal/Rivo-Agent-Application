@@ -511,9 +511,7 @@ export default function ChatPage({
         outputRange: [0, 0.14],
     });
 
-    const drawerChatTitles = messages.length > 0
-        ? [messages[0].text, 'Quick hello', 'Hi', 'Hello.']
-        : ['Quick hello', 'Hi', 'Hello.'];
+    const drawerChatTitles = messages.length > 0 ? [messages[0].text] : [];
     const filteredDrawerChats = drawerSearch.trim()
         ? drawerChatTitles.filter((t) =>
             t.toLowerCase().includes(drawerSearch.trim().toLowerCase()),
@@ -1101,25 +1099,33 @@ export default function ChatPage({
                         Chats
                     </Text>
 
-                    {filteredDrawerChats.map((title, idx) => (
-                        <Pressable
-                            key={`${title}-${idx}`}
-                            onPress={() => animateDrawer(false)}
-                            android_ripple={{
-                                color: isDark
-                                    ? 'rgba(255, 255, 255, 0.07)'
-                                    : 'rgba(15, 23, 42, 0.05)',
-                            }}
-                            style={styles.drawerChatItem}
-                        >
-                            <Text
-                                numberOfLines={1}
-                                style={[styles.drawerChatText, { color: textPrimary }]}
-                            >
-                                {title}
+                    {filteredDrawerChats.length === 0 ? (
+                        <View style={styles.drawerChatItem}>
+                            <Text style={[styles.drawerChatText, { color: mutedColor }]}>
+                                {drawerSearch.trim() ? 'No matching chats' : 'No chats yet'}
                             </Text>
-                        </Pressable>
-                    ))}
+                        </View>
+                    ) : (
+                        filteredDrawerChats.map((title, idx) => (
+                            <Pressable
+                                key={`${title}-${idx}`}
+                                onPress={() => animateDrawer(false)}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.drawerChatItem}
+                            >
+                                <Text
+                                    numberOfLines={1}
+                                    style={[styles.drawerChatText, { color: textPrimary }]}
+                                >
+                                    {title}
+                                </Text>
+                            </Pressable>
+                        ))
+                    )}
                 </ScrollView>
 
                 <View style={styles.drawerFooter}>
