@@ -1963,38 +1963,35 @@ const CollapsibleUserBubble = React.memo(function CollapsibleUserBubble({
 }) {
     const isLong = text.length > 125 || text.split('\n').length >= 4;
     const [expanded, setExpanded] = useState(false);
+    const [animating, setAnimating] = useState(false);
     const [collapsedH, setCollapsedH] = useState(0);
     const [fullH, setFullH] = useState(0);
     const expandAnim = useRef(new Animated.Value(0)).current;
-    const hasMeasured = collapsedH > 0 && fullH > 0;
-    const canCollapse = isLong && (!hasMeasured || fullH > collapsedH + 2);
+    const hasMeasured = collapsedH > 0 && fullH > collapsedH;
 
     const toggleExpand = () => {
-        if (!canCollapse) return;
+        if (!isLong) return;
         triggerHaptic('tap');
         const next = !expanded;
         setExpanded(next);
+        if (!hasMeasured) {
+            expandAnim.setValue(next ? 1 : 0);
+            return;
+        }
+        setAnimating(true);
         Animated.timing(expandAnim, {
             toValue: next ? 1 : 0,
             duration: 280,
             easing: Easing.bezier(0.22, 1, 0.36, 1),
             useNativeDriver: false,
-        }).start();
+        }).start(({ finished }) => {
+            if (finished) setAnimating(false);
+        });
     };
 
     const chevronRotate = expandAnim.interpolate({
         inputRange: [0, 1],
         outputRange: ['0deg', '180deg'],
-    });
-    const collapsedOpacity = expandAnim.interpolate({
-        inputRange: [0, 0.32],
-        outputRange: [1, 0],
-        extrapolate: 'clamp',
-    });
-    const fullOpacity = expandAnim.interpolate({
-        inputRange: [0.18, 0.65],
-        outputRange: [0, 1],
-        extrapolate: 'clamp',
     });
     const animatedHeight = hasMeasured
         ? expandAnim.interpolate({
@@ -2005,7 +2002,7 @@ const CollapsibleUserBubble = React.memo(function CollapsibleUserBubble({
 
     const bubbleBg = isDark ? '#2A2B2E' : '#F2F3F5';
 
-    if (!canCollapse) {
+    if (!isLong) {
         return (
             <View
                 style={[
@@ -2024,6 +2021,8 @@ const CollapsibleUserBubble = React.memo(function CollapsibleUserBubble({
         );
     }
 
+    const showFullText = expanded || animating;
+
     return (
         <Pressable
             onPress={toggleExpand}
@@ -2036,45 +2035,46 @@ const CollapsibleUserBubble = React.memo(function CollapsibleUserBubble({
         >
             <View style={styles.userBubbleCollapsibleText}>
                 <Animated.View
+                    style={
+                        hasMeasured && showFullText
+                            ? { height: animatedHeight, overflow: 'hidden' }
+                            : { overflow: 'hidden' }
+                    }
+                >
+                    {showFullText ? (
+                        <Text
+                            selectable={expanded && !animating}
+                            style={[styles.bubbleText, { color: textPrimary }]}
+                        >
+                            {text}
+                        </Text>
+                    ) : (
+                        <Text
+                            numberOfLines={3}
+                            ellipsizeMode="tail"
+                            onLayout={(e) => {
+                                const h = Math.ceil(e.nativeEvent.layout.height);
+                                if (h > 0 && Math.abs(h - collapsedH) > 1) setCollapsedH(h);
+                            }}
+                            style={[styles.bubbleText, { color: textPrimary }]}
+                        >
+                            {text}
+                        </Text>
+                    )}
+                </Animated.View>
+                <Text
+                    pointerEvents="none"
+                    onLayout={(e) => {
+                        const h = Math.ceil(e.nativeEvent.layout.height);
+                        if (h > 0 && Math.abs(h - fullH) > 1) setFullH(h);
+                    }}
                     style={[
-                        hasMeasured ? { height: animatedHeight, overflow: 'hidden' } : undefined,
+                        styles.bubbleText,
+                        styles.userBubbleMeasure,
                     ]}
                 >
-                    <Animated.Text
-                        selectable={expanded}
-                        onLayout={(e) => {
-                            const h = Math.ceil(e.nativeEvent.layout.height);
-                            if (h > 0 && Math.abs(h - fullH) > 1) setFullH(h);
-                        }}
-                        style={[
-                            styles.bubbleText,
-                            hasMeasured
-                                ? { opacity: fullOpacity }
-                                : { position: 'absolute', left: 0, right: 0, opacity: 0 },
-                            { color: textPrimary },
-                        ]}
-                    >
-                        {text}
-                    </Animated.Text>
-                    <Animated.Text
-                        numberOfLines={3}
-                        ellipsizeMode="tail"
-                        pointerEvents="none"
-                        onLayout={(e) => {
-                            const h = Math.ceil(e.nativeEvent.layout.height);
-                            if (h > 0 && Math.abs(h - collapsedH) > 1) setCollapsedH(h);
-                        }}
-                        style={[
-                            styles.bubbleText,
-                            hasMeasured
-                                ? { position: 'absolute', top: 0, left: 0, right: 0, opacity: collapsedOpacity }
-                                : { opacity: 1 },
-                            { color: textPrimary },
-                        ]}
-                    >
-                        {text}
-                    </Animated.Text>
-                </Animated.View>
+                    {text}
+                </Text>
             </View>
             <Animated.View
                 style={[
@@ -6392,6 +6392,14 @@ const styles = StyleSheet.create({
     },
     userBubbleChevron: {
         paddingTop: 3,
+    },
+    userBubbleMeasure: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        opacity: 0,
+        zIndex: -1,
     },
     assistantBubble: {
         alignSelf: 'flex-start',
