@@ -3252,9 +3252,13 @@ export default function ChatPage({
 
     const handleNewChat = () => {
         stopLocalGeneration();
+        setIsGenerating(false);
         setActiveChatId(null);
         setMessages([]);
         setInput('');
+        setPendingAttachments([]);
+        setLastReplyHeight(0);
+        sendMorph.setValue(0);
         animateDrawer(false);
     };
 
