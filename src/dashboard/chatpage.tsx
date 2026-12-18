@@ -5873,9 +5873,22 @@ export default function ChatPage({
                     return (
                         <View style={styles.ctxSheetContent}>
                             <View style={[styles.usageHeroCard, { backgroundColor: surfaceBg }]}>
-                                <Text style={[styles.usageHeroValue, { color: textPrimary }]}>
-                                    {formatTokenCount(tokenUsage.totalTokens)}
-                                </Text>
+                                <View style={styles.usageHeroValueRow}>
+                                    <Text style={[styles.usageHeroValue, { color: textPrimary }]}>
+                                        {formatTokenCount(tokenUsage.totalTokens)}
+                                    </Text>
+                                    <Text style={[styles.usageHeroSlash, { color: mutedColor }]}>
+                                        /
+                                    </Text>
+                                    <Text
+                                        style={[
+                                            styles.usageHeroInfinity,
+                                            { color: isDark ? '#F5B301' : '#D99100' },
+                                        ]}
+                                    >
+                                        ∞
+                                    </Text>
+                                </View>
                                 <Text style={[styles.usageHeroLabel, { color: mutedColor }]}>
                                     {showExact
                                         ? `${formatExactTokens(tokenUsage.totalTokens)} total tokens used`
@@ -6307,8 +6320,22 @@ const styles = StyleSheet.create({
         fontSize: 12.5,
         fontWeight: '500',
     },
+    usageHeroValueRow: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        justifyContent: 'center',
+        gap: 6,
+    },
     usageHeroValue: {
         fontSize: 36,
+        fontWeight: '700',
+    },
+    usageHeroSlash: {
+        fontSize: 28,
+        fontWeight: '400',
+    },
+    usageHeroInfinity: {
+        fontSize: 38,
         fontWeight: '700',
     },
     usageStatsRow: {
