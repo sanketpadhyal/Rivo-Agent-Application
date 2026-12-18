@@ -252,7 +252,7 @@ export default function ChatPage({
     const composerBg = isDark ? '#1F2023' : '#FFFFFF';
     const navBarBackdrop = isDark ? '#1B1C1F' : '#F3F4F6';
     const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.12)';
-    const textPrimary = isDark ? '#F2F3F5' : '#111827';
+    const textPrimary = isDark ? '#FFFFFF' : '#000000';
     const mutedColor = isDark ? '#8E9299' : '#71767B';
     const accentBlue = '#007AFF';
 
@@ -311,12 +311,13 @@ export default function ChatPage({
                                 { backgroundColor: headerSurface },
                             ]}
                         >
-                            <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
                                 <Path
-                                    d="M12 3l2.1 5.2L19.5 10l-5.4 1.8L12 17l-2.1-5.2L4.5 10l5.4-1.8z"
+                                    d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"
                                     fill="none"
                                     stroke={textPrimary}
-                                    strokeWidth={1.9}
+                                    strokeWidth={1.75}
+                                    strokeLinecap="round"
                                     strokeLinejoin="round"
                                 />
                             </Svg>
@@ -605,15 +606,15 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 19,
-    fontWeight: '600',
+    fontWeight: '500',
     letterSpacing: -0.3,
   },
   modelsPill: {
     height: 44,
   },
   modelsPillText: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 15.5,
+    fontWeight: '400',
     letterSpacing: -0.2,
   },
   emptyStage: {
@@ -696,7 +697,7 @@ const styles = StyleSheet.create({
   },
   modePillText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     letterSpacing: -0.1,
   },
   primaryAction: {
