@@ -2725,14 +2725,14 @@ export default function ChatPage({
                                     radius={19}
                                     style={[styles.circleAction, { borderColor: actionBorder }]}
                                 >
-                                    <Svg width={28} height={28} viewBox="0 0 28 28" accessible={false}>
+                                    <Svg width={30} height={30} viewBox="0 0 28 28" accessible={false}>
                                         <Circle
                                             cx={14}
                                             cy={14}
                                             r={ringRadius}
                                             fill="none"
-                                            stroke={isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.14)'}
-                                            strokeWidth={2.4}
+                                            stroke={isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)'}
+                                            strokeWidth={1.75}
                                         />
                                         <Circle
                                             cx={14}
@@ -2740,12 +2740,22 @@ export default function ChatPage({
                                             r={ringRadius}
                                             fill="none"
                                             stroke={contextRingColor}
-                                            strokeWidth={2.4}
+                                            strokeWidth={1.75}
                                             strokeDasharray={`${ringCircumference} ${ringCircumference}`}
                                             strokeDashoffset={ringStrokeOffset}
                                             strokeLinecap="round"
                                             transform="rotate(-90 14 14)"
                                         />
+                                        <SvgText
+                                            x={14}
+                                            y={17}
+                                            fontSize={contextStats.percent >= 100 ? 7.2 : 8.5}
+                                            fontWeight="600"
+                                            textAnchor="middle"
+                                            fill={contextStats.percent >= 65 ? contextRingColor : textPrimary}
+                                        >
+                                            {`${contextStats.percent}`}
+                                        </SvgText>
                                     </Svg>
                                 </TactilePillButton>
 
