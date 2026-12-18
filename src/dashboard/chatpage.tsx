@@ -275,13 +275,13 @@ export default function ChatPage({
     };
 
     const bg = isDark ? '#0F1012' : '#FFFFFF';
-    const headerSurface = isDark ? '#1F2023' : '#FFFFFF';
-    const composerBg = isDark ? '#1F2023' : '#FFFFFF';
+    const headerSurface = isDark ? '#222326' : '#FFFFFF';
+    const composerBg = isDark ? '#242528' : '#FFFFFF';
     const navBarBackdrop = isDark ? '#1B1C1F' : '#F3F4F6';
     const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.12)';
     const textPrimary = isDark ? '#FFFFFF' : '#000000';
     const mutedColor = isDark ? '#8E9299' : '#71767B';
-    const accentBlue = '#0068E8';
+    const accentBlue = '#0088FF';
 
     return (
         <View
