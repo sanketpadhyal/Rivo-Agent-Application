@@ -5801,6 +5801,7 @@ const styles = StyleSheet.create({
         paddingVertical: 13,
         marginHorizontal: 8,
         borderRadius: 16,
+        overflow: 'hidden',
     },
     drawerChatText: {
         fontSize: 15.5,
