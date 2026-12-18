@@ -2023,8 +2023,10 @@ export default function ChatPage({
         const distanceFromBottom =
             contentSize.height - (contentOffset.y + layoutMeasurement.height);
         const minScrollSpacer = Math.round(Dimensions.get('window').height * 0.56);
-        if (distanceFromBottom < 80 && !isUserDraggingRef.current) {
+        if (distanceFromBottom < 200) {
             userScrolledUpRef.current = false;
+        } else if (isUserDraggingRef.current && distanceFromBottom > 240) {
+            userScrolledUpRef.current = true;
         }
         const shouldShow =
             distanceFromBottom > minScrollSpacer &&
@@ -2681,7 +2683,6 @@ export default function ChatPage({
                         onScroll={handleChatScroll}
                         onScrollBeginDrag={() => {
                             isUserDraggingRef.current = true;
-                            userScrolledUpRef.current = true;
                         }}
                         onScrollEndDrag={() => {
                             isUserDraggingRef.current = false;
