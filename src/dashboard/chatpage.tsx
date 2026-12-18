@@ -1935,7 +1935,7 @@ export default function ChatPage({
             if (typeof settledY === 'number') {
                 scrollAfterSendRef.current = false;
                 scrollRef.current?.scrollTo({
-                    y: Math.max(0, settledY - (insets.top + 86)),
+                    y: Math.max(0, settledY - (insets.top + 76)),
                     animated: true,
                 });
                 return;
@@ -2520,8 +2520,12 @@ export default function ChatPage({
                         onContentSizeChange={(_w, h) => {
                             const prevH = lastContentHeightRef.current;
                             lastContentHeightRef.current = h;
+                            const lastMsg = messages[messages.length - 1];
+                            const hasSubstantialReply =
+                                Boolean(lastMsg && lastMsg.role === 'assistant' && lastMsg.text.length > 220);
                             if (
                                 isGenerating &&
+                                hasSubstantialReply &&
                                 !scrollAfterSendRef.current &&
                                 !userScrolledUpRef.current &&
                                 !isUserDraggingRef.current &&
