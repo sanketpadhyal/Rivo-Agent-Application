@@ -239,14 +239,22 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
     let i = 0;
     while (i < lines.length) {
         const line = lines[i];
-        const fenceMatch = line.match(/^```([a-zA-Z0-9_+-]*)\s*$/);
+        const fenceMatch = line.match(/^\s*```([a-zA-Z0-9_+-]*)\s*$/);
         if (fenceMatch && !inMath) {
             if (!inCode) {
                 flushText();
                 inCode = true;
                 codeLang = fenceMatch[1] || 'code';
             } else {
-                blocks.push({ type: 'code', content: buffer.join('\n'), lang: codeLang });
+                const nonEmpty = buffer.filter((l) => l.trim().length > 0);
+                const minIndent = nonEmpty.reduce(
+                    (min, l) => Math.min(min, l.match(/^\s*/)?.[0].length ?? 0),
+                    nonEmpty.length > 0 ? Infinity : 0,
+                );
+                const dedented = minIndent > 0 && Number.isFinite(minIndent)
+                    ? buffer.map((l) => l.slice(minIndent))
+                    : buffer;
+                blocks.push({ type: 'code', content: dedented.join('\n'), lang: codeLang });
                 buffer = [];
                 inCode = false;
                 codeLang = '';
