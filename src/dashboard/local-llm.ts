@@ -31,8 +31,11 @@ const STOP_TOKENS = [
   '<|end_of_text|>',
   '<end_of_turn>',
   '<|endoftext|>',
+  '[/INST]',
+  '<|user|>',
+  '<|assistant|>',
 ];
-const CONTROL_TOKEN_RE = /<\|(?:im_end|im_start|eot_id|end_of_text|endoftext|end|begin_of_text|start_header_id|end_header_id)\|>|<\/?s>|<end_of_turn>|<start_of_turn>/g;
+const CONTROL_TOKEN_RE = /<\|(?:im_end|im_start|eot_id|end_of_text|endoftext|end|begin_of_text|start_header_id|end_header_id|assistant|user|system|channel)\|?>|<\/?s>|<end_of_turn>|<start_of_turn>|\[\/?INST\]|<<\/?SYS>>/g;
 const REASONING_PAIRS: Array<[RegExp, RegExp]> = [
   [/<think>/i, /<\/think>/i],
   [/<thought>/i, /<\/thought>/i],

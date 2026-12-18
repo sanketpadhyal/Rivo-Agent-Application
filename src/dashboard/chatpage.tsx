@@ -167,13 +167,24 @@ function ShimmerText({
     );
 }
 
+function decodeEntities(s: string): string {
+    return s
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&nbsp;/g, ' ');
+}
+
 function renderInlineMarkdown(
     line: string,
     textColor: string,
     isDark: boolean,
     keyPrefix: string,
 ) {
-    const tokens = line.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\\\([\s\S]*?\\\)|\$[^$\n]+\$|\*[^*]+\*)/g);
+    const normalized = decodeEntities(line);
+    const tokens = normalized.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|<kbd>[^<]+<\/kbd>|\[[^\]]+\]\([^)]+\)|\\\([\s\S]*?\\\)|\$[^$\n]+\$|\*[^*]+\*)/gi);
     return tokens.map((tok, i) => {
         if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
             return (
@@ -189,6 +200,24 @@ function renderInlineMarkdown(
                     style={{ textDecorationLine: 'line-through', opacity: 0.72, color: textColor }}
                 >
                     {tok.slice(2, -2)}
+                </Text>
+            );
+        }
+        if (tok.toLowerCase().startsWith('<kbd>') && tok.toLowerCase().endsWith('</kbd>')) {
+            return (
+                <Text
+                    key={`${keyPrefix}-k-${i}`}
+                    style={[
+                        styles.kbdChip,
+                        {
+                            backgroundColor: isDark
+                                ? 'rgba(255, 255, 255, 0.12)'
+                                : 'rgba(15, 23, 42, 0.08)',
+                            color: textColor,
+                        },
+                    ]}
+                >
+                    {` ${tok.slice(5, -6).trim()} `}
                 </Text>
             );
         }
@@ -294,7 +323,7 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
     let i = 0;
     while (i < lines.length) {
         const line = lines[i];
-        const fenceMatch = line.match(/^\s*```([a-zA-Z0-9_+-]*)\s*$/);
+        const fenceMatch = line.match(/^\s*(?:```|~~~)([a-zA-Z0-9_+-]*)\s*$/);
         if (fenceMatch && !inMath) {
             if (!inCode) {
                 flushText();
@@ -557,6 +586,16 @@ const CodeBlockView = React.memo(function CodeBlockView({
     );
 });
 
+const SUPERSCRIPT_MAP: Record<string, string> = {
+    '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴',
+    '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+    '+': '⁺', '-': '⁻', 'n': 'ⁿ', 'i': 'ⁱ',
+};
+const SUBSCRIPT_MAP: Record<string, string> = {
+    '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄',
+    '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+};
+
 function prettifyLatex(input: string): string {
     return input
         .replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1')
@@ -567,8 +606,8 @@ function prettifyLatex(input: string): string {
         .replace(/\\sin\b/g, 'sin')
         .replace(/\\cos\b/g, 'cos')
         .replace(/\\tan\b/g, 'tan')
-        .replace(/\^2\b/g, '²')
-        .replace(/\^3\b/g, '³')
+        .replace(/\^([0-9+\-ni])/g, (_m, c) => SUPERSCRIPT_MAP[c] || `^${c}`)
+        .replace(/_([0-9])/g, (_m, c) => SUBSCRIPT_MAP[c] || `_${c}`)
         .replace(/\\times/g, '×')
         .replace(/\\cdot/g, '·')
         .replace(/\\div/g, '÷')
@@ -577,14 +616,36 @@ function prettifyLatex(input: string): string {
         .replace(/\\geq|\\ge/g, '≥')
         .replace(/\\neq|\\ne/g, '≠')
         .replace(/\\approx/g, '≈')
+        .replace(/\\equiv/g, '≡')
+        .replace(/\\propto/g, '∝')
         .replace(/\\infty/g, '∞')
         .replace(/\\sum/g, '∑')
         .replace(/\\prod/g, '∏')
+        .replace(/\\int/g, '∫')
+        .replace(/\\partial/g, '∂')
+        .replace(/\\nabla/g, '∇')
+        .replace(/\\forall/g, '∀')
+        .replace(/\\exists/g, '∃')
+        .replace(/\\notin/g, '∉')
+        .replace(/\\in\b/g, '∈')
+        .replace(/\\subset/g, '⊂')
+        .replace(/\\cup/g, '∪')
+        .replace(/\\cap/g, '∩')
+        .replace(/\\emptyset/g, '∅')
+        .replace(/\\degree/g, '°')
         .replace(/\\pi/g, 'π')
         .replace(/\\alpha/g, 'α')
         .replace(/\\beta/g, 'β')
+        .replace(/\\gamma/g, 'γ')
         .replace(/\\theta/g, 'θ')
+        .replace(/\\lambda/g, 'λ')
+        .replace(/\\mu/g, 'μ')
+        .replace(/\\sigma/g, 'σ')
+        .replace(/\\omega/g, 'ω')
+        .replace(/\\phi/g, 'φ')
         .replace(/\\Delta/g, 'Δ')
+        .replace(/\\Rightarrow/g, '⇒')
+        .replace(/\\Leftrightarrow/g, '⇔')
         .replace(/\\rightarrow|\\to/g, '→')
         .replace(/\\,/g, ' ')
         .replace(/\\/g, '')
@@ -881,7 +942,73 @@ function renderFormattedText(
                             </View>
                         );
                     }
-                    const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
+                    const qaMatch = line.match(/^\s*(?:\*\*)?(Q|A)(?:\*\*)?:\s+(.+)$/);
+                    if (qaMatch) {
+                        const isQ = qaMatch[1] === 'Q';
+                        return (
+                            <View key={`qa-${idx}-${lIdx}`} style={styles.qaRow}>
+                                <View
+                                    style={[
+                                        styles.qaBadge,
+                                        {
+                                            backgroundColor: isQ
+                                                ? 'rgba(0, 136, 255, 0.16)'
+                                                : 'rgba(16, 185, 129, 0.16)',
+                                        },
+                                    ]}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.qaBadgeText,
+                                            { color: isQ ? '#0088FF' : '#10B981' },
+                                        ]}
+                                    >
+                                        {qaMatch[1]}
+                                    </Text>
+                                </View>
+                                <Text
+                                    selectable
+                                    style={[styles.assistantText, styles.mdListText, { color: textColor }]}
+                                >
+                                    {renderInlineMarkdown(qaMatch[2], textColor, isDark, `qa-${idx}-${lIdx}`)}
+                                </Text>
+                            </View>
+                        );
+                    }
+                    const boldCalloutMatch = line.match(/^\s*\*\*(Note|Tip|Important|Warning|Remember|Key Takeaway|Example):\*\*\s+(.+)$/i);
+                    if (boldCalloutMatch) {
+                        const label = boldCalloutMatch[1].toUpperCase();
+                        const accent =
+                            label === 'WARNING'
+                                ? '#F59E0B'
+                                : label === 'TIP' || label === 'KEY TAKEAWAY'
+                                    ? '#10B981'
+                                    : label === 'IMPORTANT' || label === 'REMEMBER'
+                                        ? '#8B5CF6'
+                                        : '#0088FF';
+                        return (
+                            <View
+                                key={`bco-${idx}-${lIdx}`}
+                                style={[
+                                    styles.mdCallout,
+                                    {
+                                        borderLeftColor: accent,
+                                        backgroundColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.04)'
+                                            : 'rgba(15, 23, 42, 0.04)',
+                                    },
+                                ]}
+                            >
+                                <Text style={[styles.mdCalloutLabel, { color: accent }]}>
+                                    {label}
+                                </Text>
+                                <Text selectable style={[styles.assistantText, { color: textColor }]}>
+                                    {renderInlineMarkdown(boldCalloutMatch[2], textColor, isDark, `bco-${idx}-${lIdx}`)}
+                                </Text>
+                            </View>
+                        );
+                    }
+                    const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
                     if (headingMatch) {
                         const level = headingMatch[1].length;
                         return (
@@ -892,7 +1019,8 @@ function renderFormattedText(
                                     styles.mdHeading,
                                     {
                                         color: textColor,
-                                        fontSize: level === 1 ? 20 : level === 2 ? 18.5 : 17,
+                                        fontSize:
+                                            level === 1 ? 20 : level === 2 ? 18.5 : level === 3 ? 17 : 16,
                                     },
                                 ]}
                             >
@@ -900,13 +1028,22 @@ function renderFormattedText(
                             </Text>
                         );
                     }
-                    const bulletMatch = line.match(/^\s*[-*•]\s+(.+)$/);
+                    const bulletMatch = line.match(/^(\s*)[-*•]\s+(.+)$/);
                     if (bulletMatch) {
+                        const indentLevel = Math.min(3, Math.floor(bulletMatch[1].length / 2));
                         return (
-                            <View key={`bl-${idx}-${lIdx}`} style={styles.mdListRow}>
-                                <Text style={[styles.mdBullet, { color: textColor }]}>•</Text>
+                            <View
+                                key={`bl-${idx}-${lIdx}`}
+                                style={[
+                                    styles.mdListRow,
+                                    { paddingLeft: 2 + indentLevel * 16 },
+                                ]}
+                            >
+                                <Text style={[styles.mdBullet, { color: textColor }]}>
+                                    {indentLevel > 0 ? '◦' : '•'}
+                                </Text>
                                 <Text selectable style={[styles.assistantText, styles.mdListText, { color: textColor }]}>
-                                    {renderInlineMarkdown(bulletMatch[1], textColor, isDark, `bl-${idx}-${lIdx}`)}
+                                    {renderInlineMarkdown(bulletMatch[2], textColor, isDark, `bl-${idx}-${lIdx}`)}
                                 </Text>
                             </View>
                         );
@@ -3998,6 +4135,30 @@ const styles = StyleSheet.create({
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
         fontSize: 13.5,
         borderRadius: 4,
+    },
+    kbdChip: {
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+        fontSize: 12.5,
+        fontWeight: '600',
+        borderRadius: 5,
+    },
+    qaRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 9,
+        marginVertical: 2,
+    },
+    qaBadge: {
+        minWidth: 22,
+        height: 22,
+        borderRadius: 6,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 2,
+    },
+    qaBadgeText: {
+        fontSize: 12.5,
+        fontWeight: '700',
     },
     mdBlock: {
         gap: 3,
