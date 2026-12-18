@@ -123,6 +123,7 @@ export default function SettingsPage({
     useEffect(() => {
         if (visible) {
             Keyboard.dismiss();
+            const t = setTimeout(() => Keyboard.dismiss(), 120);
             setRoute('main');
             setClearedHint('');
             setMounted(true);
@@ -133,6 +134,7 @@ export default function SettingsPage({
                 easing: Easing.out(Easing.cubic),
                 useNativeDriver: true,
             }).start();
+            return () => clearTimeout(t);
         } else if (mounted) {
             Animated.timing(slideAnim, {
                 toValue: 0,
@@ -143,6 +145,7 @@ export default function SettingsPage({
                 if (finished) setMounted(false);
             });
         }
+        return undefined;
     }, [visible, mounted, slideAnim]);
 
     const goToRoute = useCallback(

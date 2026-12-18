@@ -5324,6 +5324,7 @@ export default function ChatPage({
                 <View style={styles.drawerFooter}>
                     <Pressable
                         onPress={() => {
+                            Keyboard.dismiss();
                             animateDrawer(false);
                             setSettingsOpen(true);
                         }}
@@ -5355,6 +5356,7 @@ export default function ChatPage({
                         <View style={!isDark ? styles.headerShadowWrap : undefined}>
                             <TactilePillButton
                                 onPress={() => {
+                                    Keyboard.dismiss();
                                     animateDrawer(false);
                                     setSettingsOpen(true);
                                 }}
