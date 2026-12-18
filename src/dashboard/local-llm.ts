@@ -100,7 +100,7 @@ function getModelRuntimeConfig(
       ? 2048
       : 1280;
 
-  const temperature = coding ? 0.2 : quiz ? 0.35 : mode === 'Thinking' ? 0.5 : 0.55;
+  const temperature = coding ? 0.2 : quiz ? 0.45 : mode === 'Thinking' ? 0.5 : 0.55;
   const topP = coding ? 0.9 : 0.9;
 
   return {
@@ -467,15 +467,25 @@ export async function generateLocalReply(params: {
   let messages = buildContextMessages(history, systemPrompt, cfg.nCtx);
   if (quizMode && messages.length >= 2) {
     const lastMsg = messages[messages.length - 1];
+    const lastText = typeof lastMsg.content === 'string' ? lastMsg.content : lastUserTurn;
     messages = [
-      ...messages.slice(0, -1),
+      { role: 'system', content: systemPrompt },
       { role: 'user', content: 'Give me a 1-question MCQ quiz on water.' },
       {
         role: 'assistant',
         content:
           ':::quiz\nQ: What is the chemical formula of water?\nA) CO2\nB) H2O\nC) NaCl\nD) O2\nAnswer: B\nExplanation: A water molecule contains two hydrogen atoms and one oxygen atom.\n:::',
       },
-      lastMsg,
+      { role: 'user', content: 'Give me a 2-question MCQ quiz on basic electricity.' },
+      {
+        role: 'assistant',
+        content:
+          ':::quiz\nQ: What is the SI unit of electrical resistance?\nA) Volt\nB) Ampere\nC) Ohm\nD) Watt\nAnswer: C\nExplanation: Resistance is measured in Ohms (Ω).\n:::\n\n:::quiz\nQ: Which law states V = I × R?\nA) Faraday\'s Law\nB) Ohm\'s Law\nC) Lenz\'s Law\nD) Gauss\'s Law\nAnswer: B\nExplanation: Ohm\'s Law relates voltage, current, and resistance.\n:::',
+      },
+      {
+        role: 'user',
+        content: `${lastText}\n\nIMPORTANT: Output ONLY :::quiz blocks (one block per question). Every block must have Q:, A), B), C), D), Answer: (one letter), Explanation:, and end with :::.`,
+      },
     ];
   }
 
