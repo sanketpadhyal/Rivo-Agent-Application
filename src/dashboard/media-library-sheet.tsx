@@ -138,6 +138,34 @@ async function fetchDeviceImages(limit = 60): Promise<MediaAttachment[]> {
     }
 }
 
+async function pickDeviceImages(maxCount = 3): Promise<MediaAttachment[]> {
+    if (Platform.OS !== 'android') return [];
+    const mod = NativeModules.RivoMediaLibrary as
+        | { pickImages?: (max: number) => Promise<MediaAttachment[]> }
+        | undefined;
+    if (!mod?.pickImages) return [];
+    try {
+        const rows = await mod.pickImages(maxCount);
+        return Array.isArray(rows) ? rows : [];
+    } catch {
+        return [];
+    }
+}
+
+async function pickDeviceFiles(maxCount = 3): Promise<MediaAttachment[]> {
+    if (Platform.OS !== 'android') return [];
+    const mod = NativeModules.RivoMediaLibrary as
+        | { pickFiles?: (max: number) => Promise<MediaAttachment[]> }
+        | undefined;
+    if (!mod?.pickFiles) return [];
+    try {
+        const rows = await mod.pickFiles(maxCount);
+        return Array.isArray(rows) ? rows : [];
+    } catch {
+        return [];
+    }
+}
+
 export function MediaLibrarySheet({
     visible,
     isDark,
@@ -307,7 +335,7 @@ export function MediaLibrarySheet({
     const toggleSelect = (id: string) => {
         setSelectedIds((prev) => {
             if (prev.includes(id)) return prev.filter((x) => x !== id);
-            if (prev.length >= 9) return prev;
+            if (prev.length >= 3) return prev;
             return [...prev, id];
         });
     };
@@ -436,9 +464,14 @@ export function MediaLibrarySheet({
                             </Text>
                             <Pressable
                                 onPress={() => {
-                                    requestMediaPermissions().catch(() => { });
-                                    setActiveFilter('photo');
-                                    setGridOpen(true);
+                                    pickDeviceImages(3)
+                                        .then((picked) => {
+                                            if (picked.length > 0) {
+                                                onConfirm(picked.slice(0, 3));
+                                                onClose();
+                                            }
+                                        })
+                                        .catch(() => { });
                                 }}
                                 hitSlop={10}
                             >
@@ -499,8 +532,18 @@ export function MediaLibrarySheet({
                             <View style={[styles.actionDivider, { backgroundColor: divider }]} />
                             <Pressable
                                 onPress={() => {
-                                    requestMediaPermissions().catch(() => { });
-                                    if (onPickSystemFile) onPickSystemFile();
+                                    if (onPickSystemFile) {
+                                        onPickSystemFile();
+                                        return;
+                                    }
+                                    pickDeviceFiles(3)
+                                        .then((picked) => {
+                                            if (picked.length > 0) {
+                                                onConfirm(picked.slice(0, 3));
+                                                onClose();
+                                            }
+                                        })
+                                        .catch(() => { });
                                 }}
                                 android_ripple={{
                                     color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
@@ -655,7 +698,7 @@ export function MediaLibrarySheet({
                     </View>
 
                     <Text style={[styles.gridSub, { color: muted }]}>
-                        Select up to 9 photos or files
+                        Select up to 3 photos or files
                     </Text>
 
                     {filterMenuOpen ? (
