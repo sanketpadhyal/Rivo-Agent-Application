@@ -15,7 +15,7 @@ import UniversalButton from '../universalbutton';
 import SetupShell, { type SetupPageProps } from './setup-shell';
 import { saveAboutYouDetails } from './user-profile';
 
-const MAX_NAME_LENGTH = 24;
+const MAX_NAME_LENGTH = 14;
 const MAX_INTERESTS = 4;
 
 function sanitizeName(value: string): string {
