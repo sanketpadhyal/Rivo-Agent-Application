@@ -3477,12 +3477,8 @@ export default function ChatPage({
                                         }}
                                     >
                                         {msg.attachments && msg.attachments.length > 0 ? (
-                                            <ScrollView
-                                                horizontal
-                                                showsHorizontalScrollIndicator={false}
-                                                contentContainerStyle={styles.userAttachRow}
-                                            >
-                                                {msg.attachments.map((att) => (
+                                            <View style={styles.userAttachRow}>
+                                                {msg.attachments.slice(0, 3).map((att) => (
                                                     <View
                                                         key={att.id}
                                                         style={[
@@ -3515,7 +3511,7 @@ export default function ChatPage({
                                                         )}
                                                     </View>
                                                 ))}
-                                            </ScrollView>
+                                            </View>
                                         ) : null}
                                         <View
                                             style={[
@@ -5604,6 +5600,8 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     userAttachRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
         gap: 8,
         paddingBottom: 6,
         justifyContent: 'flex-end',
