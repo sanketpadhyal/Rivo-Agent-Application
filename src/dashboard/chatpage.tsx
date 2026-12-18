@@ -2395,6 +2395,8 @@ export default function ChatPage({
     const modalOpenRef = useRef(false);
     const closeModelRef = useRef<(() => void) | null>(null);
     const closeDownloadingRef = useRef<(() => void) | null>(null);
+    const downloaderViewingRef = useRef(false);
+    const downloaderDownloadingRef = useRef(false);
     const logoFloat = useRef(new Animated.Value(0)).current;
     const sendMorph = useRef(new Animated.Value(0)).current;
     const dropdownAnim = useRef(new Animated.Value(0)).current;
@@ -2558,11 +2560,11 @@ export default function ChatPage({
     useEffect(() => {
         if (Platform.OS !== 'android' || !activeDownloader) return undefined;
         const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-            if (closeDownloadingRef.current) {
+            if (downloaderDownloadingRef.current && closeDownloadingRef.current) {
                 closeDownloadingRef.current();
                 return true;
             }
-            if (closeModelRef.current) {
+            if (downloaderViewingRef.current && closeModelRef.current) {
                 closeModelRef.current();
                 return true;
             }
@@ -4813,11 +4815,11 @@ export default function ChatPage({
                     <View style={styles.downloaderTopBar}>
                         <TactilePillButton
                             onPress={() => {
-                                if (closeDownloadingRef.current) {
+                                if (downloaderDownloadingRef.current && closeDownloadingRef.current) {
                                     closeDownloadingRef.current();
                                     return;
                                 }
-                                if (closeModelRef.current) {
+                                if (downloaderViewingRef.current && closeModelRef.current) {
                                     closeModelRef.current();
                                     return;
                                 }
@@ -4856,29 +4858,41 @@ export default function ChatPage({
                     </View>
 
                     <View style={styles.downloaderBody}>
-                        <ChatModelDownload
-                            visible={activeDownloader === 'chat'}
-                            closeModelRef={closeModelRef}
-                            closeDownloadingRef={closeDownloadingRef}
-                            onContinue={() => {
-                                setActiveDownloader(null);
-                                loadChatModels();
-                            }}
-                        />
-                        <VoiceModelDownload
-                            visible={activeDownloader === 'voice'}
-                            closeModelRef={closeModelRef}
-                            closeDownloadingRef={closeDownloadingRef}
-                            onContinue={() => setActiveDownloader(null)}
-                        />
-                        <VisionModelDownloadingView
-                            visible={activeDownloader === 'vision'}
-                            onContinue={() => setActiveDownloader(null)}
-                        />
-                        <ImageGenDownloadingView
-                            visible={activeDownloader === 'imagegen'}
-                            onContinue={() => setActiveDownloader(null)}
-                        />
+                        {activeDownloader === 'chat' ? (
+                            <ChatModelDownload
+                                visible
+                                closeModelRef={closeModelRef}
+                                closeDownloadingRef={closeDownloadingRef}
+                                onViewingModelChange={(v) => { downloaderViewingRef.current = v; }}
+                                onDownloadingModelChange={(d) => { downloaderDownloadingRef.current = d; }}
+                                onContinue={() => {
+                                    setActiveDownloader(null);
+                                    loadChatModels();
+                                }}
+                            />
+                        ) : null}
+                        {activeDownloader === 'voice' ? (
+                            <VoiceModelDownload
+                                visible
+                                closeModelRef={closeModelRef}
+                                closeDownloadingRef={closeDownloadingRef}
+                                onViewingModelChange={(v) => { downloaderViewingRef.current = v; }}
+                                onDownloadingModelChange={(d) => { downloaderDownloadingRef.current = d; }}
+                                onContinue={() => setActiveDownloader(null)}
+                            />
+                        ) : null}
+                        {activeDownloader === 'vision' ? (
+                            <VisionModelDownloadingView
+                                visible
+                                onContinue={() => setActiveDownloader(null)}
+                            />
+                        ) : null}
+                        {activeDownloader === 'imagegen' ? (
+                            <ImageGenDownloadingView
+                                visible
+                                onContinue={() => setActiveDownloader(null)}
+                            />
+                        ) : null}
                     </View>
                 </View>
             ) : null}
