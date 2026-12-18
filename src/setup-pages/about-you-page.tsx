@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Image,
   Keyboard,
   Pressable,
   StyleSheet,
@@ -9,7 +8,7 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
-import SetupShell, { AppleCard, type SetupPageProps } from './setup-shell';
+import SetupShell, { type SetupPageProps } from './setup-shell';
 import { saveAboutYouDetails, type ReplyStyle } from './user-profile';
 
 const INTEREST_OPTIONS = [
@@ -61,8 +60,6 @@ export default function AboutYouPage(props: SetupPageProps) {
   };
 
   const firstName = (name.trim() || props.profile.name || '').split(' ')[0];
-  const photoUrl = props.profile['profile-photo'];
-  const initials = (name.trim() || 'R').slice(0, 1).toUpperCase();
 
   return (
     <SetupShell
@@ -76,37 +73,22 @@ export default function AboutYouPage(props: SetupPageProps) {
       subtitle="Share a few details so Rivo tailors replies in your chats."
     >
       <View style={styles.sections}>
-        <AppleCard>
-          <View style={styles.identityRow}>
-            {photoUrl ? (
-              <Image
-                source={{ uri: photoUrl }}
-                accessibilityLabel="Profile photo"
-                style={styles.avatar}
-              />
-            ) : (
-              <View style={[styles.avatarFallback, isDark && styles.avatarFallbackDark]}>
-                <Text style={styles.avatarInitial}>{initials}</Text>
-              </View>
-            )}
-            <View style={styles.nameFieldWrap}>
-              <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
-                What should Rivo call you?
-              </Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Your name"
-                placeholderTextColor={isDark ? '#64748B' : '#9CA3AF'}
-                selectionColor={isDark ? '#0A84FF' : '#007AFF'}
-                returnKeyType="done"
-                style={[styles.nameInput, isDark && styles.textDark]}
-              />
-            </View>
-          </View>
-        </AppleCard>
+        <View style={[styles.card, isDark && styles.cardDark]}>
+          <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
+            What should Rivo call you?
+          </Text>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Your name"
+            placeholderTextColor={isDark ? '#64748B' : '#9CA3AF'}
+            selectionColor={isDark ? '#0A84FF' : '#007AFF'}
+            returnKeyType="done"
+            style={[styles.inputBox, styles.nameInput, isDark && styles.inputBoxDark, isDark && styles.textDark]}
+          />
+        </View>
 
-        <AppleCard>
+        <View style={[styles.card, isDark && styles.cardDark]}>
           <Text style={[styles.sectionTitle, isDark && styles.textDark]}>
             Your Interests
           </Text>
@@ -141,13 +123,13 @@ export default function AboutYouPage(props: SetupPageProps) {
               );
             })}
           </View>
-        </AppleCard>
+        </View>
 
-        <AppleCard>
+        <View style={[styles.card, isDark && styles.cardDark]}>
           <Text style={[styles.sectionTitle, isDark && styles.textDark]}>
-            Chat Style & Context
+            Reply Style
           </Text>
-          <View style={styles.styleRow}>
+          <View style={[styles.segmentedTrack, isDark && styles.segmentedTrackDark]}>
             {REPLY_STYLES.map((opt) => {
               const active = replyStyle === opt.key;
               return (
@@ -157,16 +139,15 @@ export default function AboutYouPage(props: SetupPageProps) {
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   style={[
-                    styles.stylePill,
-                    isDark && styles.stylePillDark,
-                    active && (isDark ? styles.stylePillActiveDark : styles.stylePillActive),
+                    styles.segmentPill,
+                    active && (isDark ? styles.segmentPillActiveDark : styles.segmentPillActive),
                   ]}
                 >
                   <Text
                     style={[
-                      styles.styleText,
-                      isDark && styles.chipTextDark,
-                      active && (isDark ? styles.styleTextActiveDark : styles.styleTextActive),
+                      styles.segmentText,
+                      isDark && styles.mutedDark,
+                      active && (isDark ? styles.segmentTextActiveDark : styles.segmentTextActive),
                     ]}
                   >
                     {opt.label}
@@ -176,9 +157,7 @@ export default function AboutYouPage(props: SetupPageProps) {
             })}
           </View>
 
-          <View style={[styles.divider, isDark && styles.dividerDark]} />
-
-          <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
+          <Text style={[styles.fieldLabel, styles.noteLabel, isDark && styles.mutedDark]}>
             Small note for chats (optional)
           </Text>
           <TextInput
@@ -189,9 +168,9 @@ export default function AboutYouPage(props: SetupPageProps) {
             selectionColor={isDark ? '#0A84FF' : '#007AFF'}
             multiline
             maxLength={140}
-            style={[styles.bioInput, isDark && styles.textDark]}
+            style={[styles.inputBox, styles.bioInput, isDark && styles.inputBoxDark, isDark && styles.textDark]}
           />
-        </AppleCard>
+        </View>
       </View>
     </SetupShell>
   );
@@ -199,52 +178,41 @@ export default function AboutYouPage(props: SetupPageProps) {
 
 const styles = StyleSheet.create({
   sections: {
-    gap: 12,
+    gap: 14,
   },
-  identityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 4,
+  card: {
+    backgroundColor: '#F2F2F7',
+    borderRadius: 16,
+    padding: 16,
   },
-  avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-  },
-  avatarFallback: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#007AFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarFallbackDark: {
-    backgroundColor: '#0A84FF',
-  },
-  avatarInitial: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  nameFieldWrap: {
-    flex: 1,
+  cardDark: {
+    backgroundColor: '#1B2B30',
   },
   fieldLabel: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '600',
     color: '#6E6E73',
-    marginBottom: 4,
+    marginBottom: 8,
+  },
+  noteLabel: {
+    marginTop: 16,
+  },
+  inputBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 15.5,
+    color: '#000000',
+  },
+  inputBoxDark: {
+    backgroundColor: '#121E22',
   },
   nameInput: {
-    fontSize: 16.5,
     fontWeight: '600',
-    color: '#000000',
-    paddingVertical: 2,
   },
   sectionTitle: {
-    fontSize: 15.5,
+    fontSize: 16,
     fontWeight: '700',
     color: '#000000',
   },
@@ -252,7 +220,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#6E6E73',
     marginTop: 2,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   chipsWrap: {
     flexDirection: 'row',
@@ -260,29 +228,24 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
   },
   chipDark: {
     backgroundColor: '#121E22',
-    borderColor: '#263940',
   },
   chipSelected: {
     backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
   },
   chipSelectedDark: {
     backgroundColor: '#0A84FF',
-    borderColor: '#0A84FF',
   },
   chipText: {
     fontSize: 13.5,
     fontWeight: '600',
-    color: '#1F2937',
+    color: '#1C1C1E',
   },
   chipTextDark: {
     color: '#CBD5E1',
@@ -290,57 +253,49 @@ const styles = StyleSheet.create({
   chipTextSelected: {
     color: '#FFFFFF',
   },
-  styleRow: {
+  segmentedTrack: {
     flexDirection: 'row',
-    gap: 8,
+    backgroundColor: '#E5E5EA',
+    borderRadius: 12,
+    padding: 3,
     marginTop: 10,
+    gap: 3,
   },
-  stylePill: {
+  segmentedTrackDark: {
+    backgroundColor: '#121E22',
+  },
+  segmentPill: {
     flex: 1,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+    height: 34,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stylePillDark: {
-    backgroundColor: '#121E22',
-    borderColor: '#263940',
+  segmentPillActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
   },
-  stylePillActive: {
-    backgroundColor: '#EAF3FF',
-    borderColor: '#007AFF',
+  segmentPillActiveDark: {
+    backgroundColor: '#24363C',
   },
-  stylePillActiveDark: {
-    backgroundColor: '#132C47',
-    borderColor: '#0A84FF',
-  },
-  styleText: {
+  segmentText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#3A3A3C',
+    color: '#6E6E73',
   },
-  styleTextActive: {
-    color: '#007AFF',
+  segmentTextActive: {
+    color: '#000000',
   },
-  styleTextActiveDark: {
-    color: '#60A5FA',
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#E5E7EB',
-    marginVertical: 12,
-  },
-  dividerDark: {
-    backgroundColor: '#223338',
+  segmentTextActiveDark: {
+    color: '#FFFFFF',
   },
   bioInput: {
     fontSize: 14.5,
-    color: '#000000',
-    minHeight: 44,
-    paddingVertical: 4,
+    minHeight: 58,
     textAlignVertical: 'top',
   },
   textDark: {
