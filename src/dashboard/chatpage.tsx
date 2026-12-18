@@ -1942,6 +1942,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
 }) {
     const [showThinking, setShowThinking] = useState(false);
     const userToggledThinkingRef = useRef(false);
+    const thoughtScrollRef = useRef<ScrollView>(null);
     const hasThinking = Boolean(msg.thinking && msg.thinking.trim().length > 0);
     const isActivelyThinking = Boolean(
         msg.streaming && hasThinking && (msg.phase === 'thinking' || !msg.text),
@@ -2045,31 +2046,61 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
             </View>
 
             {hasThinking ? (
-                <View style={styles.thinkingSection}>
+                <View
+                    style={[
+                        styles.thoughtAccordionContainer,
+                        !showThinking && styles.thoughtAccordionCollapsed,
+                        {
+                            backgroundColor: isDark
+                                ? 'rgba(255, 255, 255, 0.035)'
+                                : 'rgba(15, 23, 42, 0.03)',
+                            borderColor: isDark
+                                ? 'rgba(255, 255, 255, 0.08)'
+                                : 'rgba(15, 23, 42, 0.09)',
+                        },
+                    ]}
+                >
                     <Pressable
                         onPress={() => {
                             userToggledThinkingRef.current = true;
                             triggerHaptic('tap');
                             setShowThinking((prev) => !prev);
                         }}
-                        style={styles.thinkingToggle}
+                        android_ripple={{
+                            color: isDark
+                                ? 'rgba(255, 255, 255, 0.07)'
+                                : 'rgba(15, 23, 42, 0.05)',
+                        }}
+                        style={styles.thoughtAccordionHeader}
                     >
-                        {isActivelyThinking ? (
-                            <ShimmerText
-                                text="Thinking..."
-                                color={mutedColor}
-                                highlightColor={textPrimary}
-                            />
-                        ) : (
-                            <Text style={[styles.thinkingToggleText, { color: mutedColor }]}>
-                                {msg.thoughtMs
-                                    ? `Thought for ${(msg.thoughtMs / 1000).toFixed(1)}s`
-                                    : 'Thought process'}
-                            </Text>
-                        )}
+                        <View style={styles.thoughtAccordionHeaderLeft}>
+                            <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.1V17h6v-.2c0-.8.3-1.6 1-2.1A7 7 0 0 0 12 2z"
+                                    fill="none"
+                                    stroke={isActivelyThinking ? textPrimary : mutedColor}
+                                    strokeWidth={isActivelyThinking ? 2.1 : 1.9}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </Svg>
+                            {isActivelyThinking ? (
+                                <ShimmerText
+                                    text="Thinking..."
+                                    color={mutedColor}
+                                    highlightColor={textPrimary}
+                                />
+                            ) : (
+                                <Text style={[styles.thoughtAccordionLabel, { color: mutedColor }]}>
+                                    {msg.thoughtMs
+                                        ? `Thought for ${(msg.thoughtMs / 1000).toFixed(1).replace(/\.0$/, '')}s`
+                                        : 'Thought for a moment'}
+                                </Text>
+                            )}
+                        </View>
                         <Svg
-                            width={13}
-                            height={13}
+                            width={14}
+                            height={14}
                             viewBox="0 0 24 24"
                             accessible={false}
                             style={{
@@ -2079,7 +2110,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                             <Path
                                 d="M6 9l6 6 6-6"
                                 fill="none"
-                                stroke={mutedColor}
+                                stroke={isActivelyThinking ? textPrimary : mutedColor}
                                 strokeWidth={2}
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -2089,28 +2120,39 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                     {showThinking ? (
                         <View
                             style={[
-                                styles.thinkingBox,
+                                styles.thoughtAccordionBody,
                                 {
+                                    borderTopColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.06)'
+                                        : 'rgba(15, 23, 42, 0.07)',
                                     backgroundColor: isDark
-                                        ? 'rgba(255, 255, 255, 0.035)'
-                                        : 'rgba(15, 23, 42, 0.03)',
-                                    borderLeftColor: isActivelyThinking
-                                        ? accentBlue
-                                        : isDark
-                                            ? 'rgba(255, 255, 255, 0.18)'
-                                            : 'rgba(15, 23, 42, 0.18)',
+                                        ? 'rgba(0, 0, 0, 0.25)'
+                                        : 'rgba(15, 23, 42, 0.025)',
                                 },
                             ]}
                         >
-                            <Text
-                                selectable
-                                style={[
-                                    styles.thinkingBoxText,
-                                    { color: isDark ? '#9CA3AF' : '#64748B' },
-                                ]}
+                            <ScrollView
+                                ref={thoughtScrollRef}
+                                nestedScrollEnabled
+                                showsVerticalScrollIndicator
+                                style={styles.thoughtAccordionScroll}
+                                contentContainerStyle={styles.thoughtAccordionScrollContent}
+                                onContentSizeChange={() => {
+                                    if (isActivelyThinking) {
+                                        thoughtScrollRef.current?.scrollToEnd({ animated: false });
+                                    }
+                                }}
                             >
-                                {msg.thinking?.trim()}
-                            </Text>
+                                <Text
+                                    selectable
+                                    style={[
+                                        styles.thoughtAccordionText,
+                                        { color: isDark ? '#A1A1A6' : '#475569' },
+                                    ]}
+                                >
+                                    {msg.thinking?.trim()}
+                                </Text>
+                            </ScrollView>
                         </View>
                     ) : null}
                 </View>
@@ -5355,6 +5397,50 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '500',
         letterSpacing: -0.1,
+    },
+    thoughtAccordionContainer: {
+        width: '100%',
+        borderWidth: 1,
+        borderRadius: 12,
+        marginBottom: 4,
+        overflow: 'hidden',
+    },
+    thoughtAccordionCollapsed: {
+        alignSelf: 'flex-start',
+        width: 'auto',
+    },
+    thoughtAccordionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        gap: 10,
+    },
+    thoughtAccordionHeaderLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 7,
+    },
+    thoughtAccordionLabel: {
+        fontSize: 13.5,
+        fontWeight: '600',
+        letterSpacing: 0.15,
+    },
+    thoughtAccordionBody: {
+        borderTopWidth: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+    },
+    thoughtAccordionScroll: {
+        maxHeight: 155,
+    },
+    thoughtAccordionScrollContent: {
+        paddingBottom: 2,
+    },
+    thoughtAccordionText: {
+        fontSize: 13,
+        lineHeight: 18.5,
     },
     thinkingSection: {
         gap: 6,
