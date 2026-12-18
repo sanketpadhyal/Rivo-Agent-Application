@@ -185,7 +185,15 @@ function renderInlineMarkdown(
     isDark: boolean,
     keyPrefix: string,
 ) {
-    const normalized = decodeEntities(line);
+    const normalized = decodeEntities(line)
+        .replace(/\\\(([^)<]+?)<\/>/g, '$1')
+        .replace(/<\/>/g, '')
+        .replace(/\\\((?!.*\\\))/g, '')
+        .replace(/\\?\bfrac\{1\}\{2\}/g, '½')
+        .replace(/\\?\bfrac\{1\}\{3\}/g, '⅓')
+        .replace(/\\?\bfrac\{1\}\{4\}/g, '¼')
+        .replace(/\\?\bfrac\{3\}\{4\}/g, '¾')
+        .replace(/\\?\bfrac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)');
     const tokens = normalized.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|<kbd>[^<]+<\/kbd>|\[[^\]]+\]\([^)]+\)|\\\([\s\S]*?\\\)|\$[^$\n]+\$|\*[^*]+\*)/gi);
     return tokens.map((tok, i) => {
         if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
@@ -290,12 +298,16 @@ type FormattedBlock =
     | { type: 'table'; headers: string[]; rows: string[][] };
 
 function parseTableCells(line: string): string[] {
-    return line
+    const cells = line
         .trim()
         .replace(/^\|/, '')
         .replace(/\|$/, '')
         .split('|')
         .map((c) => c.trim());
+    while (cells.length > 1 && cells[cells.length - 1] === '') {
+        cells.pop();
+    }
+    return cells;
 }
 
 function isTableSeparatorLine(line: string): boolean {
@@ -304,7 +316,10 @@ function isTableSeparatorLine(line: string): boolean {
 }
 
 function isTableLine(line: string): boolean {
-    return /^\s*\|.+\|\s*$/.test(line);
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) return false;
+    const pipeCount = (trimmed.match(/\|/g) || []).length;
+    return pipeCount >= 2;
 }
 
 function splitStreamingBlocks(text: string): FormattedBlock[] {
@@ -386,9 +401,21 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
 
         if (!inCode && !inMath && isTableLine(line)) {
             const tableLines: string[] = [];
-            while (i < lines.length && isTableLine(lines[i])) {
-                tableLines.push(lines[i]);
-                i += 1;
+            while (i < lines.length) {
+                if (isTableLine(lines[i])) {
+                    tableLines.push(lines[i]);
+                    i += 1;
+                    continue;
+                }
+                if (
+                    lines[i].trim() === '' &&
+                    i + 1 < lines.length &&
+                    isTableLine(lines[i + 1])
+                ) {
+                    i += 1;
+                    continue;
+                }
+                break;
             }
             if (tableLines.length >= 2) {
                 flushText();
@@ -650,6 +677,11 @@ function prettifyLatex(input: string): string {
         .replace(/\\Leftrightarrow/g, '⇔')
         .replace(/\\rightarrow|\\to/g, '→')
         .replace(/\\arrow|\barrow\b/gi, '→')
+        .replace(/\\?\bfrac\{1\}\{2\}/g, '½')
+        .replace(/\\?\bfrac\{1\}\{3\}/g, '⅓')
+        .replace(/\\?\bfrac\{1\}\{4\}/g, '¼')
+        .replace(/\\?\bfrac\{3\}\{4\}/g, '¾')
+        .replace(/\\?\bfrac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
         .replace(/\\,/g, ' ')
         .replace(/\\/g, '')
         .replace(/\s+/g, ' ')
@@ -2075,14 +2107,13 @@ export default function ChatPage({
                 });
                 return;
             }
-            if (attempt < 3) {
-                setTimeout(() => tryScrollToNewTurn(attempt + 1), 90);
+            if (attempt < 8) {
+                setTimeout(() => tryScrollToNewTurn(attempt + 1), 65);
             } else {
                 scrollAfterSendRef.current = false;
-                scrollRef.current?.scrollToEnd({ animated: true });
             }
         };
-        setTimeout(() => tryScrollToNewTurn(0), 70);
+        setTimeout(() => tryScrollToNewTurn(0), 50);
 
         const targetModel = activeChatModel ?? {
             id: 'qwen-3.5-0.8b',
@@ -2696,7 +2727,15 @@ export default function ChatPage({
                                         style={styles.userBubbleGroup}
                                         onLayout={(e) => {
                                             if (msg.id === lastSentUserMsgIdRef.current) {
-                                                latestUserBubbleYRef.current = e.nativeEvent.layout.y;
+                                                const y = e.nativeEvent.layout.y;
+                                                latestUserBubbleYRef.current = y;
+                                                if (scrollAfterSendRef.current) {
+                                                    scrollAfterSendRef.current = false;
+                                                    scrollRef.current?.scrollTo({
+                                                        y: Math.max(0, y - (insets.top + 96)),
+                                                        animated: true,
+                                                    });
+                                                }
                                             }
                                         }}
                                     >
