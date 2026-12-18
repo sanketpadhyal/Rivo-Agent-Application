@@ -1984,6 +1984,8 @@ const ImageGenCard = React.memo(function ImageGenCard({
     const auroraAnim = useRef(new Animated.Value(0)).current;
     const revealAnim = useRef(new Animated.Value(generatedImage ? 1 : 0)).current;
     const [revealBlur, setRevealBlur] = useState(generatedImage ? 0 : 14);
+    const [savedToGallery, setSavedToGallery] = useState(false);
+    const [savingToGallery, setSavingToGallery] = useState(false);
     const isWorking = Boolean(streaming) && !generatedImage;
 
     useEffect(() => {
@@ -2039,6 +2041,24 @@ const ImageGenCard = React.memo(function ImageGenCard({
         inputRange: [0, 1],
         outputRange: [0.985, 1],
     });
+
+    const handleSaveToGallery = () => {
+        if (!generatedImage || savingToGallery || savedToGallery) return;
+        triggerHaptic('tap');
+        const mediaLib = NativeModules.RivoMediaLibrary as
+            | { saveToGallery?: (uri: string) => Promise<string> }
+            | undefined;
+        if (!mediaLib?.saveToGallery) return;
+        setSavingToGallery(true);
+        mediaLib
+            .saveToGallery(generatedImage)
+            .then(() => {
+                setSavedToGallery(true);
+                triggerHaptic('done');
+            })
+            .catch(() => { })
+            .finally(() => setSavingToGallery(false));
+    };
 
     const handleOpenInGallery = () => {
         if (!generatedImage) return;
@@ -2107,7 +2127,7 @@ const ImageGenCard = React.memo(function ImageGenCard({
                             blurRadius={revealBlur}
                         />
                         <Pressable
-                            onPress={handleOpenInGallery}
+                            onPress={handleSaveToGallery}
                             style={[
                                 styles.imageGenOverlayEdit,
                                 {
@@ -2118,7 +2138,7 @@ const ImageGenCard = React.memo(function ImageGenCard({
                             hitSlop={6}
                         >
                             <Text style={[styles.imageGenOverlayEditText, { color: overlayPillFg }]}>
-                                Edit
+                                {savedToGallery ? 'Saved' : savingToGallery ? 'Saving…' : 'Save'}
                             </Text>
                         </Pressable>
                         <Pressable
