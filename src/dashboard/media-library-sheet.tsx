@@ -341,7 +341,7 @@ export function MediaLibrarySheet({
     };
 
     const handleAddSelected = () => {
-        const chosen = mergedMedia.filter((m) => selectedIds.includes(m.id));
+        const chosen = mergedMedia.filter((m) => selectedIds.includes(m.id)).slice(0, 3);
         if (chosen.length > 0) {
             onConfirm(chosen);
         }
@@ -464,10 +464,15 @@ export function MediaLibrarySheet({
                             </Text>
                             <Pressable
                                 onPress={() => {
-                                    pickDeviceImages(3)
+                                    const remaining = Math.max(0, 3 - selectedIds.length);
+                                    if (remaining === 0) return;
+                                    pickDeviceImages(remaining)
                                         .then((picked) => {
                                             if (picked.length > 0) {
-                                                onConfirm(picked.slice(0, 3));
+                                                const already = mergedMedia.filter((m) =>
+                                                    selectedIds.includes(m.id),
+                                                );
+                                                onConfirm([...already, ...picked].slice(0, 3));
                                                 onClose();
                                             }
                                         })
@@ -536,10 +541,15 @@ export function MediaLibrarySheet({
                                         onPickSystemFile();
                                         return;
                                     }
-                                    pickDeviceFiles(3)
+                                    const remaining = Math.max(0, 3 - selectedIds.length);
+                                    if (remaining === 0) return;
+                                    pickDeviceFiles(remaining)
                                         .then((picked) => {
                                             if (picked.length > 0) {
-                                                onConfirm(picked.slice(0, 3));
+                                                const already = mergedMedia.filter((m) =>
+                                                    selectedIds.includes(m.id),
+                                                );
+                                                onConfirm([...already, ...picked].slice(0, 3));
                                                 onClose();
                                             }
                                         })

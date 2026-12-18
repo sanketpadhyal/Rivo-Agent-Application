@@ -2722,7 +2722,7 @@ export default function ChatPage({
 
     const handleSend = async () => {
         const trimmed = input.trim();
-        const sentAttachments = pendingAttachments;
+        const sentAttachments = pendingAttachments.slice(0, 3);
         if ((!trimmed && sentAttachments.length === 0) || isGenerating) return;
         const toolMeta = sentAttachments.length > 0
             ? getToolLabelForAttachments(sentAttachments)
@@ -3739,27 +3739,29 @@ export default function ChatPage({
                                         </Pressable>
                                     </View>
                                 ))}
-                                <Pressable
-                                    onPress={() => {
-                                        Keyboard.dismiss();
-                                        setMediaSheetOpen(true);
-                                    }}
-                                    style={[
-                                        styles.composerAttachAddTile,
-                                        { backgroundColor: isDark ? '#2F3136' : '#F1F2F4' },
-                                    ]}
-                                >
-                                    <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
-                                        <Path
-                                            d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7M16 5h6M19 2v6M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21"
-                                            fill="none"
-                                            stroke={mutedColor}
-                                            strokeWidth={1.7}
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        />
-                                    </Svg>
-                                </Pressable>
+                                {pendingAttachments.length < 3 ? (
+                                    <Pressable
+                                        onPress={() => {
+                                            Keyboard.dismiss();
+                                            setMediaSheetOpen(true);
+                                        }}
+                                        style={[
+                                            styles.composerAttachAddTile,
+                                            { backgroundColor: isDark ? '#2F3136' : '#F1F2F4' },
+                                        ]}
+                                    >
+                                        <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7M16 5h6M19 2v6M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21"
+                                                fill="none"
+                                                stroke={mutedColor}
+                                                strokeWidth={1.7}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </Svg>
+                                    </Pressable>
+                                ) : null}
                             </ScrollView>
                         ) : null}
                         <Pressable
@@ -4762,8 +4764,9 @@ export default function ChatPage({
                 onClose={() => setMediaSheetOpen(false)}
                 onConfirm={(items) => {
                     triggerHaptic('select');
-                    setPendingAttachments(items);
-                    cacheMediaAttachments(items)
+                    const capped = items.slice(0, 3);
+                    setPendingAttachments(capped);
+                    cacheMediaAttachments(capped)
                         .then((updated) => setRecentMedia(updated))
                         .catch(() => { });
                 }}
