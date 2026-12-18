@@ -591,14 +591,14 @@ const styles = StyleSheet.create({
     nextButton: {
         height: 52,
         borderRadius: 999,
-        backgroundColor: '#007AFF',
+        backgroundColor: '#7C3AED',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 6,
     },
     nextButtonDark: {
-        backgroundColor: '#0A84FF',
+        backgroundColor: '#8B5CF6',
     },
     nextButtonText: {
         color: '#FFFFFF',
@@ -618,12 +618,12 @@ const styles = StyleSheet.create({
         backgroundColor: '#1B2B30',
     },
     skipButtonText: {
-        color: '#007AFF',
+        color: '#7C3AED',
         fontSize: 16,
         fontWeight: '600',
         letterSpacing: -0.2,
     },
     skipButtonTextDark: {
-        color: '#60A5FA',
+        color: '#A78BFA',
     },
 });

@@ -260,19 +260,19 @@ const styles = StyleSheet.create({
   continueButton: {
     height: 54,
     borderRadius: 999,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#34C759',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#007AFF',
+    shadowColor: '#34C759',
     shadowOpacity: 0.22,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 3,
   },
   continueButtonDark: {
-    backgroundColor: '#0A84FF',
+    backgroundColor: '#30D158',
     shadowOpacity: 0.28,
   },
   continueButtonText: {
