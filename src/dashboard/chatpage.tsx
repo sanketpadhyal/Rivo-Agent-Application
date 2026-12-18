@@ -1944,6 +1944,29 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
     );
 });
 
+const RIVO_DOT_ROWS = 20;
+const RIVO_DOT_COLS = 20;
+const RIVO_DOT_SPACING = 100 / RIVO_DOT_COLS;
+const RIVO_DOT_POINTS: Array<{ x: number; y: number; rowFrac: number; baseAlpha: number; colorIdx: number }> = [];
+for (let r = 0; r < RIVO_DOT_ROWS; r += 1) {
+    const offset = r % 2 === 1 ? RIVO_DOT_SPACING * 0.5 : 0;
+    for (let c = 0; c < RIVO_DOT_COLS; c += 1) {
+        const cx = (c + 0.5) * RIVO_DOT_SPACING + (offset > 0 && c < RIVO_DOT_COLS - 1 ? offset * 0.45 : 0);
+        const cy = (r + 0.5) * RIVO_DOT_SPACING;
+        if (cx > 98 || cy > 98) continue;
+        const diag = (cx + cy) / 200;
+        const wave = Math.sin((cx * 0.09) + (cy * 0.07)) * 0.5 + 0.5;
+        const colorIdx = diag < 0.36 ? 0 : diag < 0.68 ? 1 : 2;
+        RIVO_DOT_POINTS.push({
+            x: cx,
+            y: cy,
+            rowFrac: r / Math.max(1, RIVO_DOT_ROWS - 1),
+            baseAlpha: 0.14 + wave * 0.34,
+            colorIdx,
+        });
+    }
+}
+
 const ImageGenCard = React.memo(function ImageGenCard({
     imageGen,
     generatedImage,
@@ -2011,10 +2034,6 @@ const ImageGenCard = React.memo(function ImageGenCard({
     const auroraOpacity = auroraAnim.interpolate({
         inputRange: [0, 1],
         outputRange: [0.58, 1],
-    });
-    const auroraScale = auroraAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [1, 1.09],
     });
     const revealScale = revealAnim.interpolate({
         inputRange: [0, 1],
@@ -2167,53 +2186,30 @@ const ImageGenCard = React.memo(function ImageGenCard({
                         <Animated.View
                             style={[
                                 styles.imageGenAuroraWrap,
-                                {
-                                    opacity: auroraOpacity,
-                                    transform: [{ scale: auroraScale }],
-                                },
+                                { opacity: auroraOpacity },
                             ]}
                         >
                             <Svg width="100%" height="100%" viewBox="0 0 100 100" accessible={false}>
-                                <Defs>
-                                    <LinearGradient id="rivoAuroraA" x1="0%" y1="0%" x2="100%" y2="100%">
-                                        <Stop
-                                            offset="0%"
-                                            stopColor={isDark ? '#38BDF8' : '#60A5FA'}
-                                            stopOpacity={isDark ? 0.34 : 0.36}
+                                {RIVO_DOT_POINTS.map((pt, idx) => {
+                                    const palette = isDark
+                                        ? ['#38BDF8', '#818CF8', '#C084FC']
+                                        : ['#0284C7', '#4F46E5', '#9333EA'];
+                                    const filled = pt.rowFrac <= pct / 100;
+                                    const radius = filled ? 0.68 : 0.44;
+                                    const fillOpacity = filled
+                                        ? Math.min(0.92, pt.baseAlpha + 0.42)
+                                        : pt.baseAlpha;
+                                    return (
+                                        <Circle
+                                            key={idx}
+                                            cx={pt.x}
+                                            cy={pt.y}
+                                            r={radius}
+                                            fill={palette[pt.colorIdx]}
+                                            fillOpacity={fillOpacity}
                                         />
-                                        <Stop
-                                            offset="52%"
-                                            stopColor={isDark ? '#818CF8' : '#A78BFA'}
-                                            stopOpacity={isDark ? 0.26 : 0.28}
-                                        />
-                                        <Stop
-                                            offset="100%"
-                                            stopColor={isDark ? '#0EA5E9' : '#38BDF8'}
-                                            stopOpacity={isDark ? 0.16 : 0.22}
-                                        />
-                                    </LinearGradient>
-                                    <LinearGradient id="rivoAuroraB" x1="100%" y1="0%" x2="0%" y2="100%">
-                                        <Stop
-                                            offset="0%"
-                                            stopColor={isDark ? '#C084FC' : '#F472B6'}
-                                            stopOpacity={isDark ? 0.22 : 0.18}
-                                        />
-                                        <Stop
-                                            offset="100%"
-                                            stopColor={isDark ? '#2DD4BF' : '#34D399'}
-                                            stopOpacity={isDark ? 0.18 : 0.2}
-                                        />
-                                    </LinearGradient>
-                                </Defs>
-                                <Circle cx={28} cy={30} r={44} fill="url(#rivoAuroraA)" />
-                                <Circle cx={74} cy={68} r={42} fill="url(#rivoAuroraB)" />
-                                <Circle
-                                    cx={62}
-                                    cy={24}
-                                    r={24}
-                                    fill={isDark ? '#38BDF8' : '#93C5FD'}
-                                    fillOpacity={isDark ? 0.14 : 0.26}
-                                />
+                                    );
+                                })}
                             </Svg>
                         </Animated.View>
                     )}
@@ -2295,7 +2291,7 @@ const ImageGenCard = React.memo(function ImageGenCard({
                     </View>
                 </View>
                 <Text style={[styles.imageGenHint, { color: mutedColor }]}>
-                    {`Developing in blur · ~${formatEta(imageGen.etaSec)} left`}
+                    {`~${formatEta(imageGen.etaSec)} left`}
                 </Text>
             </View>
         );
@@ -6410,6 +6406,7 @@ const styles = StyleSheet.create({
     imageGenAuroraWrap: {
         width: '100%',
         height: '100%',
+        padding: 10,
     },
     imageGenStepBadge: {
         position: 'absolute',
