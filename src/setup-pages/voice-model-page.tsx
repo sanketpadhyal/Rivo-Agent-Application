@@ -405,7 +405,7 @@ export default function VoiceModelPage({
                                         <Path
                                             d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3"
                                             fill="none"
-                                            stroke="#007AFF"
+                                            stroke={isDark ? '#FB7185' : '#F43F5E'}
                                             strokeWidth={2.1}
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
@@ -424,7 +424,7 @@ export default function VoiceModelPage({
                         pressedOpacity={0.9}
                         accessibilityRole="button"
                         accessibilityLabel="Continue"
-                        style={styles.primaryButton}
+                        style={[styles.primaryButton, isDark && styles.primaryButtonDark]}
                     >
                         <Text style={styles.primaryText}>Continue</Text>
                         <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -445,10 +445,10 @@ export default function VoiceModelPage({
                         pressedOpacity={0.75}
                         accessibilityRole="button"
                         accessibilityLabel="Skip for now"
-                        style={styles.skipButton}
+                        style={[styles.skipButton, isDark && styles.skipButtonDark]}
                     >
-                        <Text style={[styles.skipText, isDark && styles.mutedDark]}>
-                            Skip for Now
+                        <Text style={[styles.skipText, isDark && styles.skipTextDark]}>
+                            Skip for now
                         </Text>
                     </UniversalButton>
                 </View>
@@ -519,10 +519,10 @@ const styles = StyleSheet.create({
     doneText: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#007AFF',
+        color: '#F43F5E',
     },
     doneTextDark: {
-        color: '#60A5FA',
+        color: '#FB7185',
     },
     doneTextDisabled: {
         opacity: 0.35,
@@ -619,16 +619,19 @@ const styles = StyleSheet.create({
     },
     footer: {
         paddingTop: 12,
-        gap: 8,
+        gap: 10,
     },
     primaryButton: {
         height: 54,
         borderRadius: 999,
-        backgroundColor: '#007AFF',
+        backgroundColor: '#F43F5E',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 6,
+    },
+    primaryButtonDark: {
+        backgroundColor: '#FB5A47',
     },
     primaryText: {
         fontSize: 17,
@@ -636,13 +639,21 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
     },
     skipButton: {
-        height: 44,
+        height: 52,
+        borderRadius: 999,
+        backgroundColor: '#F2F2F7',
         alignItems: 'center',
         justifyContent: 'center',
     },
+    skipButtonDark: {
+        backgroundColor: '#19282D',
+    },
     skipText: {
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: '600',
-        color: '#6E6E73',
+        color: '#F43F5E',
+    },
+    skipTextDark: {
+        color: '#FB7185',
     },
 });

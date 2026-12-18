@@ -633,7 +633,7 @@ export default function VisionModelDownloadingView({
                         ? '#16A34A'
                         : stage === 'paused'
                           ? '#F59E0B'
-                          : (isDark ? '#0A84FF' : '#007AFF'),
+                          : (isDark ? '#10B981' : '#059669'),
                   },
                 ]}
               />
@@ -703,7 +703,7 @@ export default function VisionModelDownloadingView({
                         : stage === 'paused'
                           ? '#F59E0B'
                           : stage === 'downloading' || stage === 'resolving'
-                            ? (isDark ? '#60A5FA' : '#007AFF')
+                            ? (isDark ? '#34D399' : '#059669')
                             : (isDark ? '#F8FAFC' : '#000000'),
                   },
                 ]}
@@ -754,7 +754,7 @@ export default function VisionModelDownloadingView({
                   <View style={[styles.loadingPill, isDark && styles.loadingPillDark]}>
                     <UniversalLoader
                       size="mini"
-                      color={isDark ? '#60A5FA' : '#007AFF'}
+                      color={isDark ? '#34D399' : '#059669'}
                       label="Downloading vision model"
                     />
                     <Text style={[styles.loadingPillText, isDark && styles.titleDark]}>
@@ -1050,10 +1050,10 @@ const styles = StyleSheet.create({
   percentText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#007AFF',
+    color: '#059669',
   },
   percentTextDark: {
-    color: '#60A5FA',
+    color: '#34D399',
   },
   track: {
     height: 8,
@@ -1115,12 +1115,12 @@ const styles = StyleSheet.create({
   primaryBtn: {
     height: 52,
     borderRadius: 999,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#059669',
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryBtnDark: {
-    backgroundColor: '#0A84FF',
+    backgroundColor: '#10B981',
   },
   primaryBtnText: {
     fontSize: 16,

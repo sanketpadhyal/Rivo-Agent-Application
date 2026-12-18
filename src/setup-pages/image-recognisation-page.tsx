@@ -335,7 +335,7 @@ export default function ImageRecognisationPage({
                                         <Path
                                             d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
                                             fill="none"
-                                            stroke="#007AFF"
+                                            stroke={isDark ? '#34D399' : '#059669'}
                                             strokeWidth={2}
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
@@ -354,7 +354,7 @@ export default function ImageRecognisationPage({
                         pressedOpacity={0.9}
                         accessibilityRole="button"
                         accessibilityLabel="Continue"
-                        style={styles.primaryButton}
+                        style={[styles.primaryButton, isDark && styles.primaryButtonDark]}
                     >
                         <Text style={styles.primaryText}>Continue</Text>
                         <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -375,10 +375,10 @@ export default function ImageRecognisationPage({
                         pressedOpacity={0.75}
                         accessibilityRole="button"
                         accessibilityLabel="Skip for now"
-                        style={styles.skipButton}
+                        style={[styles.skipButton, isDark && styles.skipButtonDark]}
                     >
-                        <Text style={[styles.skipText, isDark && styles.mutedDark]}>
-                            Skip for Now
+                        <Text style={[styles.skipText, isDark && styles.skipTextDark]}>
+                            Skip for now
                         </Text>
                     </UniversalButton>
                 </View>
@@ -441,10 +441,10 @@ const styles = StyleSheet.create({
     doneText: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#007AFF',
+        color: '#059669',
     },
     doneTextDark: {
-        color: '#60A5FA',
+        color: '#34D399',
     },
     doneTextDisabled: {
         opacity: 0.35,
@@ -534,16 +534,19 @@ const styles = StyleSheet.create({
     },
     footer: {
         paddingTop: 12,
-        gap: 8,
+        gap: 10,
     },
     primaryButton: {
         height: 54,
         borderRadius: 999,
-        backgroundColor: '#007AFF',
+        backgroundColor: '#059669',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 6,
+    },
+    primaryButtonDark: {
+        backgroundColor: '#10B981',
     },
     primaryText: {
         fontSize: 17,
@@ -551,13 +554,21 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
     },
     skipButton: {
-        height: 44,
+        height: 52,
+        borderRadius: 999,
+        backgroundColor: '#F2F2F7',
         alignItems: 'center',
         justifyContent: 'center',
     },
+    skipButtonDark: {
+        backgroundColor: '#19282D',
+    },
     skipText: {
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: '600',
-        color: '#6E6E73',
+        color: '#059669',
+    },
+    skipTextDark: {
+        color: '#34D399',
     },
 });
