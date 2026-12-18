@@ -374,7 +374,7 @@ function renderHighlightedCode(code: string, isDark: boolean) {
     });
 }
 
-function CodeBlockView({
+const CodeBlockView = React.memo(function CodeBlockView({
     code,
     lang,
     isDark,
@@ -500,7 +500,7 @@ function CodeBlockView({
             </ScrollView>
         </View>
     );
-}
+});
 
 function prettifyLatex(input: string): string {
     return input
@@ -911,7 +911,7 @@ function renderFormattedText(
     });
 }
 
-function AssistantMessageView({
+const AssistantMessageView = React.memo(function AssistantMessageView({
     msg,
     isDark,
     textPrimary,
@@ -1059,7 +1059,7 @@ function AssistantMessageView({
             ) : null}
         </View>
     );
-}
+});
 
 type ChatMode = 'Instant' | 'Thinking';
 
@@ -1285,6 +1285,7 @@ export default function ChatPage({
     const sendMorph = useRef(new Animated.Value(0)).current;
     const dropdownAnim = useRef(new Animated.Value(0)).current;
     const drawerAnim = useRef(new Animated.Value(0)).current;
+    const keyboardShiftAnim = useRef(new Animated.Value(0)).current;
     const menuOpenRef = useRef(false);
     const drawerWidthRef = useRef(Math.min(316, Math.round(Dimensions.get('window').width * 0.8)));
 
@@ -1481,28 +1482,42 @@ export default function ChatPage({
     useEffect(() => {
         const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
         const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+        const animateKeyboard = (toValue: number, duration: number) => {
+            Animated.timing(keyboardShiftAnim, {
+                toValue,
+                duration,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }).start();
+        };
         const showSub = Keyboard.addListener(showEvent, (event) => {
             const keyboardTop = event.endCoordinates?.screenY;
             const keyboardHeight = event.endCoordinates?.height ?? 0;
             if (!containerRef.current || typeof keyboardTop !== 'number') {
-                setKeyboardOverlap(Math.max(0, keyboardHeight - insets.bottom));
+                const next = Math.max(0, keyboardHeight - insets.bottom);
+                setKeyboardOverlap(next);
+                animateKeyboard(next, Platform.OS === 'ios' ? event.duration || 250 : 230);
                 return;
             }
             containerRef.current.measureInWindow((_x, y, _w, h) => {
                 const containerBottom = y + h;
                 const overlap = Math.max(0, containerBottom - keyboardTop);
-                setKeyboardOverlap(overlap > 0 ? Math.max(0, overlap - insets.bottom) : 0);
+                const next = overlap > 0 ? Math.max(0, overlap - insets.bottom) : 0;
+                setKeyboardOverlap(next);
+                animateKeyboard(next, Platform.OS === 'ios' ? event.duration || 250 : 230);
             });
         });
-        const hideSub = Keyboard.addListener(hideEvent, () => {
+        const hideSub = Keyboard.addListener(hideEvent, (event) => {
             setKeyboardOverlap(0);
+            animateKeyboard(0, Platform.OS === 'ios' ? event.duration || 220 : 190);
         });
         return () => {
             showSub.remove();
             hideSub.remove();
         };
-    }, [insets.bottom]);
+    }, [insets.bottom, keyboardShiftAnim]);
 
+    const composerTranslateY = Animated.multiply(keyboardShiftAnim, -1);
     const logoScale = logoFloat.interpolate({
         inputRange: [0, 1],
         outputRange: [1, 1.045],
@@ -2119,10 +2134,21 @@ export default function ChatPage({
                 </View>
 
                 {messages.length === 0 ? (
-                    <View
+                    <Animated.View
                         style={[
                             styles.emptyStage,
-                            { paddingBottom: insets.bottom + 124 + keyboardOverlap },
+                            {
+                                paddingBottom: insets.bottom + 124,
+                                transform: [
+                                    {
+                                        translateY: keyboardShiftAnim.interpolate({
+                                            inputRange: [0, 400],
+                                            outputRange: [0, -180],
+                                            extrapolate: 'clamp',
+                                        }),
+                                    },
+                                ],
+                            },
                         ]}
                     >
                         <Animated.View
@@ -2139,7 +2165,7 @@ export default function ChatPage({
                                 resizeMode="contain"
                             />
                         </Animated.View>
-                    </View>
+                    </Animated.View>
                 ) : (
                     <ScrollView
                         ref={scrollRef}
@@ -2270,11 +2296,14 @@ export default function ChatPage({
                     </ScrollView>
                 )}
 
-                <View
+                <Animated.View
                     pointerEvents="none"
                     style={[
                         styles.composerFadeWrap,
-                        { height: insets.bottom + 158 + keyboardOverlap },
+                        {
+                            height: insets.bottom + 158,
+                            transform: [{ translateY: composerTranslateY }],
+                        },
                     ]}
                 >
                     <Svg
@@ -2295,16 +2324,17 @@ export default function ChatPage({
                         </Defs>
                         <Rect x={0} y={0} width={1} height={1} fill="url(#composer-bottom-fade)" />
                     </Svg>
-                </View>
+                </Animated.View>
 
-                <View
+                <Animated.View
                     pointerEvents="box-none"
                     style={[
                         styles.composerFloatWrap,
                         {
                             left: insets.left + 16,
                             right: insets.right + 16,
-                            bottom: insets.bottom + 14 + keyboardOverlap,
+                            bottom: insets.bottom + 14,
+                            transform: [{ translateY: composerTranslateY }],
                         },
                     ]}
                 >
@@ -2560,7 +2590,7 @@ export default function ChatPage({
                             </View>
                         </View>
                     </View>
-                </View>
+                </Animated.View>
             </Animated.View>
 
             <Animated.View
