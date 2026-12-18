@@ -4,6 +4,7 @@ import {
     FlatList,
     Image,
     Modal,
+    NativeModules,
     PermissionsAndroid,
     Platform,
     Pressable,
@@ -115,6 +116,20 @@ async function requestMediaPermissions(): Promise<boolean> {
     }
 }
 
+async function fetchDeviceImages(limit = 60): Promise<MediaAttachment[]> {
+    if (Platform.OS !== 'android') return [];
+    const mod = NativeModules.RivoMediaLibrary as
+        | { getRecentImages?: (max: number) => Promise<MediaAttachment[]> }
+        | undefined;
+    if (!mod?.getRecentImages) return [];
+    try {
+        const rows = await mod.getRecentImages(limit);
+        return Array.isArray(rows) ? rows : [];
+    } catch {
+        return [];
+    }
+}
+
 export function MediaLibrarySheet({
     visible,
     isDark,
@@ -139,19 +154,42 @@ export function MediaLibrarySheet({
     const [gridOpen, setGridOpen] = useState(false);
     const [filterMenuOpen, setFilterMenuOpen] = useState(false);
     const [activeFilter, setActiveFilter] = useState<'recent' | 'photo'>('photo');
+    const [devicePhotos, setDevicePhotos] = useState<MediaAttachment[]>([]);
 
     useEffect(() => {
-        if (visible) {
-            setSelectedIds(initialSelectedIds ?? []);
-            setGridOpen(false);
-            setFilterMenuOpen(false);
-            requestMediaPermissions().catch(() => { });
-        }
+        if (!visible) return;
+        let cancelled = false;
+        setSelectedIds(initialSelectedIds ?? []);
+        setGridOpen(false);
+        setFilterMenuOpen(false);
+        (async () => {
+            const granted = await requestMediaPermissions();
+            if (!granted || cancelled) return;
+            const rows = await fetchDeviceImages(60);
+            if (!cancelled && rows.length > 0) {
+                setDevicePhotos(rows);
+            }
+        })().catch(() => { });
+        return () => {
+            cancelled = true;
+        };
     }, [visible, initialSelectedIds]);
 
+    const mergedMedia = useMemo(() => {
+        const out: MediaAttachment[] = [];
+        const seen = new Set<string>();
+        for (const item of [...recentMedia, ...devicePhotos]) {
+            const key = `${item.kind}:${item.uri || item.name}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push(item);
+        }
+        return out;
+    }, [recentMedia, devicePhotos]);
+
     const photoItems = useMemo(
-        () => recentMedia.filter((m) => m.kind === 'image'),
-        [recentMedia],
+        () => mergedMedia.filter((m) => m.kind === 'image'),
+        [mergedMedia],
     );
     const gridItems = activeFilter === 'photo' ? photoItems : recentMedia;
 
@@ -164,7 +202,7 @@ export function MediaLibrarySheet({
     };
 
     const handleAddSelected = () => {
-        const chosen = recentMedia.filter((m) => selectedIds.includes(m.id));
+        const chosen = mergedMedia.filter((m) => selectedIds.includes(m.id));
         if (chosen.length > 0) {
             onConfirm(chosen);
         }
@@ -322,8 +360,8 @@ export function MediaLibrarySheet({
                                 />
                             </Svg>
                         </Pressable>
-                        {recentMedia.slice(0, 10).map((item) => renderThumbCard(item, 86))}
-                        {recentMedia.length === 0 ? (
+                        {mergedMedia.slice(0, 12).map((item) => renderThumbCard(item, 86))}
+                        {mergedMedia.length === 0 ? (
                             <View style={[styles.emptyRecentCard, { backgroundColor: cardBg }]}>
                                 <Text style={[styles.emptyRecentText, { color: muted }]}>
                                     Recent media will appear here
