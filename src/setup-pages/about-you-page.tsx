@@ -73,7 +73,7 @@ export default function AboutYouPage(props: SetupPageProps) {
       subtitle="Share a few details so Rivo tailors replies in your chats."
     >
       <View style={styles.sections}>
-        <View style={[styles.card, isDark && styles.cardDark]}>
+        <View style={styles.section}>
           <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
             What should Rivo call you?
           </Text>
@@ -88,7 +88,7 @@ export default function AboutYouPage(props: SetupPageProps) {
           />
         </View>
 
-        <View style={[styles.card, isDark && styles.cardDark]}>
+        <View style={styles.section}>
           <Text style={[styles.sectionTitle, isDark && styles.textDark]}>
             Your Interests
           </Text>
@@ -152,32 +152,27 @@ export default function AboutYouPage(props: SetupPageProps) {
 
 const styles = StyleSheet.create({
   sections: {
-    gap: 14,
+    gap: 22,
   },
-  card: {
-    backgroundColor: '#F2F2F7',
-    borderRadius: 16,
-    padding: 16,
-  },
-  cardDark: {
-    backgroundColor: '#1B2B30',
+  section: {
+    gap: 2,
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '600',
     color: '#6E6E73',
     marginBottom: 8,
   },
   inputBox: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    backgroundColor: '#F2F2F7',
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 15.5,
+    paddingVertical: 12,
+    fontSize: 16,
     color: '#000000',
   },
   inputBoxDark: {
-    backgroundColor: '#121E22',
+    backgroundColor: '#1B2B30',
   },
   nameInput: {
     fontWeight: '600',
@@ -196,7 +191,7 @@ const styles = StyleSheet.create({
   chipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 9,
   },
   chip: {
     flexDirection: 'row',
@@ -206,7 +201,7 @@ const styles = StyleSheet.create({
     paddingRight: 13,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F2F2F7',
   },
   chipIcon: {
     width: 22,
@@ -222,7 +217,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipDark: {
-    backgroundColor: '#121E22',
+    backgroundColor: '#1B2B30',
   },
   chipSelected: {
     backgroundColor: '#007AFF',
