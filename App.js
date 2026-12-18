@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { View, useColorScheme } from 'react-native';
+import * as ExpoSplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AuthScreen from './src/auth/auth';
@@ -12,23 +13,14 @@ import {
   getNextPendingSetupIndex,
   syncUserProfileFromAuth,
 } from './src/setup-pages/user-profile';
-import SplashScreen from './src/splash-screen';
 
-const MIN_SPLASH_MS = 1600;
+ExpoSplashScreen.preventAutoHideAsync().catch(() => { });
 
 function RootNavigator() {
   const isDark = useColorScheme() === 'dark';
   const [initializing, setInitializing] = useState(true);
-  const [splashReady, setSplashReady] = useState(false);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSplashReady(true);
-    }, MIN_SPLASH_MS);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -57,8 +49,21 @@ function RootNavigator() {
     };
   }, []);
 
-  if (initializing || !splashReady) {
-    return <SplashScreen />;
+  useEffect(() => {
+    if (!initializing) {
+      ExpoSplashScreen.hideAsync().catch(() => { });
+    }
+  }, [initializing]);
+
+  if (initializing) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: isDark ? '#0F1012' : '#FFFFFF',
+        }}
+      />
+    );
   }
 
   const mainScreens = ['auth', 'setup', 'home'];
