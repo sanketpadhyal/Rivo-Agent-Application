@@ -2847,9 +2847,47 @@ export default function ChatPage({
     const [menuOpen, setMenuOpen] = useState(false);
     const [drawerSearch, setDrawerSearch] = useState('');
     const [chatMenuId, setChatMenuId] = useState<string | null>(null);
+    const chatMenuAnim = useRef(new Animated.Value(0)).current;
+    const chatMenuClosingRef = useRef(false);
     const [renameTarget, setRenameTarget] = useState<SavedChatSession | null>(null);
     const [renameDraft, setRenameDraft] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
+
+    const openChatMenu = useCallback(
+        (id: string) => {
+            chatMenuClosingRef.current = false;
+            setChatMenuId(id);
+            chatMenuAnim.setValue(0);
+            Animated.timing(chatMenuAnim, {
+                toValue: 1,
+                duration: 210,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }).start();
+        },
+        [chatMenuAnim],
+    );
+
+    const closeChatMenu = useCallback(
+        (afterClose?: () => void) => {
+            if (!chatMenuId || chatMenuClosingRef.current) {
+                afterClose?.();
+                return;
+            }
+            chatMenuClosingRef.current = true;
+            Animated.timing(chatMenuAnim, {
+                toValue: 0,
+                duration: 150,
+                easing: Easing.in(Easing.cubic),
+                useNativeDriver: true,
+            }).start(() => {
+                chatMenuClosingRef.current = false;
+                setChatMenuId(null);
+                afterClose?.();
+            });
+        },
+        [chatMenuId, chatMenuAnim],
+    );
     const [modelsOpen, setModelsOpen] = useState(false);
     const [contextSheetOpen, setContextSheetOpen] = useState(false);
     const [isCompacting, setIsCompacting] = useState(false);
@@ -3859,35 +3897,38 @@ export default function ChatPage({
 
     const handleDeleteSavedChat = (id: string) => {
         triggerHaptic('tap');
-        setChatMenuId(null);
-        setSavedChats((prev) => {
-            const next = prev.filter((c) => c.id !== id);
-            AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
-            return next;
+        closeChatMenu(() => {
+            setSavedChats((prev) => {
+                const next = prev.filter((c) => c.id !== id);
+                AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+                return next;
+            });
+            if (activeChatId === id) {
+                setActiveChatId(null);
+                setMessages([]);
+            }
         });
-        if (activeChatId === id) {
-            setActiveChatId(null);
-            setMessages([]);
-        }
     };
 
     const handleTogglePinSavedChat = (id: string) => {
         triggerHaptic('tap');
-        setChatMenuId(null);
-        setSavedChats((prev) => {
-            const next = prev.map((c) =>
-                c.id === id ? { ...c, pinned: !c.pinned } : c,
-            );
-            AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
-            return next;
+        closeChatMenu(() => {
+            setSavedChats((prev) => {
+                const next = prev.map((c) =>
+                    c.id === id ? { ...c, pinned: !c.pinned } : c,
+                );
+                AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+                return next;
+            });
         });
     };
 
     const handleOpenRenameChat = (session: SavedChatSession) => {
         triggerHaptic('tap');
-        setChatMenuId(null);
-        setRenameTarget(session);
-        setRenameDraft(session.title);
+        closeChatMenu(() => {
+            setRenameTarget(session);
+            setRenameDraft(session.title);
+        });
     };
 
     const handleSubmitRenameChat = () => {
@@ -4970,16 +5011,18 @@ export default function ChatPage({
                                     <Pressable
                                         onPress={() => {
                                             if (chatMenuId) {
-                                                setChatMenuId(null);
+                                                closeChatMenu();
                                                 return;
                                             }
                                             handleOpenSavedChat(session);
                                         }}
                                         onLongPress={() => {
                                             triggerHaptic('tap');
-                                            setChatMenuId((prev) =>
-                                                prev === session.id ? null : session.id,
-                                            );
+                                            if (chatMenuId === session.id) {
+                                                closeChatMenu();
+                                            } else {
+                                                openChatMenu(session.id);
+                                            }
                                         }}
                                         android_ripple={{
                                             color: isDark
@@ -5023,7 +5066,7 @@ export default function ChatPage({
                                     </Pressable>
 
                                     {isMenuOpen ? (
-                                        <View
+                                        <Animated.View
                                             style={[
                                                 styles.chatContextMenu,
                                                 {
@@ -5031,6 +5074,21 @@ export default function ChatPage({
                                                     borderColor: isDark
                                                         ? 'rgba(255, 255, 255, 0.09)'
                                                         : 'rgba(15, 23, 42, 0.08)',
+                                                    opacity: chatMenuAnim,
+                                                    transform: [
+                                                        {
+                                                            translateY: chatMenuAnim.interpolate({
+                                                                inputRange: [0, 1],
+                                                                outputRange: [-8, 0],
+                                                            }),
+                                                        },
+                                                        {
+                                                            scale: chatMenuAnim.interpolate({
+                                                                inputRange: [0, 1],
+                                                                outputRange: [0.92, 1],
+                                                            }),
+                                                        },
+                                                    ],
                                                 },
                                             ]}
                                         >
@@ -5126,7 +5184,7 @@ export default function ChatPage({
                                                     />
                                                 </Svg>
                                             </Pressable>
-                                        </View>
+                                        </Animated.View>
                                     ) : null}
                                 </View>
                             );
