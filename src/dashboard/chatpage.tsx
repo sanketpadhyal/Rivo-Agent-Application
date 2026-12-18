@@ -2754,7 +2754,7 @@ export default function ChatPage({
             thinking: '',
             phase: 'processing',
             statusText: toolMeta
-                ? `${toolMeta.loadingText} (~${sentAttachments.length * 1 + 2}s)`
+                ? `Loading ${toolMeta.toolName}...`
                 : mode === 'Thinking'
                     ? 'Analyzing prompt...'
                     : 'Reading prompt...',
@@ -2802,24 +2802,27 @@ export default function ChatPage({
             new Promise<void>((resolve) => setTimeout(resolve, ms));
 
         if (sentAttachments.length > 0) {
-            await yieldFrame(220);
+            await yieldFrame(180);
             for (let i = 0; i < sentAttachments.length; i += 1) {
                 if (wasInterruptedRef.current) break;
                 const item = sentAttachments[i];
-                const leftSec = Math.max(1, sentAttachments.length - i);
                 const label = item.kind === 'image' ? 'image' : item.kind === 'pdf' ? 'PDF' : 'file';
                 updateAssistantStatus(
-                    `Scanning ${label} ${i + 1} of ${sentAttachments.length}... (~${leftSec}s left)`,
+                    sentAttachments.length > 1
+                        ? `Scanning ${i + 1}/${sentAttachments.length}...`
+                        : `Scanning ${label}...`,
                 );
-                await yieldFrame(320);
+                await yieldFrame(260);
                 if (wasInterruptedRef.current) break;
                 updateAssistantStatus(
-                    `Scanned ${label} ${i + 1} of ${sentAttachments.length}`,
+                    sentAttachments.length > 1
+                        ? `Scanned ${i + 1}/${sentAttachments.length}`
+                        : `Scanned ${label}`,
                 );
-                await yieldFrame(140);
+                await yieldFrame(120);
             }
             if (!wasInterruptedRef.current) {
-                updateAssistantStatus('Generating answer...');
+                updateAssistantStatus('Reading...');
             }
         } else {
             await yieldFrame(16);
@@ -5286,7 +5289,9 @@ const styles = StyleSheet.create({
     assistantHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 5,
+        flexWrap: 'wrap',
+        columnGap: 7,
+        rowGap: 4,
     },
     assistantLogo: {
         width: 38,
