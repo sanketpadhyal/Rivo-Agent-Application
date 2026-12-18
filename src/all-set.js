@@ -12,7 +12,7 @@ import Svg, { Path } from 'react-native-svg';
 import UniversalButton from './universalbutton';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const CHECK_PATH_LENGTH = 72;
+const CHECK_PATH_LENGTH = 28;
 
 export default function AllSetScreen({ profile, isActive = true, onContinue }) {
   const insets = useSafeAreaInsets();
@@ -134,12 +134,12 @@ export default function AllSetScreen({ profile, isActive = true, onContinue }) {
               },
             ]}
           >
-            <Svg width={56} height={56} viewBox="0 0 96 96">
+            <Svg width={52} height={52} viewBox="0 0 24 24">
               <AnimatedPath
-                d="M25 50 L41 66 L71 33"
+                d="M5 13l4 4L19 7"
                 fill="none"
                 stroke="#FFFFFF"
-                strokeWidth={8.5}
+                strokeWidth={2.8}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeDasharray={CHECK_PATH_LENGTH}
@@ -216,12 +216,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 132,
     height: 132,
-    borderRadius: 66,
+    borderRadius: 36,
+    borderCurve: 'continuous',
   },
   greenCircle: {
     width: 96,
     height: 96,
-    borderRadius: 48,
+    borderRadius: 26,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#34C759',
