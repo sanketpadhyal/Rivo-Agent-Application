@@ -68,7 +68,7 @@ interface ChatMessage {
 }
 
 const RIVO_LOGO = require('../assets/rivo.png');
-const RIVO_THINKING_LOGO = require('../assets/rivo-thinking.png');
+const RIVO_THINKING_LOGO = require('../assets/rivo_thinking_split.gif');
 
 function formatTime12h(timestamp: number): string {
     const d = new Date(timestamp);
@@ -1186,7 +1186,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
         <View style={styles.assistantRow}>
             <View style={styles.assistantHeader}>
                 <Image
-                    source={showShimmer ? RIVO_THINKING_LOGO : RIVO_LOGO}
+                    source={msg.streaming ? RIVO_THINKING_LOGO : RIVO_LOGO}
                     style={styles.assistantLogo}
                     resizeMode="contain"
                 />
