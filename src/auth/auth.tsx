@@ -15,7 +15,12 @@ import Svg, { Path } from 'react-native-svg';
 import UniversalButton from '../universalbutton';
 import UniversalLoader from '../universal-loader';
 import LegalSheet, { type LegalDocType } from './legal-sheet';
-import { formatGoogleSignInError, signInWithGoogle } from './google-auth';
+import {
+    completeGoogleSignInWithIdToken,
+    formatGoogleSignInError,
+    pickGoogleIdToken,
+    signInWithGoogle,
+} from './google-auth';
 
 export interface AuthScreenProps {
     onGooglePress?: () => void | Promise<void>;
@@ -67,7 +72,13 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
     const logoScale = useRef(new Animated.Value(1.16)).current;
     const veilOpacity = useRef(new Animated.Value(1)).current;
     const [showVeil, setShowVeil] = useState(true);
+    const [pendingIdToken, setPendingIdToken] = useState<string | null>(null);
+    const acceptedRef = useRef(accepted);
     const didAutoPromptRef = useRef(false);
+
+    useEffect(() => {
+        acceptedRef.current = accepted;
+    }, [accepted]);
 
     useEffect(() => {
         if (didAutoPromptRef.current || onGooglePress) return undefined;
@@ -77,7 +88,14 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
             if (!active) return;
             setSubmitting(true);
             try {
-                await signInWithGoogle();
+                const idToken = await pickGoogleIdToken();
+                if (!active || !idToken) return;
+                if (acceptedRef.current) {
+                    await completeGoogleSignInWithIdToken(idToken);
+                } else {
+                    setPendingIdToken(idToken);
+                    setLegalSheet({ visible: true, tab: 'privacy' });
+                }
             } catch {
             } finally {
                 if (active) setSubmitting(false);
@@ -185,12 +203,28 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
     };
 
     const closeLegalSheet = () => {
+        setPendingIdToken(null);
         setLegalSheet((prev) => ({ ...prev, visible: false }));
     };
 
-    const handleAcceptLegal = () => {
+    const handleAcceptLegal = async () => {
         setAccepted(true);
-        closeLegalSheet();
+        const tokenToComplete = pendingIdToken;
+        setPendingIdToken(null);
+        setLegalSheet((prev) => ({ ...prev, visible: false }));
+        if (!tokenToComplete) return;
+        setErrorMessage(null);
+        setSubmitting(true);
+        try {
+            await completeGoogleSignInWithIdToken(tokenToComplete);
+        } catch (error) {
+            const message = formatGoogleSignInError(error);
+            if (message) {
+                setErrorMessage(message);
+            }
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     const canContinue = accepted && !submitting;

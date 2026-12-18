@@ -28,7 +28,7 @@ function ensureConfigured() {
   configured = true;
 }
 
-export async function signInWithGoogle(): Promise<User | null> {
+export async function pickGoogleIdToken(): Promise<string | null> {
   if (Platform.OS === 'android' && NativeModules.RivoGoogleCredential?.signIn) {
     try {
       const credResult = await NativeModules.RivoGoogleCredential.signIn(
@@ -36,9 +36,7 @@ export async function signInWithGoogle(): Promise<User | null> {
         false,
       );
       if (credResult?.idToken) {
-        const credential = GoogleAuthProvider.credential(credResult.idToken);
-        const result = await signInWithCredential(getAuth(), credential);
-        return result.user;
+        return credResult.idToken;
       }
     } catch (error: unknown) {
       const code =
@@ -67,9 +65,21 @@ export async function signInWithGoogle(): Promise<User | null> {
     throw new Error('Google Sign-In did not return an ID token.');
   }
 
+  return idToken;
+}
+
+export async function completeGoogleSignInWithIdToken(
+  idToken: string,
+): Promise<User> {
   const credential = GoogleAuthProvider.credential(idToken);
   const result = await signInWithCredential(getAuth(), credential);
   return result.user;
+}
+
+export async function signInWithGoogle(): Promise<User | null> {
+  const idToken = await pickGoogleIdToken();
+  if (!idToken) return null;
+  return completeGoogleSignInWithIdToken(idToken);
 }
 
 export async function signOutGoogle(): Promise<void> {
