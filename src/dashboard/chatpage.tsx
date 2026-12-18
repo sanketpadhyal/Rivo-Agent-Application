@@ -4709,6 +4709,7 @@ export default function ChatPage({
                                 ref={inputRef}
                                 value={input}
                                 onChangeText={setInput}
+                                editable={!settingsOpen}
                                 placeholder={messages.length > 0 ? 'Reply...' : 'Ask Rivo AI...'}
                                 placeholderTextColor={mutedColor}
                                 selectionColor={accentBlue}
@@ -4950,6 +4951,7 @@ export default function ChatPage({
                         <TextInput
                             value={drawerSearch}
                             onChangeText={setDrawerSearch}
+                            editable={!settingsOpen}
                             placeholder="Search"
                             placeholderTextColor={mutedColor}
                             selectionColor={accentBlue}
@@ -5324,6 +5326,7 @@ export default function ChatPage({
                 <View style={styles.drawerFooter}>
                     <Pressable
                         onPress={() => {
+                            inputRef.current?.blur();
                             Keyboard.dismiss();
                             animateDrawer(false);
                             setSettingsOpen(true);
@@ -5356,6 +5359,7 @@ export default function ChatPage({
                         <View style={!isDark ? styles.headerShadowWrap : undefined}>
                             <TactilePillButton
                                 onPress={() => {
+                                    inputRef.current?.blur();
                                     Keyboard.dismiss();
                                     animateDrawer(false);
                                     setSettingsOpen(true);
