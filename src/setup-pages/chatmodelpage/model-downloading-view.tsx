@@ -146,9 +146,13 @@ export default function ModelDownloadingView({
   const [statusError, setStatusError] = useState('');
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [uninstallConfirmOpen, setUninstallConfirmOpen] = useState(false);
+  const [isFooterBlurring, setIsFooterBlurring] = useState(false);
 
   const enterAnim = useRef(new Animated.Value(0)).current;
   const blurAnim = useRef(new Animated.Value(0)).current;
+  const footerAnim = useRef(new Animated.Value(1)).current;
+  const footerBlurAnim = useRef(new Animated.Value(1)).current;
+  const prevStageRef = useRef<DownloadStage>(stage);
   const barAnim = useRef(new Animated.Value(isDownloaded ? 1 : 0)).current;
   const abortRef = useRef<AbortController | null>(null);
   const cancelledRef = useRef(false);
@@ -172,7 +176,7 @@ export default function ModelDownloadingView({
       setIsEntering(true);
       Animated.timing(blurAnim, {
         toValue: 1,
-        duration: 320,
+        duration: 360,
         easing: Easing.bezier(0.22, 1, 0.36, 1),
         useNativeDriver: false,
       }).start(({ finished }) => {
@@ -184,6 +188,32 @@ export default function ModelDownloadingView({
       abortRef.current?.abort();
     };
   }, [model.id, enterAnim, blurAnim]);
+
+  useEffect(() => {
+    if (prevStageRef.current === stage) return;
+    prevStageRef.current = stage;
+
+    footerAnim.setValue(0);
+    Animated.timing(footerAnim, {
+      toValue: 1,
+      duration: 280,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start();
+
+    if (SUPPORTS_BLUR) {
+      footerBlurAnim.setValue(0);
+      setIsFooterBlurring(true);
+      Animated.timing(footerBlurAnim, {
+        toValue: 1,
+        duration: 320,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
+        useNativeDriver: false,
+      }).start(({ finished }) => {
+        if (finished) setIsFooterBlurring(false);
+      });
+    }
+  }, [stage, footerAnim, footerBlurAnim]);
 
   useEffect(() => {
     let active = true;
@@ -550,7 +580,23 @@ export default function ModelDownloadingView({
   });
   const blurRadius = blurAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [14, 0],
+    outputRange: [22, 0],
+  });
+  const footerTranslateY = footerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [10, 0],
+  });
+  const footerScale = footerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.97, 1],
+  });
+  const footerOpacity = footerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.12, 1],
+  });
+  const footerBlurRadius = footerBlurAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [18, 0],
   });
   const barWidth = barAnim.interpolate({
     inputRange: [0, 1],
@@ -724,7 +770,20 @@ export default function ModelDownloadingView({
         </ScrollView>
 
         <View style={styles.footer}>
-          {stage === 'idle' ? (
+          <Animated.View
+            style={{
+              opacity: footerOpacity,
+              transform: [{ translateY: footerTranslateY }, { scale: footerScale }],
+            }}
+          >
+            <Animated.View
+              style={
+                isFooterBlurring && SUPPORTS_BLUR
+                  ? { filter: [{ blur: footerBlurRadius }] }
+                  : undefined
+              }
+            >
+              {stage === 'idle' ? (
             <UniversalButton
               onPress={handleStartDownload}
               accessibilityRole="button"
@@ -827,6 +886,8 @@ export default function ModelDownloadingView({
               ) : null}
             </View>
           )}
+            </Animated.View>
+          </Animated.View>
         </View>
       </Animated.View>
 
