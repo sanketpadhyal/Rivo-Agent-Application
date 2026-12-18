@@ -64,6 +64,7 @@ interface ChatMessage {
     thoughtMs?: number;
     elapsedMs?: number;
     finishedAt?: number;
+    isCompactBanner?: boolean;
     feedback?: 'up' | 'down';
 }
 
@@ -1130,6 +1131,67 @@ function renderFormattedText(
     });
 }
 
+const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
+    summary,
+    isDark,
+    mutedColor,
+}: {
+    summary: string;
+    isDark: boolean;
+    mutedColor: string;
+}) {
+    const [expanded, setExpanded] = useState(false);
+    const cleanSummary = summary.replace(/^>\s*\[!NOTE\]\s*Context (?:auto-)?compacted\s*\n?/i, '').trim();
+    const lineColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.1)';
+    const pillBg = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.05)';
+
+    return (
+        <View style={styles.compactWrap}>
+            <View style={styles.compactRow}>
+                <View style={[styles.compactLine, { backgroundColor: lineColor }]} />
+                <Pressable
+                    onPress={() => {
+                        triggerHaptic('tap');
+                        setExpanded((prev) => !prev);
+                    }}
+                    hitSlop={6}
+                    style={[
+                        styles.compactPill,
+                        { backgroundColor: pillBg, borderColor: lineColor },
+                    ]}
+                >
+                    <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
+                        <Path
+                            d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"
+                            fill="none"
+                            stroke={mutedColor}
+                            strokeWidth={2}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        />
+                    </Svg>
+                    <Text style={[styles.compactPillText, { color: mutedColor }]}>
+                        Context compacted
+                    </Text>
+                </Pressable>
+                <View style={[styles.compactLine, { backgroundColor: lineColor }]} />
+            </View>
+            {expanded && cleanSummary ? (
+                <View
+                    style={[
+                        styles.compactSummaryCard,
+                        { backgroundColor: pillBg, borderColor: lineColor },
+                    ]}
+                >
+                    <Text style={[styles.compactSummaryText, { color: mutedColor }]}>
+                        {cleanSummary}
+                    </Text>
+                </View>
+            ) : null}
+        </View>
+    );
+});
+
 const AssistantMessageView = React.memo(function AssistantMessageView({
     msg,
     isDark,
@@ -1971,7 +2033,8 @@ export default function ChatPage({
                     const summaryTurn: ChatMessage = {
                         id: `ctx-${now}`,
                         role: 'assistant',
-                        text: `> [!NOTE] Context auto-compacted\n${summary}`,
+                        text: summary,
+                        isCompactBanner: true,
                     };
                     const kept = messages.slice(-2);
                     const compactedMessages = [summaryTurn, ...kept, userMsg, assistantPlaceholder];
@@ -2537,6 +2600,20 @@ export default function ChatPage({
                     >
                         {messages.map((msg, msgIdx) => {
                             const isLastMsg = msgIdx === messages.length - 1;
+                            if (
+                                msg.isCompactBanner ||
+                                msg.id.startsWith('ctx-') ||
+                                /^>\s*\[!NOTE\]\s*Context (?:auto-)?compacted/i.test(msg.text)
+                            ) {
+                                return (
+                                    <ContextCompactedBanner
+                                        key={msg.id}
+                                        summary={msg.text}
+                                        isDark={isDark}
+                                        mutedColor={mutedColor}
+                                    />
+                                );
+                            }
                             if (msg.role === 'user') {
                                 return (
                                     <View
@@ -4350,6 +4427,44 @@ const styles = StyleSheet.create({
     },
     assistantActionBtn: {
         paddingVertical: 2,
+    },
+    compactWrap: {
+        alignSelf: 'stretch',
+        marginVertical: 10,
+        gap: 8,
+    },
+    compactRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    compactLine: {
+        flex: 1,
+        height: StyleSheet.hairlineWidth,
+    },
+    compactPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 999,
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    compactPillText: {
+        fontSize: 12,
+        fontWeight: '500',
+        letterSpacing: -0.1,
+    },
+    compactSummaryCard: {
+        borderRadius: 10,
+        borderWidth: StyleSheet.hairlineWidth,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+    },
+    compactSummaryText: {
+        fontSize: 13,
+        lineHeight: 18,
     },
     interruptedText: {
         fontSize: 12.5,
