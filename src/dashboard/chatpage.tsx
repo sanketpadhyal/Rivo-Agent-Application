@@ -2762,26 +2762,26 @@ export default function ChatPage({
                                     radius={19}
                                     style={styles.contextRingBtn}
                                 >
-                                    <Svg width={38} height={38} viewBox="0 0 38 38" accessible={false}>
+                                    <Svg width={26} height={26} viewBox="0 0 26 26" accessible={false}>
                                         <Circle
-                                            cx={19}
-                                            cy={19}
-                                            r={16.5}
+                                            cx={13}
+                                            cy={13}
+                                            r={10.5}
                                             fill="none"
                                             stroke={isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)'}
-                                            strokeWidth={3.2}
+                                            strokeWidth={2.8}
                                         />
                                         <Circle
-                                            cx={19}
-                                            cy={19}
-                                            r={16.5}
+                                            cx={13}
+                                            cy={13}
+                                            r={10.5}
                                             fill="none"
                                             stroke={contextRingColor}
-                                            strokeWidth={3.2}
-                                            strokeDasharray={`${2 * Math.PI * 16.5} ${2 * Math.PI * 16.5}`}
-                                            strokeDashoffset={2 * Math.PI * 16.5 * (1 - Math.max(0.04, contextStats.percent / 100))}
+                                            strokeWidth={2.8}
+                                            strokeDasharray={`${2 * Math.PI * 10.5} ${2 * Math.PI * 10.5}`}
+                                            strokeDashoffset={2 * Math.PI * 10.5 * (1 - Math.max(0.04, contextStats.percent / 100))}
                                             strokeLinecap="round"
-                                            transform="rotate(-90 19 19)"
+                                            transform="rotate(-90 13 13)"
                                         />
                                     </Svg>
                                 </TactilePillButton>
