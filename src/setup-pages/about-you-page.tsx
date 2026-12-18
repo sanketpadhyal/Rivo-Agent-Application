@@ -8,20 +8,51 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import SetupShell, { type SetupPageProps } from './setup-shell';
 import { saveAboutYouDetails } from './user-profile';
 
 const INTEREST_OPTIONS = [
-  'Coding',
-  'AI & Tech',
-  'Study',
-  'Writing',
-  'Design',
-  'Business',
-  'Fitness',
-  'Gaming',
-  'Science',
-  'Music',
+  {
+    label: 'Coding',
+    d: 'M16 18l6-6-6-6M8 6l-6 6 6 6',
+  },
+  {
+    label: 'AI & Tech',
+    d: 'M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z',
+  },
+  {
+    label: 'Study',
+    d: 'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z',
+  },
+  {
+    label: 'Writing',
+    d: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z',
+  },
+  {
+    label: 'Design',
+    d: 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
+  },
+  {
+    label: 'Business',
+    d: 'M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16M2 9h20v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9z',
+  },
+  {
+    label: 'Fitness',
+    d: 'M22 12h-4l-3 9L9 3l-3 9H2',
+  },
+  {
+    label: 'Gaming',
+    d: 'M6 12h4M8 10v4M15 13h.01M18 11h.01M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z',
+  },
+  {
+    label: 'Science',
+    d: 'M9 3h6M10 3v5l-4.5 9A2 2 0 0 0 7.3 20h9.4a2 2 0 0 0 1.8-3L14 8V3',
+  },
+  {
+    label: 'Music',
+    d: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  },
 ] as const;
 
 export default function AboutYouPage(props: SetupPageProps) {
@@ -87,11 +118,16 @@ export default function AboutYouPage(props: SetupPageProps) {
           </Text>
           <View style={styles.chipsWrap}>
             {INTEREST_OPTIONS.map((topic) => {
-              const selected = interests.includes(topic);
+              const selected = interests.includes(topic.label);
+              const iconColor = selected
+                ? '#FFFFFF'
+                : isDark
+                  ? '#CBD5E1'
+                  : '#1C1C1E';
               return (
                 <Pressable
-                  key={topic}
-                  onPress={() => toggleInterest(topic)}
+                  key={topic.label}
+                  onPress={() => toggleInterest(topic.label)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   style={[
@@ -100,6 +136,16 @@ export default function AboutYouPage(props: SetupPageProps) {
                     selected && (isDark ? styles.chipSelectedDark : styles.chipSelected),
                   ]}
                 >
+                  <Svg width={15} height={15} viewBox="0 0 24 24">
+                    <Path
+                      fill="none"
+                      stroke={iconColor}
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d={topic.d}
+                    />
+                  </Svg>
                   <Text
                     style={[
                       styles.chipText,
@@ -107,7 +153,7 @@ export default function AboutYouPage(props: SetupPageProps) {
                       selected && styles.chipTextSelected,
                     ]}
                   >
-                    {topic}
+                    {topic.label}
                   </Text>
                 </Pressable>
               );
@@ -168,7 +214,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
-    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: '#FFFFFF',
