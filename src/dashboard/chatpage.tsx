@@ -2068,8 +2068,8 @@ const ImageGenCard = React.memo(function ImageGenCard({
         ? 'rgba(255, 255, 255, 0.1)'
         : 'rgba(15, 23, 42, 0.1)';
     const overlayPillBg = isDark
-        ? 'rgba(15, 18, 24, 0.72)'
-        : 'rgba(255, 255, 255, 0.84)';
+        ? 'rgba(20, 20, 22, 0.78)'
+        : 'rgba(255, 255, 255, 0.86)';
     const overlayPillFg = isDark ? '#F8FAFC' : '#0F172A';
     const overlayPillBorder = isDark
         ? 'rgba(255, 255, 255, 0.14)'
@@ -2089,7 +2089,7 @@ const ImageGenCard = React.memo(function ImageGenCard({
                         style={[
                             styles.imageGenResultFrame,
                             {
-                                backgroundColor: isDark ? '#0B0F14' : '#E2E8F0',
+                                backgroundColor: isDark ? '#111113' : '#E2E8F0',
                                 borderColor: cardBorder,
                             },
                         ]}
@@ -2168,10 +2168,10 @@ const ImageGenCard = React.memo(function ImageGenCard({
                     style={[
                         styles.imageGenDotCard,
                         {
-                            backgroundColor: isDark ? '#0B0F17' : '#EFF4FB',
+                            backgroundColor: isDark ? '#111113' : '#F4F4F6',
                             borderColor: isDark
-                                ? 'rgba(129, 140, 248, 0.2)'
-                                : 'rgba(59, 130, 246, 0.18)',
+                                ? 'rgba(255, 255, 255, 0.09)'
+                                : 'rgba(15, 23, 42, 0.09)',
                         },
                     ]}
                 >
