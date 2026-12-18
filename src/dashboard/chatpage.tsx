@@ -197,9 +197,12 @@ function renderInlineMarkdown(
     const tokens = normalized.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|<kbd>[^<]+<\/kbd>|\[[^\]]+\]\([^)]+\)|\\\([\s\S]*?\\\)|\$[^$\n]+\$|\*[^*]+\*)/gi);
     return tokens.map((tok, i) => {
         if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
+            const inner = tok.slice(2, -2);
             return (
                 <Text key={`${keyPrefix}-b-${i}`} style={{ fontWeight: '600', color: textColor }}>
-                    {tok.slice(2, -2)}
+                    {/\$.*\$|\\\(/.test(inner)
+                        ? renderInlineMarkdown(inner, textColor, isDark, `${keyPrefix}-bi-${i}`)
+                        : inner}
                 </Text>
             );
         }
@@ -682,6 +685,7 @@ function prettifyLatex(input: string): string {
         .replace(/\\?\bfrac\{1\}\{4\}/g, '¼')
         .replace(/\\?\bfrac\{3\}\{4\}/g, '¾')
         .replace(/\\?\bfrac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
+        .replace(/\\tau|\btau\b/g, 'τ')
         .replace(/\\,/g, ' ')
         .replace(/\\/g, '')
         .replace(/\s+/g, ' ')
@@ -2690,7 +2694,7 @@ export default function ChatPage({
                             styles.messageListContent,
                             {
                                 paddingTop: insets.top + 96,
-                                paddingBottom: insets.bottom + 206 + keyboardOverlap,
+                                paddingBottom: insets.bottom + 148 + keyboardOverlap,
                             },
                         ]}
                         showsVerticalScrollIndicator={false}
@@ -2854,13 +2858,6 @@ export default function ChatPage({
                                 </View>
                             );
                         })}
-                        {messages.length >= 2 ? (
-                            <View
-                                style={{
-                                    height: Math.round(Dimensions.get('window').height * 0.56),
-                                }}
-                            />
-                        ) : null}
                     </ScrollView>
                 )}
 
