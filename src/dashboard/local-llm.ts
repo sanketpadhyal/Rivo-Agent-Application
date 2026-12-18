@@ -914,9 +914,24 @@ export async function generateVisionReply(params: {
       thinking: '',
     });
 
+    const mediaLib = NativeModules.RivoMediaLibrary as
+      | { copyUriToCache?: (uri: string) => Promise<string> }
+      | undefined;
+    const resolvedUris: string[] = [];
+    for (const rawUri of imageUris.slice(0, 3)) {
+      if (rawUri.startsWith('content://') && mediaLib?.copyUriToCache) {
+        const localPath = await mediaLib.copyUriToCache(rawUri);
+        resolvedUris.push(localPath.startsWith('file://') ? localPath : `file://${localPath}`);
+      } else if (rawUri.startsWith('/')) {
+        resolvedUris.push(`file://${rawUri}`);
+      } else {
+        resolvedUris.push(rawUri);
+      }
+    }
+
     const systemPrompt = buildSystemPrompt(profile, 'Instant', prompt);
     const parts = [
-      ...imageUris.slice(0, 3).map((url) => ({
+      ...resolvedUris.map((url) => ({
         type: 'image_url',
         image_url: { url },
       })),
