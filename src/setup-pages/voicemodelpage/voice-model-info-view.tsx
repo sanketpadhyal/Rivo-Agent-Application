@@ -165,130 +165,130 @@ export default function VoiceModelInfoView({
           isEntering && SUPPORTS_BLUR && { filter: [{ blur: blurRadius }] },
         ]}
       >
+        <View style={styles.hero}>
+          <View style={styles.bridgeWrap}>
+            <Image
+              source={require('../../assets/setup-icons/model-bridge.png')}
+              accessibilityElementsHidden
+              style={styles.bridgeImage}
+              resizeMode="contain"
+            />
+            <View style={styles.topHoleLogoWrap}>
+              <Image
+                source={require('../../assets/rivo.png')}
+                accessibilityLabel="Rivo"
+                style={styles.rivoHoleLogo}
+                resizeMode="contain"
+              />
+            </View>
+            <View style={styles.rightHoleLogoWrap}>
+              <Image
+                source={model.logo}
+                accessibilityLabel={model.ownedBy}
+                style={styles.holeLogo}
+                resizeMode="contain"
+              />
+            </View>
+          </View>
+
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.stampWrap,
+              {
+                opacity: stampAnim,
+                transform: [{ scale: stampScale }, { rotate: stampRotate }],
+              },
+            ]}
+          >
+            <Svg width={78} height={78} viewBox="0 0 92 92" accessible={false}>
+              <Circle
+                cx={46}
+                cy={46}
+                r={41}
+                fill="none"
+                stroke={stampColor}
+                strokeWidth={3}
+              />
+              <Circle
+                cx={46}
+                cy={46}
+                r={35}
+                fill="none"
+                stroke={stampColor}
+                strokeWidth={1.2}
+                strokeDasharray="3 2.5"
+              />
+              <G transform="rotate(-12 46 46)">
+                <Rect
+                  x={5}
+                  y={35}
+                  width={82}
+                  height={22}
+                  rx={4}
+                  fill={stampColor}
+                />
+                <SvgText
+                  x={46}
+                  y={49.5}
+                  fill="#FFFFFF"
+                  fontSize={10.5}
+                  fontWeight="800"
+                  textAnchor="middle"
+                  letterSpacing={0.7}
+                >
+                  {stampMainText}
+                </SvgText>
+              </G>
+              <SvgText
+                x={46}
+                y={24}
+                fill={stampColor}
+                fontSize={7.5}
+                fontWeight="800"
+                textAnchor="middle"
+                letterSpacing={1.1}
+              >
+                {stampTopText}
+              </SvgText>
+              <SvgText
+                x={46}
+                y={74}
+                fill={stampColor}
+                fontSize={7}
+                fontWeight="800"
+                textAnchor="middle"
+                letterSpacing={1.2}
+              >
+                RIVO AI
+              </SvgText>
+            </Svg>
+          </Animated.View>
+
+          <Text style={[styles.title, isDark && styles.titleDark]}>
+            {model.name}
+          </Text>
+        </View>
+
+        <View style={[styles.stickyWrap, isDark && styles.stickyWrapDark]}>
+          <View style={[styles.deviceCard, isDark && styles.deviceCardDark]}>
+            <View style={styles.deviceTop}>
+              <View style={[styles.tierDot, { backgroundColor: tierColor }]} />
+              <Text style={[styles.deviceName, isDark && styles.titleDark]}>
+                {model.phoneName}
+              </Text>
+            </View>
+            <Text style={[styles.deviceDetail, isDark && styles.mutedDark]}>
+              {model.compatDetail}
+            </Text>
+          </View>
+        </View>
+
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
-          stickyHeaderIndices={[1]}
         >
-          <View style={styles.hero}>
-            <View style={styles.bridgeWrap}>
-              <Image
-                source={require('../../assets/setup-icons/model-bridge.png')}
-                accessibilityElementsHidden
-                style={styles.bridgeImage}
-                resizeMode="contain"
-              />
-              <View style={styles.topHoleLogoWrap}>
-                <Image
-                  source={require('../../assets/rivo.png')}
-                  accessibilityLabel="Rivo"
-                  style={styles.rivoHoleLogo}
-                  resizeMode="contain"
-                />
-              </View>
-              <View style={styles.rightHoleLogoWrap}>
-                <Image
-                  source={model.logo}
-                  accessibilityLabel={model.ownedBy}
-                  style={styles.holeLogo}
-                  resizeMode="contain"
-                />
-              </View>
-            </View>
-
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.stampWrap,
-                {
-                  opacity: stampAnim,
-                  transform: [{ scale: stampScale }, { rotate: stampRotate }],
-                },
-              ]}
-            >
-              <Svg width={78} height={78} viewBox="0 0 92 92" accessible={false}>
-                <Circle
-                  cx={46}
-                  cy={46}
-                  r={41}
-                  fill="none"
-                  stroke={stampColor}
-                  strokeWidth={3}
-                />
-                <Circle
-                  cx={46}
-                  cy={46}
-                  r={35}
-                  fill="none"
-                  stroke={stampColor}
-                  strokeWidth={1.2}
-                  strokeDasharray="3 2.5"
-                />
-                <G transform="rotate(-12 46 46)">
-                  <Rect
-                    x={5}
-                    y={35}
-                    width={82}
-                    height={22}
-                    rx={4}
-                    fill={stampColor}
-                  />
-                  <SvgText
-                    x={46}
-                    y={49.5}
-                    fill="#FFFFFF"
-                    fontSize={10.5}
-                    fontWeight="800"
-                    textAnchor="middle"
-                    letterSpacing={0.7}
-                  >
-                    {stampMainText}
-                  </SvgText>
-                </G>
-                <SvgText
-                  x={46}
-                  y={24}
-                  fill={stampColor}
-                  fontSize={7.5}
-                  fontWeight="800"
-                  textAnchor="middle"
-                  letterSpacing={1.1}
-                >
-                  {stampTopText}
-                </SvgText>
-                <SvgText
-                  x={46}
-                  y={74}
-                  fill={stampColor}
-                  fontSize={7}
-                  fontWeight="800"
-                  textAnchor="middle"
-                  letterSpacing={1.2}
-                >
-                  RIVO AI
-                </SvgText>
-              </Svg>
-            </Animated.View>
-
-            <Text style={[styles.title, isDark && styles.titleDark]}>
-              {model.name}
-            </Text>
-          </View>
-
-          <View style={[styles.stickyWrap, isDark && styles.stickyWrapDark]}>
-            <View style={[styles.deviceCard, isDark && styles.deviceCardDark]}>
-              <View style={styles.deviceTop}>
-                <View style={[styles.tierDot, { backgroundColor: tierColor }]} />
-                <Text style={[styles.deviceName, isDark && styles.titleDark]}>
-                  {model.phoneName}
-                </Text>
-              </View>
-              <Text style={[styles.deviceDetail, isDark && styles.mutedDark]}>
-                {model.compatDetail}
-              </Text>
-            </View>
-          </View>
 
           <AppleCard>
             {infoRows.map((row, index) => (
