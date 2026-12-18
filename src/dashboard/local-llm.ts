@@ -66,6 +66,12 @@ function isCodingQuery(prompt: string): boolean {
   );
 }
 
+function isQuizQuery(prompt: string): boolean {
+  return /\b(quiz|mcq|mcqs|multiple[\s-]?choice|test me|quiz me|practice questions?|mock test|trivia|pop quiz)\b/i.test(
+    prompt,
+  );
+}
+
 function getModelRuntimeConfig(
   modelId: string,
   modelName: string,
@@ -74,6 +80,7 @@ function getModelRuntimeConfig(
 ) {
   const hay = `${modelId} ${modelName}`.toLowerCase();
   const coding = isCodingQuery(prompt);
+  const quiz = isQuizQuery(prompt);
   const isLarge = /(7b|8b|9b|12b|14b)/i.test(hay);
   const isMedium = /(3b|4b)/i.test(hay);
 
@@ -93,7 +100,7 @@ function getModelRuntimeConfig(
       ? 2048
       : 1280;
 
-  const temperature = coding ? 0.2 : mode === 'Thinking' ? 0.5 : 0.55;
+  const temperature = coding ? 0.2 : quiz ? 0.35 : mode === 'Thinking' ? 0.5 : 0.55;
   const topP = coding ? 0.9 : 0.9;
 
   return {
@@ -118,6 +125,7 @@ function buildSystemPrompt(
   prompt: string,
 ): string {
   const coding = isCodingQuery(prompt);
+  const quiz = isQuizQuery(prompt);
   const greeting = isSimpleGreeting(prompt);
   const userName = profile?.name?.trim();
   const interests = Array.isArray(profile?.interests)
@@ -135,7 +143,11 @@ function buildSystemPrompt(
     parts.push(`Interests: ${interests}.`);
   }
 
-  if (coding) {
+  if (quiz) {
+    parts.push(
+      'Format EVERY quiz question strictly as an interactive card block like this:\n:::quiz\nQ: Clear question here?\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\nExplanation: Short 1-line explanation.\n:::\nKeep each question accurate, clear, and distinct with exactly one correct answer (A, B, C, or D). Do not put answers in the options.',
+    );
+  } else if (coding) {
     parts.push(
       'Format clearly like ChatGPT: use fenced code blocks with the language tag, concise bullet points, and a short comparison table when comparing approaches.',
     );

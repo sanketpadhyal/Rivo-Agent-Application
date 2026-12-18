@@ -294,11 +294,77 @@ function renderInlineMarkdown(
     });
 }
 
+type QuizOption = {
+    label: string;
+    text: string;
+};
+
 type FormattedBlock =
     | { type: 'text'; content: string }
     | { type: 'code'; content: string; lang: string }
     | { type: 'math'; content: string }
-    | { type: 'table'; headers: string[]; rows: string[][] };
+    | { type: 'table'; headers: string[]; rows: string[][] }
+    | {
+        type: 'quiz';
+        question: string;
+        options: QuizOption[];
+        answer?: string;
+        explanation?: string;
+        index: number;
+    };
+
+function parseQuizLines(rawLines: string[], quizIndex: number): Extract<FormattedBlock, { type: 'quiz' }> | null {
+    let question = '';
+    const options: QuizOption[] = [];
+    let answer: string | undefined;
+    let explanation = '';
+
+    for (const raw of rawLines) {
+        const line = raw.trim();
+        if (!line) continue;
+        const qMatch = line.match(/^(?:\*{0,2}(?:Q\d*|Question\s*\d*)\s*[:.)]\*{0,2}\s*)(.+)$/i);
+        if (qMatch && !question) {
+            question = qMatch[1].replace(/\*\*$/g, '').trim();
+            continue;
+        }
+        const optMatch = line.match(/^(?:[-*]\s*)?\*{0,2}\(?([A-D])\)?[\).:\-]\*{0,2}\s+(.+)$/i);
+        if (optMatch) {
+            options.push({
+                label: optMatch[1].toUpperCase(),
+                text: optMatch[2].trim(),
+            });
+            continue;
+        }
+        const ansMatch = line.match(/^(?:\*{0,2}(?:Correct\s+)?Answer\s*[:\-]\*{0,2}\s*)\(?([A-D])\)?\b/i);
+        if (ansMatch) {
+            answer = ansMatch[1].toUpperCase();
+            continue;
+        }
+        const expMatch = line.match(/^(?:\*{0,2}Explanation\s*[:\-]\*{0,2}\s*)(.+)$/i);
+        if (expMatch) {
+            explanation = expMatch[1].trim();
+            continue;
+        }
+        if (!question && options.length === 0) {
+            question = line.replace(/^\d+[.)]\s*/, '').replace(/^\*\*|\*\*$/g, '').trim();
+        } else if (explanation) {
+            explanation = `${explanation} ${line}`.trim();
+        }
+    }
+
+    if (!question || options.length < 2) {
+        return null;
+    }
+
+    return {
+        type: 'quiz',
+        question,
+        options,
+        answer,
+        explanation: explanation || undefined,
+        index: quizIndex,
+    };
+}
 
 function parseTableCells(line: string): string[] {
     const cells = line
@@ -331,6 +397,8 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
     let inCode = false;
     let codeLang = '';
     let inMath = false;
+    let inQuiz = false;
+    let quizCount = 0;
     let buffer: string[] = [];
 
     const flushText = () => {
@@ -343,6 +411,31 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
     let i = 0;
     while (i < lines.length) {
         const line = lines[i];
+        const trimmedLine = line.trim();
+        if (!inCode && !inMath && /^:::quiz\s*$/i.test(trimmedLine)) {
+            flushText();
+            inQuiz = true;
+            i += 1;
+            continue;
+        }
+        if (inQuiz && /^:::\s*$/.test(trimmedLine)) {
+            const parsedQuiz = parseQuizLines(buffer, quizCount + 1);
+            if (parsedQuiz) {
+                quizCount += 1;
+                blocks.push(parsedQuiz);
+            } else if (buffer.length > 0) {
+                blocks.push({ type: 'text', content: buffer.join('\n') });
+            }
+            buffer = [];
+            inQuiz = false;
+            i += 1;
+            continue;
+        }
+        if (inQuiz) {
+            buffer.push(line);
+            i += 1;
+            continue;
+        }
         const fenceMatch = line.match(/^\s*(?:```|~~~)([a-zA-Z0-9_+-]*)\s*$/);
         if (fenceMatch && !inMath) {
             if (!inCode) {
@@ -439,11 +532,18 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
         i += 1;
     }
 
-    if (buffer.length > 0 || inCode || inMath) {
+    if (buffer.length > 0 || inCode || inMath || inQuiz) {
         if (inCode) {
             blocks.push({ type: 'code', content: buffer.join('\n'), lang: codeLang });
         } else if (inMath) {
             blocks.push({ type: 'math', content: buffer.join('\n').trim() });
+        } else if (inQuiz) {
+            const parsedQuiz = parseQuizLines(buffer, quizCount + 1);
+            if (parsedQuiz) {
+                blocks.push(parsedQuiz);
+            } else if (buffer.length > 0) {
+                blocks.push({ type: 'text', content: buffer.join('\n') });
+            }
         } else {
             blocks.push({ type: 'text', content: buffer.join('\n') });
         }
@@ -761,6 +861,190 @@ function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
     );
 }
 
+const QuizCardView = React.memo(function QuizCardView({
+    index,
+    question,
+    options,
+    answer,
+    explanation,
+    isDark,
+}: {
+    index: number;
+    question: string;
+    options: QuizOption[];
+    answer?: string;
+    explanation?: string;
+    isDark: boolean;
+}) {
+    const [selected, setSelected] = useState<string | null>(null);
+    const revealAnim = useRef(new Animated.Value(0)).current;
+    const textPrimary = isDark ? '#F3F4F6' : '#111827';
+    const muted = isDark ? '#9CA3AF' : '#6B7280';
+    const cardBg = isDark ? '#18191D' : '#F8FAFC';
+    const cardBorder = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.09)';
+
+    useEffect(() => {
+        Animated.timing(revealAnim, {
+            toValue: selected ? 1 : 0,
+            duration: 220,
+            easing: Easing.bezier(0.22, 1, 0.36, 1),
+            useNativeDriver: true,
+        }).start();
+    }, [selected, revealAnim]);
+
+    const handlePick = (label: string) => {
+        if (selected !== null) return;
+        setSelected(label);
+        if (answer && label === answer) {
+            triggerHaptic('done');
+        } else {
+            triggerHaptic('select');
+        }
+    };
+
+    const isAnswered = selected !== null;
+    const isCorrectSelection = Boolean(isAnswered && answer && selected === answer);
+
+    return (
+        <View style={[styles.quizCard, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+            <View style={styles.quizTopRow}>
+                <View
+                    style={[
+                        styles.quizBadge,
+                        {
+                            backgroundColor: isDark
+                                ? 'rgba(0, 136, 255, 0.18)'
+                                : 'rgba(0, 136, 255, 0.12)',
+                        },
+                    ]}
+                >
+                    <Text style={styles.quizBadgeText}>{`Question ${index}`}</Text>
+                </View>
+                {isAnswered ? (
+                    <Pressable
+                        onPress={() => {
+                            triggerHaptic('tap');
+                            setSelected(null);
+                        }}
+                        hitSlop={8}
+                    >
+                        <Text style={[styles.quizResetText, { color: muted }]}>Retry</Text>
+                    </Pressable>
+                ) : null}
+            </View>
+
+            <Text style={[styles.quizQuestionText, { color: textPrimary }]}>
+                {renderInlineMarkdown(question, textPrimary, isDark, `qz-q-${index}`)}
+            </Text>
+
+            <View style={styles.quizOptionsWrap}>
+                {options.map((opt) => {
+                    const isPicked = selected === opt.label;
+                    const isRight = answer === opt.label;
+                    const showRight = isAnswered && isRight;
+                    const showWrong = isAnswered && isPicked && !isRight && Boolean(answer);
+
+                    const optBg = showRight
+                        ? isDark
+                            ? 'rgba(16, 185, 129, 0.16)'
+                            : 'rgba(16, 185, 129, 0.12)'
+                        : showWrong
+                            ? isDark
+                                ? 'rgba(239, 68, 68, 0.16)'
+                                : 'rgba(239, 68, 68, 0.1)'
+                            : isDark
+                                ? '#23252A'
+                                : '#FFFFFF';
+                    const optBorder = showRight
+                        ? '#10B981'
+                        : showWrong
+                            ? '#EF4444'
+                            : isDark
+                                ? 'rgba(255, 255, 255, 0.08)'
+                                : 'rgba(15, 23, 42, 0.09)';
+                    const letterBg = showRight
+                        ? '#10B981'
+                        : showWrong
+                            ? '#EF4444'
+                            : isDark
+                                ? 'rgba(255, 255, 255, 0.1)'
+                                : 'rgba(15, 23, 42, 0.06)';
+                    const letterColor = showRight || showWrong ? '#FFFFFF' : textPrimary;
+
+                    return (
+                        <Pressable
+                            key={opt.label}
+                            onPress={() => handlePick(opt.label)}
+                            android_ripple={{
+                                color: isDark
+                                    ? 'rgba(255, 255, 255, 0.07)'
+                                    : 'rgba(15, 23, 42, 0.05)',
+                            }}
+                            style={[
+                                styles.quizOptionBtn,
+                                { backgroundColor: optBg, borderColor: optBorder },
+                            ]}
+                        >
+                            <View style={[styles.quizLetterCircle, { backgroundColor: letterBg }]}>
+                                <Text style={[styles.quizLetterText, { color: letterColor }]}>
+                                    {showRight ? '✓' : showWrong ? '✕' : opt.label}
+                                </Text>
+                            </View>
+                            <Text style={[styles.quizOptionText, { color: textPrimary }]}>
+                                {renderInlineMarkdown(opt.text, textPrimary, isDark, `qz-${index}-${opt.label}`)}
+                            </Text>
+                        </Pressable>
+                    );
+                })}
+            </View>
+
+            {isAnswered && (explanation || answer) ? (
+                <Animated.View
+                    style={[
+                        styles.quizFeedbackBox,
+                        {
+                            backgroundColor: isCorrectSelection
+                                ? isDark
+                                    ? 'rgba(16, 185, 129, 0.12)'
+                                    : 'rgba(16, 185, 129, 0.09)'
+                                : isDark
+                                    ? 'rgba(255, 255, 255, 0.06)'
+                                    : 'rgba(15, 23, 42, 0.045)',
+                            opacity: revealAnim,
+                            transform: [
+                                {
+                                    translateY: revealAnim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [-4, 0],
+                                    }),
+                                },
+                            ],
+                        },
+                    ]}
+                >
+                    {answer ? (
+                        <Text
+                            style={[
+                                styles.quizFeedbackTitle,
+                                { color: isCorrectSelection ? '#10B981' : '#EF4444' },
+                            ]}
+                        >
+                            {isCorrectSelection
+                                ? 'Correct!'
+                                : `Correct answer: ${answer}`}
+                        </Text>
+                    ) : null}
+                    {explanation ? (
+                        <Text style={[styles.quizExplanationText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+                            {explanation}
+                        </Text>
+                    ) : null}
+                </Animated.View>
+            ) : null}
+        </View>
+    );
+});
+
 function renderFormattedText(
     text: string,
     textColor: string,
@@ -768,6 +1052,19 @@ function renderFormattedText(
 ) {
     const blocks = splitStreamingBlocks(text);
     return blocks.map((block, idx) => {
+        if (block.type === 'quiz') {
+            return (
+                <QuizCardView
+                    key={`quiz-${idx}`}
+                    index={block.index}
+                    question={block.question}
+                    options={block.options}
+                    answer={block.answer}
+                    explanation={block.explanation}
+                    isDark={isDark}
+                />
+            );
+        }
         if (block.type === 'math') {
             return (
                 <ScrollView
@@ -4580,6 +4877,82 @@ const styles = StyleSheet.create({
     compactWrap: {
         alignSelf: 'stretch',
         marginVertical: 8,
+    },
+    quizCard: {
+        alignSelf: 'stretch',
+        borderRadius: 16,
+        borderWidth: 1,
+        padding: 14,
+        marginVertical: 6,
+        gap: 11,
+    },
+    quizTopRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    quizBadge: {
+        borderRadius: 8,
+        paddingHorizontal: 9,
+        paddingVertical: 3,
+    },
+    quizBadgeText: {
+        color: '#0088FF',
+        fontSize: 12,
+        fontWeight: '600',
+        letterSpacing: 0.1,
+    },
+    quizResetText: {
+        fontSize: 12.5,
+        fontWeight: '500',
+    },
+    quizQuestionText: {
+        fontSize: 16,
+        lineHeight: 22.5,
+        fontWeight: '600',
+    },
+    quizOptionsWrap: {
+        gap: 8,
+    },
+    quizOptionBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        borderWidth: 1,
+        borderRadius: 12,
+        paddingHorizontal: 11,
+        paddingVertical: 10,
+        overflow: 'hidden',
+    },
+    quizLetterCircle: {
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    quizLetterText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+    },
+    quizOptionText: {
+        flex: 1,
+        fontSize: 14.5,
+        lineHeight: 20,
+    },
+    quizFeedbackBox: {
+        borderRadius: 10,
+        paddingHorizontal: 11,
+        paddingVertical: 9,
+        gap: 3,
+    },
+    quizFeedbackTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    quizExplanationText: {
+        fontSize: 13.5,
+        lineHeight: 19,
     },
     compactCard: {
         borderRadius: 12,
