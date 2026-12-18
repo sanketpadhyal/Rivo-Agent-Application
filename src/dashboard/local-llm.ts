@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NativeModules } from 'react-native';
 import { initLlama, type LlamaContext, type RNLlamaOAICompatibleMessage, type TokenData } from 'llama.rn';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
 
@@ -559,7 +560,7 @@ export async function generateLocalReply(params: {
         if (!loopDetected) {
           loopDetected = true;
           try {
-            Promise.resolve(ctx.stopCompletion()).catch(() => {});
+            Promise.resolve(ctx.stopCompletion()).catch(() => { });
           } catch {
           }
         }
@@ -693,11 +694,11 @@ export async function generateLocalReply(params: {
       const isContinuation = pass > 0;
       const passMessages = isContinuation
         ? buildCompactContinuationMessages(
-            systemPrompt,
-            lastUserTurn,
-            accumulatedContent,
-            forceCompact || pass >= 2,
-          )
+          systemPrompt,
+          lastUserTurn,
+          accumulatedContent,
+          forceCompact || pass >= 2,
+        )
         : messages;
       const passPredict = isContinuation
         ? Math.min(900, Math.max(480, Math.floor(cfg.nCtx * 0.3)))
@@ -806,17 +807,39 @@ export interface VisionModelBundle {
 export async function getVisionModelBundle(): Promise<VisionModelBundle | null> {
   try {
     const raw = await AsyncStorage.getItem(VISION_FILES_KEY);
-    if (!raw) return null;
-    const map = JSON.parse(raw) as Record<
-      string,
-      { filePath?: string; mmprojPath?: string }
-    >;
-    for (const [modelId, entry] of Object.entries(map || {})) {
-      if (entry?.filePath && entry?.mmprojPath) {
+    if (raw) {
+      const map = JSON.parse(raw) as Record<
+        string,
+        { filePath?: string; mmprojPath?: string }
+      >;
+      for (const [modelId, entry] of Object.entries(map || {})) {
+        if (entry?.filePath && entry?.mmprojPath) {
+          return {
+            modelId,
+            modelPath: normalizeModelPath(entry.filePath),
+            mmprojPath: normalizeModelPath(entry.mmprojPath),
+          };
+        }
+      }
+    }
+    const downloader = NativeModules.RivoModelDownloader as
+      | {
+          isDownloaded?: (
+            filename: string,
+            expectedBytes: number,
+          ) => Promise<{ exists: boolean; filePath: string; sizeBytes: number }>;
+        }
+      | undefined;
+    if (downloader?.isDownloaded) {
+      const [mainCheck, mmCheck] = await Promise.all([
+        downloader.isDownloaded('SmolVLM-256M-Instruct-Q8_0.gguf', 0),
+        downloader.isDownloaded('mmproj-SmolVLM-256M-Instruct-Q8_0.gguf', 0),
+      ]);
+      if (mainCheck?.exists && mainCheck.filePath && mmCheck?.exists && mmCheck.filePath) {
         return {
-          modelId,
-          modelPath: normalizeModelPath(entry.filePath),
-          mmprojPath: normalizeModelPath(entry.mmprojPath),
+          modelId: 'smolvlm-256m-vision',
+          modelPath: normalizeModelPath(mainCheck.filePath),
+          mmprojPath: normalizeModelPath(mmCheck.filePath),
         };
       }
     }
