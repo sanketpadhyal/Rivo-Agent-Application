@@ -1233,6 +1233,7 @@ export default function VoiceModelDownload({
             pointerEvents={visible ? 'auto' : 'none'}
             style={[
                 styles.container,
+                (downloadViewModel || selectedModelInfo) && styles.containerPadded,
                 {
                     width,
                     height,
@@ -1435,13 +1436,16 @@ export default function VoiceModelDownload({
                             </View>
 
                             <Animated.View
-                                style={{
-                                    opacity: listBlurAnim,
-                                    transform: [{ translateY: listTranslateY }],
-                                    ...(isFiltering && SUPPORTS_BLUR
-                                        ? { filter: [{ blur: listBlurRadius }] }
-                                        : null),
-                                }}
+                                style={[
+                                    styles.catalogInset,
+                                    {
+                                        opacity: listBlurAnim,
+                                        transform: [{ translateY: listTranslateY }],
+                                        ...(isFiltering && SUPPORTS_BLUR
+                                            ? { filter: [{ blur: listBlurRadius }] }
+                                            : null),
+                                    },
+                                ]}
                             >
                                 {filteredModels.length === 0 ? (
                                     <View style={[styles.emptyCard, isDark && styles.emptyCardDark]}>
@@ -1903,12 +1907,15 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: 0,
         left: 0,
+    },
+    containerPadded: {
         paddingHorizontal: 20,
     },
     innerBlurWrap: {
         flex: 1,
     },
     titleSection: {
+        paddingHorizontal: 20,
         marginBottom: 14,
     },
     title: {
@@ -1938,6 +1945,7 @@ const styles = StyleSheet.create({
     },
     searchBar: {
         height: 44,
+        marginHorizontal: 20,
         borderRadius: 22,
         backgroundColor: '#F2F2F7',
         borderWidth: 1,
@@ -1979,10 +1987,12 @@ const styles = StyleSheet.create({
     filterRow: {
         flexGrow: 0,
         marginBottom: 12,
-        marginHorizontal: -20,
     },
     filterContent: {
         gap: 8,
+        paddingHorizontal: 20,
+    },
+    catalogInset: {
         paddingHorizontal: 20,
     },
     filterPill: {
