@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-    Animated,
-    Easing,
     FlatList,
     Image,
     Modal,
+    PermissionsAndroid,
+    Platform,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
+import BottomSheet from '../components/bottom-sheet';
 
 export type AttachmentKind = 'image' | 'pdf' | 'file';
 
@@ -92,6 +93,19 @@ export function getToolLabelForAttachments(attachments: MediaAttachment[]): {
     };
 }
 
+async function requestMediaPermissions(): Promise<void> {
+    if (Platform.OS !== 'android') return;
+    try {
+        const apiLevel = typeof Platform.Version === 'number' ? Platform.Version : 33;
+        const perms =
+            apiLevel >= 33
+                ? [PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES]
+                : [PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE];
+        await PermissionsAndroid.requestMultiple(perms);
+    } catch {
+    }
+}
+
 export function MediaLibrarySheet({
     visible,
     isDark,
@@ -116,23 +130,15 @@ export function MediaLibrarySheet({
     const [gridOpen, setGridOpen] = useState(false);
     const [filterMenuOpen, setFilterMenuOpen] = useState(false);
     const [activeFilter, setActiveFilter] = useState<'recent' | 'photo'>('photo');
-    const slideAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         if (visible) {
             setSelectedIds(initialSelectedIds ?? []);
             setGridOpen(false);
             setFilterMenuOpen(false);
-            Animated.timing(slideAnim, {
-                toValue: 1,
-                duration: 240,
-                easing: Easing.bezier(0.22, 1, 0.36, 1),
-                useNativeDriver: true,
-            }).start();
-        } else {
-            slideAnim.setValue(0);
+            requestMediaPermissions().catch(() => { });
         }
-    }, [visible, initialSelectedIds, slideAnim]);
+    }, [visible, initialSelectedIds]);
 
     const photoItems = useMemo(
         () => recentMedia.filter((m) => m.kind === 'image'),
@@ -234,296 +240,282 @@ export function MediaLibrarySheet({
     };
 
     return (
-        <Modal
-            visible={visible}
-            transparent
-            animationType="fade"
-            onRequestClose={() => {
-                if (gridOpen) {
-                    setGridOpen(false);
-                } else {
-                    onClose();
+        <>
+            <BottomSheet
+                visible={visible && !gridOpen}
+                onClose={onClose}
+                header={
+                    <View style={styles.sheetHeader}>
+                        <Text style={[styles.sheetTitle, { color: muted }]}>Library</Text>
+                        <Pressable
+                            onPress={() => {
+                                requestMediaPermissions().catch(() => { });
+                                setActiveFilter('photo');
+                                setGridOpen(true);
+                            }}
+                            hitSlop={10}
+                        >
+                            <Text style={[styles.seeAllText, { color: accent }]}>See all</Text>
+                        </Pressable>
+                    </View>
                 }
-            }}
-        >
-            <View style={styles.backdrop}>
-                <Pressable style={styles.backdropTap} onPress={onClose} />
-                {!gridOpen ? (
-                    <Animated.View
-                        style={[
-                            styles.sheet,
-                            {
-                                backgroundColor: bg,
-                                paddingBottom: Math.max(16, insets.bottom + 12),
-                                transform: [
-                                    {
-                                        translateY: slideAnim.interpolate({
-                                            inputRange: [0, 1],
-                                            outputRange: [280, 0],
-                                        }),
-                                    },
-                                ],
-                            },
-                        ]}
+                footer={
+                    addCount > 0 ? (
+                        <Pressable
+                            onPress={handleAddSelected}
+                            android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
+                            style={styles.addBtn}
+                        >
+                            <Text style={styles.addBtnText}>
+                                {`Add ${addCount} ${addCount === 1 ? 'item' : 'items'}`}
+                            </Text>
+                        </Pressable>
+                    ) : undefined
+                }
+            >
+                <View style={styles.sheetBody}>
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.recentStrip}
                     >
-                        <View style={styles.sheetHeader}>
-                            <Text style={[styles.sheetTitle, { color: muted }]}>Library</Text>
-                            <Pressable
-                                onPress={() => {
-                                    setActiveFilter('photo');
-                                    setGridOpen(true);
-                                }}
-                                hitSlop={10}
-                            >
-                                <Text style={[styles.seeAllText, { color: accent }]}>See all</Text>
-                            </Pressable>
-                        </View>
+                        <Pressable
+                            onPress={() => {
+                                requestMediaPermissions().catch(() => { });
+                                if (onPickSystemCamera) onPickSystemCamera();
+                            }}
+                            style={[
+                                styles.cameraTile,
+                                { backgroundColor: cardBg },
+                            ]}
+                        >
+                            <Svg width={26} height={26} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+                                    fill="none"
+                                    stroke={textPrimary}
+                                    strokeWidth={1.8}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                                <Rect
+                                    x={9}
+                                    y={10}
+                                    width={6}
+                                    height={6}
+                                    rx={3}
+                                    fill="none"
+                                    stroke={textPrimary}
+                                    strokeWidth={1.8}
+                                />
+                            </Svg>
+                        </Pressable>
+                        {recentMedia.slice(0, 10).map((item) => renderThumbCard(item, 86))}
+                        {recentMedia.length === 0 ? (
+                            <View style={[styles.emptyRecentCard, { backgroundColor: cardBg }]}>
+                                <Text style={[styles.emptyRecentText, { color: muted }]}>
+                                    Recent media will appear here
+                                </Text>
+                            </View>
+                        ) : null}
+                    </ScrollView>
 
-                        <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={styles.recentStrip}
+                    <View style={[styles.actionCard, { backgroundColor: cardBg }]}>
+                        <Pressable
+                            onPress={() => {
+                                requestMediaPermissions().catch(() => { });
+                                setActiveFilter('recent');
+                                setGridOpen(true);
+                            }}
+                            android_ripple={{
+                                color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
+                            }}
+                            style={styles.actionRow}
+                        >
+                            <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"
+                                    fill="none"
+                                    stroke={textPrimary}
+                                    strokeWidth={1.8}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </Svg>
+                            <Text style={[styles.actionText, { color: textPrimary }]}>
+                                Recently uploaded
+                            </Text>
+                        </Pressable>
+                        <View style={[styles.actionDivider, { backgroundColor: divider }]} />
+                        <Pressable
+                            onPress={() => {
+                                requestMediaPermissions().catch(() => { });
+                                if (onPickSystemFile) onPickSystemFile();
+                            }}
+                            android_ripple={{
+                                color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
+                            }}
+                            style={styles.actionRow}
+                        >
+                            <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"
+                                    fill="none"
+                                    stroke={textPrimary}
+                                    strokeWidth={1.8}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </Svg>
+                            <Text style={[styles.actionText, { color: textPrimary }]}>
+                                Files
+                            </Text>
+                        </Pressable>
+                    </View>
+                </View>
+            </BottomSheet>
+
+            <Modal
+                visible={visible && gridOpen}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setGridOpen(false)}
+            >
+                <View
+                    style={[
+                        styles.fullGridSheet,
+                        {
+                            backgroundColor: isDark ? '#121316' : '#FFFFFF',
+                            paddingTop: Math.max(14, insets.top + 8),
+                            paddingBottom: Math.max(12, insets.bottom + 8),
+                        },
+                    ]}
+                >
+                    <View style={styles.gridHeader}>
+                        <Pressable
+                            onPress={() => {
+                                setFilterMenuOpen(false);
+                                setGridOpen(false);
+                            }}
+                            style={[
+                                styles.gridIconBtn,
+                                { backgroundColor: isDark ? '#24262B' : '#F3F4F6' },
+                            ]}
+                        >
+                            <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M18 6L6 18M6 6l12 12"
+                                    stroke={textPrimary}
+                                    strokeWidth={2}
+                                    strokeLinecap="round"
+                                />
+                            </Svg>
+                        </Pressable>
+
+                        <Pressable
+                            onPress={() => setFilterMenuOpen((p) => !p)}
+                            style={styles.gridTitleBtn}
+                        >
+                            <Text style={[styles.gridTitle, { color: textPrimary }]}>
+                                {activeFilter === 'photo' ? 'Photo' : 'Recently uploaded'}
+                            </Text>
+                            <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M6 9l6 6 6-6"
+                                    fill="none"
+                                    stroke={textPrimary}
+                                    strokeWidth={2}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </Svg>
+                        </Pressable>
+
+                        <Pressable
+                            onPress={handleAddSelected}
+                            disabled={addCount === 0}
+                            style={[
+                                styles.gridConfirmBtn,
+                                { opacity: addCount > 0 ? 1 : 0.45 },
+                            ]}
+                        >
+                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M5 13l4 4L19 7"
+                                    fill="none"
+                                    stroke="#FFFFFF"
+                                    strokeWidth={2.5}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </Svg>
+                        </Pressable>
+                    </View>
+
+                    <Text style={[styles.gridSub, { color: muted }]}>
+                        Select up to 9 photos or files
+                    </Text>
+
+                    {filterMenuOpen ? (
+                        <View
+                            style={[
+                                styles.filterDropdown,
+                                {
+                                    backgroundColor: isDark ? '#24262B' : '#FFFFFF',
+                                    borderColor: divider,
+                                },
+                            ]}
                         >
                             <Pressable
                                 onPress={() => {
-                                    if (onPickSystemCamera) onPickSystemCamera();
-                                }}
-                                style={[
-                                    styles.cameraTile,
-                                    { backgroundColor: cardBg },
-                                ]}
-                            >
-                                <Svg width={26} height={26} viewBox="0 0 24 24" accessible={false}>
-                                    <Path
-                                        d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.8}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                    <Rect
-                                        x={9}
-                                        y={10}
-                                        width={6}
-                                        height={6}
-                                        rx={3}
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.8}
-                                    />
-                                </Svg>
-                            </Pressable>
-                            {recentMedia.slice(0, 10).map((item) => renderThumbCard(item, 86))}
-                            {recentMedia.length === 0 ? (
-                                <View style={[styles.emptyRecentCard, { backgroundColor: cardBg }]}>
-                                    <Text style={[styles.emptyRecentText, { color: muted }]}>
-                                        Recent media will appear here
-                                    </Text>
-                                </View>
-                            ) : null}
-                        </ScrollView>
-
-                        <View style={[styles.actionCard, { backgroundColor: cardBg }]}>
-                            <Pressable
-                                onPress={() => {
                                     setActiveFilter('recent');
-                                    setGridOpen(true);
+                                    setFilterMenuOpen(false);
                                 }}
-                                android_ripple={{
-                                    color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
-                                }}
-                                style={styles.actionRow}
+                                style={styles.filterOption}
                             >
-                                <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
-                                    <Path
-                                        d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.8}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                </Svg>
-                                <Text style={[styles.actionText, { color: textPrimary }]}>
+                                <Text style={[styles.filterOptionText, { color: textPrimary }]}>
                                     Recently uploaded
                                 </Text>
+                                {activeFilter === 'recent' ? (
+                                    <Text style={{ color: accent, fontWeight: '700' }}>✓</Text>
+                                ) : null}
                             </Pressable>
                             <View style={[styles.actionDivider, { backgroundColor: divider }]} />
                             <Pressable
                                 onPress={() => {
-                                    if (onPickSystemFile) onPickSystemFile();
-                                }}
-                                android_ripple={{
-                                    color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
-                                }}
-                                style={styles.actionRow}
-                            >
-                                <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
-                                    <Path
-                                        d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.8}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                </Svg>
-                                <Text style={[styles.actionText, { color: textPrimary }]}>
-                                    Files
-                                </Text>
-                            </Pressable>
-                        </View>
-
-                        {addCount > 0 ? (
-                            <Pressable
-                                onPress={handleAddSelected}
-                                android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
-                                style={styles.addBtn}
-                            >
-                                <Text style={styles.addBtnText}>
-                                    {`Add ${addCount} ${addCount === 1 ? 'item' : 'items'}`}
-                                </Text>
-                            </Pressable>
-                        ) : null}
-                    </Animated.View>
-                ) : (
-                    <View
-                        style={[
-                            styles.fullGridSheet,
-                            {
-                                backgroundColor: isDark ? '#121316' : '#FFFFFF',
-                                paddingTop: Math.max(14, insets.top + 8),
-                                paddingBottom: Math.max(12, insets.bottom + 8),
-                            },
-                        ]}
-                    >
-                        <View style={styles.gridHeader}>
-                            <Pressable
-                                onPress={() => {
+                                    setActiveFilter('photo');
                                     setFilterMenuOpen(false);
-                                    setGridOpen(false);
                                 }}
-                                style={[
-                                    styles.gridIconBtn,
-                                    { backgroundColor: isDark ? '#24262B' : '#F3F4F6' },
-                                ]}
+                                style={styles.filterOption}
                             >
-                                <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
-                                    <Path
-                                        d="M18 6L6 18M6 6l12 12"
-                                        stroke={textPrimary}
-                                        strokeWidth={2}
-                                        strokeLinecap="round"
-                                    />
-                                </Svg>
-                            </Pressable>
-
-                            <Pressable
-                                onPress={() => setFilterMenuOpen((p) => !p)}
-                                style={styles.gridTitleBtn}
-                            >
-                                <Text style={[styles.gridTitle, { color: textPrimary }]}>
-                                    {activeFilter === 'photo' ? 'Photo' : 'Recently uploaded'}
+                                <Text style={[styles.filterOptionText, { color: textPrimary }]}>
+                                    Photo
                                 </Text>
-                                <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                                    <Path
-                                        d="M6 9l6 6 6-6"
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={2}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                </Svg>
-                            </Pressable>
-
-                            <Pressable
-                                onPress={handleAddSelected}
-                                disabled={addCount === 0}
-                                style={[
-                                    styles.gridConfirmBtn,
-                                    { opacity: addCount > 0 ? 1 : 0.45 },
-                                ]}
-                            >
-                                <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
-                                    <Path
-                                        d="M5 13l4 4L19 7"
-                                        fill="none"
-                                        stroke="#FFFFFF"
-                                        strokeWidth={2.5}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                </Svg>
+                                {activeFilter === 'photo' ? (
+                                    <Text style={{ color: accent, fontWeight: '700' }}>✓</Text>
+                                ) : null}
                             </Pressable>
                         </View>
+                    ) : null}
 
-                        <Text style={[styles.gridSub, { color: muted }]}>
-                            Select up to 9 photos or files
-                        </Text>
-
-                        {filterMenuOpen ? (
-                            <View
-                                style={[
-                                    styles.filterDropdown,
-                                    {
-                                        backgroundColor: isDark ? '#24262B' : '#FFFFFF',
-                                        borderColor: divider,
-                                    },
-                                ]}
-                            >
-                                <Pressable
-                                    onPress={() => {
-                                        setActiveFilter('recent');
-                                        setFilterMenuOpen(false);
-                                    }}
-                                    style={styles.filterOption}
-                                >
-                                    <Text style={[styles.filterOptionText, { color: textPrimary }]}>
-                                        Recently uploaded
-                                    </Text>
-                                    {activeFilter === 'recent' ? (
-                                        <Text style={{ color: accent, fontWeight: '700' }}>✓</Text>
-                                    ) : null}
-                                </Pressable>
-                                <View style={[styles.actionDivider, { backgroundColor: divider }]} />
-                                <Pressable
-                                    onPress={() => {
-                                        setActiveFilter('photo');
-                                        setFilterMenuOpen(false);
-                                    }}
-                                    style={styles.filterOption}
-                                >
-                                    <Text style={[styles.filterOptionText, { color: textPrimary }]}>
-                                        Photo
-                                    </Text>
-                                    {activeFilter === 'photo' ? (
-                                        <Text style={{ color: accent, fontWeight: '700' }}>✓</Text>
-                                    ) : null}
-                                </Pressable>
+                    <FlatList
+                        data={gridItems}
+                        keyExtractor={(item) => item.id}
+                        numColumns={3}
+                        columnWrapperStyle={styles.gridRow}
+                        contentContainerStyle={styles.gridContent}
+                        ListEmptyComponent={
+                            <View style={styles.gridEmpty}>
+                                <Text style={[styles.emptyRecentText, { color: muted }]}>
+                                    No cached media yet.
+                                </Text>
                             </View>
-                        ) : null}
-
-                        <FlatList
-                            data={gridItems}
-                            keyExtractor={(item) => item.id}
-                            numColumns={3}
-                            columnWrapperStyle={styles.gridRow}
-                            contentContainerStyle={styles.gridContent}
-                            ListEmptyComponent={
-                                <View style={styles.gridEmpty}>
-                                    <Text style={[styles.emptyRecentText, { color: muted }]}>
-                                        No cached media yet.
-                                    </Text>
-                                </View>
-                            }
-                            renderItem={({ item }) => renderThumbCard(item, 112)}
-                        />
-                    </View>
-                )}
-            </View>
-        </Modal>
+                        }
+                        renderItem={({ item }) => renderThumbCard(item, 112)}
+                    />
+                </View>
+            </Modal>
+        </>
     );
 }
 
@@ -548,6 +540,10 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 2,
+    },
+    sheetBody: {
+        gap: 14,
+        paddingTop: 6,
     },
     sheetTitle: {
         fontSize: 15,
