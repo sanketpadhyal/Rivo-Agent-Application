@@ -158,6 +158,9 @@ export default function ChatPage({
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [keyboardOverlap, setKeyboardOverlap] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [drawerMounted, setDrawerMounted] = useState(false);
+    const [drawerSearch, setDrawerSearch] = useState('');
+    const [accountOpen, setAccountOpen] = useState(false);
     const [modelsOpen, setModelsOpen] = useState(false);
     const [activeDownloader, setActiveDownloader] = useState<ModelSuiteType | null>(null);
     const [signingOut, setSigningOut] = useState(false);
@@ -175,6 +178,7 @@ export default function ChatPage({
     const logoFloat = useRef(new Animated.Value(0)).current;
     const sendMorph = useRef(new Animated.Value(0)).current;
     const dropdownAnim = useRef(new Animated.Value(0)).current;
+    const drawerAnim = useRef(new Animated.Value(0)).current;
 
     const loadChatModels = useCallback(async () => {
         try {
@@ -226,16 +230,49 @@ export default function ChatPage({
     }, [loadChatModels, isActive, modelsOpen, activeDownloader]);
 
     useEffect(() => {
-        modalOpenRef.current = menuOpen || modelsOpen || modelDropdownOpen || activeDownloader !== null;
-    }, [menuOpen, modelsOpen, modelDropdownOpen, activeDownloader]);
+        modalOpenRef.current = menuOpen || accountOpen || modelsOpen || modelDropdownOpen || activeDownloader !== null;
+    }, [menuOpen, accountOpen, modelsOpen, modelDropdownOpen, activeDownloader]);
 
     useEffect(() => {
-        if (!isActive || menuOpen || modelsOpen || modelDropdownOpen || activeDownloader !== null) return undefined;
+        if (!isActive || menuOpen || accountOpen || modelsOpen || modelDropdownOpen || activeDownloader !== null) return undefined;
         const timer = setTimeout(() => {
             inputRef.current?.focus();
         }, 280);
         return () => clearTimeout(timer);
-    }, [isActive, menuOpen, modelsOpen, modelDropdownOpen, activeDownloader]);
+    }, [isActive, menuOpen, accountOpen, modelsOpen, modelDropdownOpen, activeDownloader]);
+
+    useEffect(() => {
+        if (menuOpen) {
+            setDrawerMounted(true);
+            setDrawerSearch('');
+            Animated.timing(drawerAnim, {
+                toValue: 1,
+                duration: 260,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }).start();
+        } else if (drawerMounted) {
+            Animated.timing(drawerAnim, {
+                toValue: 0,
+                duration: 220,
+                easing: Easing.inOut(Easing.cubic),
+                useNativeDriver: true,
+            }).start(({ finished }) => {
+                if (finished) {
+                    setDrawerMounted(false);
+                }
+            });
+        }
+    }, [menuOpen, drawerMounted, drawerAnim]);
+
+    useEffect(() => {
+        if (Platform.OS !== 'android' || !menuOpen) return undefined;
+        const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+            setMenuOpen(false);
+            return true;
+        });
+        return () => sub.remove();
+    }, [menuOpen]);
 
     useEffect(() => {
         if (!modelDropdownOpen) return undefined;
@@ -392,6 +429,7 @@ export default function ChatPage({
         setSigningOut(true);
         try {
             await onSignOut();
+            setAccountOpen(false);
             setMenuOpen(false);
         } finally {
             setSigningOut(false);
@@ -426,7 +464,33 @@ export default function ChatPage({
         outputRange: [-8, 0],
     });
 
+    const screenWidth = Dimensions.get('window').width;
+    const drawerWidth = Math.min(316, Math.round(screenWidth * 0.8));
+    const mainTranslateX = drawerAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, drawerWidth],
+    });
+    const drawerTranslateX = drawerAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-drawerWidth, 0],
+    });
+    const drawerDimOpacity = drawerAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, 0.32],
+    });
+
+    const drawerChatTitles = messages.length > 0
+        ? [messages[0].text, 'Quick hello', 'Hi', 'Hello.']
+        : ['Quick hello', 'Hi', 'Hello.'];
+    const filteredDrawerChats = drawerSearch.trim()
+        ? drawerChatTitles.filter((t) =>
+            t.toLowerCase().includes(drawerSearch.trim().toLowerCase()),
+        )
+        : drawerChatTitles;
+
     const bg = isDark ? '#0F1012' : '#FFFFFF';
+    const drawerBg = isDark ? '#141518' : '#FFFFFF';
+    const drawerSurface = isDark ? '#242528' : '#F2F3F5';
     const headerSurface = isDark ? '#222326' : '#FFFFFF';
     const composerBg = isDark ? '#242528' : '#FFFFFF';
     const navBarBackdrop = isDark ? '#1B1C1F' : '#F3F4F6';
@@ -440,20 +504,31 @@ export default function ChatPage({
             ref={containerRef}
             style={[
                 styles.root,
-                {
-                    backgroundColor: bg,
-                    paddingTop: insets.top + 10,
-                    paddingBottom: insets.bottom + 14 + keyboardOverlap,
-                    paddingLeft: insets.left + 16,
-                    paddingRight: insets.right + 16,
-                },
+                { backgroundColor: bg },
             ]}
         >
+            <Animated.View
+                style={[
+                    styles.mainContentWrap,
+                    {
+                        backgroundColor: bg,
+                        paddingTop: insets.top + 10,
+                        paddingBottom: insets.bottom + 14 + keyboardOverlap,
+                        paddingLeft: insets.left + 16,
+                        paddingRight: insets.right + 16,
+                        transform: [{ translateX: mainTranslateX }],
+                    },
+                ]}
+            >
                 <View style={styles.header}>
                     <View style={styles.headerLeft}>
                         <View style={!isDark ? styles.headerShadowWrap : undefined}>
                             <TactilePillButton
-                                onPress={() => setMenuOpen(true)}
+                                onPress={() => {
+                                    Keyboard.dismiss();
+                                    setModelDropdownOpen(false);
+                                    setMenuOpen(true);
+                                }}
                                 accessibilityLabel="Menu"
                                 isDark={isDark}
                                 radius={22}
@@ -748,6 +823,359 @@ export default function ChatPage({
                         </View>
                     </View>
                 </View>
+            </Animated.View>
+
+            {drawerMounted ? (
+                <>
+                    <Animated.View
+                        pointerEvents={menuOpen ? 'auto' : 'none'}
+                        style={[
+                            styles.drawerDimOverlay,
+                            {
+                                opacity: drawerDimOpacity,
+                                transform: [{ translateX: mainTranslateX }],
+                            },
+                        ]}
+                    >
+                        <Pressable
+                            style={styles.drawerDimTap}
+                            onPress={() => setMenuOpen(false)}
+                            accessibilityLabel="Close menu"
+                        />
+                    </Animated.View>
+
+                    <Animated.View
+                        style={[
+                            styles.drawerPanel,
+                            {
+                                width: drawerWidth,
+                                backgroundColor: drawerBg,
+                                paddingTop: insets.top + 10,
+                                paddingBottom: insets.bottom + 14,
+                                paddingLeft: insets.left,
+                                transform: [{ translateX: drawerTranslateX }],
+                            },
+                        ]}
+                    >
+                        <View style={styles.drawerTopRow}>
+                            <View
+                                style={[
+                                    styles.drawerSearchPill,
+                                    { backgroundColor: drawerSurface },
+                                ]}
+                            >
+                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35"
+                                        fill="none"
+                                        stroke={mutedColor}
+                                        strokeWidth={2}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                                <TextInput
+                                    value={drawerSearch}
+                                    onChangeText={setDrawerSearch}
+                                    placeholder="Search"
+                                    placeholderTextColor={mutedColor}
+                                    selectionColor={accentBlue}
+                                    style={[styles.drawerSearchInput, { color: textPrimary }]}
+                                />
+                            </View>
+
+                            <View style={!isDark ? styles.headerShadowWrap : undefined}>
+                                <TactilePillButton
+                                    onPress={() => {
+                                        setMessages([]);
+                                        setMenuOpen(false);
+                                    }}
+                                    accessibilityLabel="Private chat"
+                                    isDark={isDark}
+                                    radius={22}
+                                    style={[
+                                        styles.drawerCircleBtn,
+                                        { backgroundColor: isDark ? drawerSurface : '#FFFFFF' },
+                                    ]}
+                                >
+                                    <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                        <Path
+                                            d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
+                                            fill="none"
+                                            stroke={textPrimary}
+                                            strokeWidth={1.75}
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </Svg>
+                                </TactilePillButton>
+                            </View>
+                        </View>
+
+                        <ScrollView
+                            style={styles.drawerScroll}
+                            contentContainerStyle={styles.drawerScrollContent}
+                            showsVerticalScrollIndicator={false}
+                            keyboardShouldPersistTaps="handled"
+                        >
+                            <Pressable
+                                onPress={() => {
+                                    setMessages([]);
+                                    setMenuOpen(false);
+                                }}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.drawerNavItem}
+                            >
+                                <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M12 20h9M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                                <Text style={[styles.drawerNavText, { color: textPrimary }]}>
+                                    New chat
+                                </Text>
+                            </Pressable>
+
+                            <Pressable
+                                onPress={() => setMenuOpen(false)}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.drawerNavItem}
+                            >
+                                <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                    <Rect
+                                        x={3}
+                                        y={3}
+                                        width={18}
+                                        height={18}
+                                        rx={3}
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                    />
+                                    <Path
+                                        d="M3 16l5-5 4 4 3-3 6 6"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                                <Text style={[styles.drawerNavText, { color: textPrimary }]}>
+                                    Media
+                                </Text>
+                                <View style={[styles.drawerDot, { backgroundColor: accentBlue }]} />
+                            </Pressable>
+
+                            <Pressable
+                                onPress={() => setMenuOpen(false)}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.drawerNavItem}
+                            >
+                                <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M12 2l3.5 6h-7L12 2zM4 14h6v6H4v-6zM17 14a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                                <Text style={[styles.drawerNavText, { color: textPrimary }]}>
+                                    Artifacts
+                                </Text>
+                            </Pressable>
+
+                            <Pressable
+                                onPress={() => setMenuOpen(false)}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.drawerNavItem}
+                            >
+                                <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                    <Rect
+                                        x={3}
+                                        y={4}
+                                        width={18}
+                                        height={17}
+                                        rx={2}
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                    />
+                                    <Path
+                                        d="M16 2v4M8 2v4M3 10h18"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                    />
+                                </Svg>
+                                <Text style={[styles.drawerNavText, { color: textPrimary }]}>
+                                    Scheduled
+                                </Text>
+                            </Pressable>
+
+                            <Pressable
+                                onPress={() => {
+                                    setMenuOpen(false);
+                                    setModelsOpen(true);
+                                }}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.drawerNavItem}
+                            >
+                                <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                                <Text style={[styles.drawerNavText, { color: textPrimary }]}>
+                                    Models
+                                </Text>
+                            </Pressable>
+
+                            <Text style={[styles.drawerSectionTitle, { color: mutedColor }]}>
+                                Chats
+                            </Text>
+
+                            {filteredDrawerChats.map((title, idx) => (
+                                <Pressable
+                                    key={`${title}-${idx}`}
+                                    onPress={() => setMenuOpen(false)}
+                                    android_ripple={{
+                                        color: isDark
+                                            ? 'rgba(255, 255, 255, 0.07)'
+                                            : 'rgba(15, 23, 42, 0.05)',
+                                    }}
+                                    style={styles.drawerChatItem}
+                                >
+                                    <Text
+                                        numberOfLines={1}
+                                        style={[styles.drawerChatText, { color: textPrimary }]}
+                                    >
+                                        {title}
+                                    </Text>
+                                </Pressable>
+                            ))}
+                        </ScrollView>
+
+                        <View style={styles.drawerFooter}>
+                            <Pressable
+                                onPress={() => {
+                                    setMenuOpen(false);
+                                    setAccountOpen(true);
+                                }}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.drawerUserPill}
+                            >
+                                {photoUrl ? (
+                                    <Image source={{ uri: photoUrl }} style={styles.drawerUserAvatar} />
+                                ) : (
+                                    <View style={[styles.drawerUserFallback, { backgroundColor: accentBlue }]}>
+                                        <Text style={styles.drawerUserInitial}>
+                                            {displayName.slice(0, 1).toUpperCase()}
+                                        </Text>
+                                    </View>
+                                )}
+                                <Text
+                                    numberOfLines={1}
+                                    style={[styles.drawerUserName, { color: textPrimary }]}
+                                >
+                                    {displayName}
+                                </Text>
+                            </Pressable>
+
+                            <View style={styles.drawerFooterActions}>
+                                <View style={!isDark ? styles.headerShadowWrap : undefined}>
+                                    <TactilePillButton
+                                        onPress={() => setMenuOpen(false)}
+                                        accessibilityLabel="Notifications"
+                                        isDark={isDark}
+                                        radius={22}
+                                        style={[
+                                            styles.drawerCircleBtn,
+                                            { backgroundColor: isDark ? drawerSurface : '#FFFFFF' },
+                                        ]}
+                                    >
+                                        <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"
+                                                fill="none"
+                                                stroke={textPrimary}
+                                                strokeWidth={1.75}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </Svg>
+                                        <View style={[styles.drawerBellDot, { backgroundColor: accentBlue }]} />
+                                    </TactilePillButton>
+                                </View>
+
+                                <View style={!isDark ? styles.headerShadowWrap : undefined}>
+                                    <TactilePillButton
+                                        onPress={() => {
+                                            setMenuOpen(false);
+                                            setAccountOpen(true);
+                                        }}
+                                        accessibilityLabel="Settings"
+                                        isDark={isDark}
+                                        radius={22}
+                                        style={[
+                                            styles.drawerCircleBtn,
+                                            { backgroundColor: isDark ? drawerSurface : '#FFFFFF' },
+                                        ]}
+                                    >
+                                        <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                                                fill="none"
+                                                stroke={textPrimary}
+                                                strokeWidth={1.65}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </Svg>
+                                    </TactilePillButton>
+                                </View>
+                            </View>
+                        </View>
+                    </Animated.View>
+                </>
+            ) : null}
 
             {modelDropdownOpen ? (
                 <View style={styles.modelDropdownOverlay} pointerEvents="box-none">
@@ -963,8 +1391,8 @@ export default function ChatPage({
             ) : null}
 
             <BottomSheet
-                visible={menuOpen}
-                onClose={() => setMenuOpen(false)}
+                visible={accountOpen}
+                onClose={() => setAccountOpen(false)}
                 header={
                     <Text style={[styles.sheetTitle, { color: textPrimary }]}>Account</Text>
                 }
@@ -1132,6 +1560,145 @@ export default function ChatPage({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    overflow: 'hidden',
+  },
+  mainContentWrap: {
+    flex: 1,
+  },
+  drawerDimOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: '#000000',
+    zIndex: 25,
+  },
+  drawerDimTap: {
+    flex: 1,
+  },
+  drawerPanel: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 30,
+  },
+  drawerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
+  drawerSearchPill: {
+    flex: 1,
+    height: 44,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    gap: 9,
+  },
+  drawerSearchInput: {
+    flex: 1,
+    fontSize: 15.5,
+    paddingVertical: 0,
+  },
+  drawerCircleBtn: {
+    width: 44,
+    height: 44,
+  },
+  drawerScroll: {
+    flex: 1,
+  },
+  drawerScrollContent: {
+    paddingTop: 4,
+    paddingBottom: 16,
+  },
+  drawerNavItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  drawerNavText: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '400',
+  },
+  drawerDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  drawerSectionTitle: {
+    fontSize: 15,
+    fontWeight: '500',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 10,
+  },
+  drawerChatItem: {
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+  },
+  drawerChatText: {
+    fontSize: 15.5,
+    fontWeight: '400',
+  },
+  drawerFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    gap: 10,
+  },
+  drawerUserPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderRadius: 20,
+  },
+  drawerUserAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+  },
+  drawerUserFallback: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  drawerUserInitial: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  drawerUserName: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '500',
+  },
+  drawerFooterActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  drawerBellDot: {
+    position: 'absolute',
+    top: 8,
+    right: 9,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   enterWrap: {
     flex: 1,
