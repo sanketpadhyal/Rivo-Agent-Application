@@ -43,6 +43,7 @@ function TactilePillButton({
   isDark,
   radius,
   rippleColor,
+  fullWidth,
   style,
   children,
 }: {
@@ -52,6 +53,7 @@ function TactilePillButton({
   isDark: boolean;
   radius: number;
   rippleColor?: string;
+  fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
@@ -79,7 +81,12 @@ function TactilePillButton({
     : 'rgba(15, 23, 42, 0.08)';
 
   return (
-    <Animated.View style={{ transform: [{ scale: pressScale }] }}>
+    <Animated.View
+      style={{
+        transform: [{ scale: pressScale }],
+        alignSelf: fullWidth ? 'stretch' : 'flex-start',
+      }}
+    >
       <View style={[style, { borderRadius: radius, overflow: 'hidden' }]}>
         <Pressable
           onPress={onPress}
@@ -209,6 +216,7 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
   const bg = isDark ? '#0F1012' : '#FFFFFF';
   const headerSurface = isDark ? '#1F2023' : '#FFFFFF';
   const composerBg = isDark ? '#1F2023' : '#FFFFFF';
+  const navBarBackdrop = isDark ? '#1B1C1F' : '#F3F4F6';
   const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.12)';
   const textPrimary = isDark ? '#F2F3F5' : '#111827';
   const mutedColor = isDark ? '#8E9299' : '#71767B';
@@ -474,28 +482,44 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
           </View>
 
           {onSignOut ? (
-            <TactilePillButton
-              onPress={handleSignOutPress}
-              disabled={signingOut}
-              accessibilityLabel="Sign out"
-              isDark={isDark}
-              radius={24}
-              style={[
-                styles.signOutBtn,
-                { backgroundColor: isDark ? '#202124' : '#F2F2F7' },
-              ]}
-            >
-              {signingOut ? (
-                <UniversalLoader size="mini" color={textPrimary} />
-              ) : (
-                <Text style={[styles.signOutText, { color: '#EF4444' }]}>
-                  Sign out
-                </Text>
-              )}
-            </TactilePillButton>
+            <View style={styles.signOutWrap}>
+              <TactilePillButton
+                onPress={handleSignOutPress}
+                disabled={signingOut}
+                accessibilityLabel="Sign out"
+                isDark={isDark}
+                radius={24}
+                fullWidth
+                style={[
+                  styles.signOutBtn,
+                  { backgroundColor: isDark ? '#202124' : '#F2F2F7' },
+                ]}
+              >
+                {signingOut ? (
+                  <UniversalLoader size="mini" color={textPrimary} />
+                ) : (
+                  <Text style={[styles.signOutText, { color: '#EF4444' }]}>
+                    Sign out
+                  </Text>
+                )}
+              </TactilePillButton>
+            </View>
           ) : null}
         </View>
       </BottomSheet>
+
+      {insets.bottom > 0 && keyboardOverlap === 0 ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.navBarBackdrop,
+            {
+              height: insets.bottom,
+              backgroundColor: navBarBackdrop,
+            },
+          ]}
+        />
+      ) : null}
     </View>
   );
 }
@@ -505,8 +529,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   pillPressableFill: {
-    flex: 1,
-    width: '100%',
+    height: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -675,11 +698,21 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     marginTop: 2,
   },
+  signOutWrap: {
+    width: '100%',
+  },
   signOutBtn: {
     height: 48,
+    width: '100%',
   },
   signOutText: {
     fontSize: 15.5,
     fontWeight: '600',
+  },
+  navBarBackdrop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
 });
