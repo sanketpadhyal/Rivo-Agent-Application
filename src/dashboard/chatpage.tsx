@@ -1252,6 +1252,8 @@ export default function ChatPage({
     const inputRef = useRef<TextInput>(null);
     const lastSentUserMsgIdRef = useRef<string | null>(null);
     const scrollAfterSendRef = useRef(false);
+    const userScrolledUpRef = useRef(false);
+    const lastContentHeightRef = useRef(0);
     const modalOpenRef = useRef(false);
     const closeModelRef = useRef<(() => void) | null>(null);
     const closeDownloadingRef = useRef<(() => void) | null>(null);
@@ -1556,6 +1558,7 @@ export default function ChatPage({
 
     const handleScrollToBottom = () => {
         triggerHaptic('tap');
+        userScrolledUpRef.current = false;
         scrollRef.current?.scrollToEnd({ animated: true });
     };
 
@@ -1596,6 +1599,8 @@ export default function ChatPage({
 
         lastSentUserMsgIdRef.current = userMsg.id;
         scrollAfterSendRef.current = true;
+        userScrolledUpRef.current = false;
+        lastContentHeightRef.current = 0;
         showScrollDownRef.current = false;
         setShowScrollDown(false);
         scrollBtnAnim.setValue(0);
@@ -2052,6 +2057,22 @@ export default function ChatPage({
                         keyboardShouldPersistTaps="handled"
                         scrollEventThrottle={32}
                         onScroll={handleChatScroll}
+                        onScrollBeginDrag={() => {
+                            userScrolledUpRef.current = true;
+                        }}
+                        onContentSizeChange={(_w, h) => {
+                            const prevH = lastContentHeightRef.current;
+                            lastContentHeightRef.current = h;
+                            if (
+                                isGenerating &&
+                                !scrollAfterSendRef.current &&
+                                !userScrolledUpRef.current &&
+                                prevH > 0 &&
+                                h > prevH + 4
+                            ) {
+                                scrollRef.current?.scrollToEnd({ animated: false });
+                            }
+                        }}
                     >
                         {messages.map((msg, msgIdx) => {
                             const isLastMsg = msgIdx === messages.length - 1;
