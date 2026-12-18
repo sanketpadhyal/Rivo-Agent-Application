@@ -21,6 +21,7 @@ export interface ImageGenProgressEvent {
     totalSteps: number;
     etaSec: number;
     progress: number;
+    previewUri?: string;
 }
 
 export interface ImageGenResult {
@@ -109,7 +110,7 @@ export function extractImageSubject(prompt: string): string {
 }
 
 export function estimateImageGenSeconds(steps: number = IMAGEGEN_DEFAULT_STEPS): number {
-    return Math.max(8, Math.round(steps * 2.4));
+    return Math.max(12, Math.round(steps * 6));
 }
 
 export function formatEta(seconds: number): string {
@@ -231,7 +232,7 @@ export async function generateLocalImage(options: {
         const emitter = new NativeEventEmitter(NativeModules.RivoImageGen);
         sub = emitter.addListener(
             'RivoImageGenProgress',
-            (ev: { step?: number; totalSteps?: number; etaSec?: number }) => {
+            (ev: { step?: number; totalSteps?: number; etaSec?: number; previewUri?: string }) => {
                 const currentStep = Math.max(0, Math.min(steps, ev.step ?? 0));
                 const total = ev.totalSteps || steps;
                 const progress = total > 0 ? Math.min(100, Math.round((currentStep / total) * 100)) : 0;
@@ -244,6 +245,7 @@ export async function generateLocalImage(options: {
                     totalSteps: total,
                     etaSec: typeof ev.etaSec === 'number' ? ev.etaSec : fallbackEta,
                     progress,
+                    previewUri: ev.previewUri,
                 });
             },
         );
