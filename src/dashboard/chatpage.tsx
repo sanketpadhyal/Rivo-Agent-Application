@@ -298,6 +298,172 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
     return blocks;
 }
 
+const CODE_TOKEN_RE = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:const|let|var|function|return|if|else|for|while|switch|case|break|continue|class|struct|interface|type|export|import|from|default|async|await|try|catch|finally|throw|new|def|elif|True|False|None|null|undefined|true|false|int|float|double|char|bool|void|public|private|static|include|using|namespace|cout|cin|std|endl|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|JOIN|ORDER|BY|GROUP|LIMIT)\b|\b\d+(?:\.\d+)?\b)/g;
+
+function renderHighlightedCode(code: string, isDark: boolean) {
+    const parts = code.split(CODE_TOKEN_RE);
+    return parts.map((part, i) => {
+        if (!part) return null;
+        if (part.startsWith('//') || part.startsWith('/*') || part.startsWith('#')) {
+            return (
+                <Text key={i} style={{ color: isDark ? '#6B7280' : '#64748B', fontStyle: 'italic' }}>
+                    {part}
+                </Text>
+            );
+        }
+        if (part.startsWith('"') || part.startsWith("'") || part.startsWith('`')) {
+            return (
+                <Text key={i} style={{ color: isDark ? '#86EFAC' : '#059669' }}>
+                    {part}
+                </Text>
+            );
+        }
+        if (/^\d+(?:\.\d+)?$/.test(part)) {
+            return (
+                <Text key={i} style={{ color: isDark ? '#FDBA74' : '#D97706' }}>
+                    {part}
+                </Text>
+            );
+        }
+        if (/^(const|let|var|function|return|if|else|for|while|switch|case|break|continue|class|struct|interface|type|export|import|from|default|async|await|try|catch|finally|throw|new|def|elif|True|False|None|null|undefined|true|false|int|float|double|char|bool|void|public|private|static|include|using|namespace|cout|cin|std|endl|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|JOIN|ORDER|BY|GROUP|LIMIT)$/.test(part)) {
+            return (
+                <Text key={i} style={{ color: isDark ? '#93C5FD' : '#2563EB', fontWeight: '500' }}>
+                    {part}
+                </Text>
+            );
+        }
+        return part;
+    });
+}
+
+function CodeBlockView({
+    code,
+    lang,
+    isDark,
+}: {
+    code: string;
+    lang: string;
+    isDark: boolean;
+}) {
+    const [copied, setCopied] = useState(false);
+    const headerBg = isDark ? '#25272C' : '#EBEDF0';
+    const bodyBg = isDark ? '#141518' : '#F8F9FA';
+    const borderColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.1)';
+    const iconColor = isDark ? '#B4B9C2' : '#4B5563';
+
+    const handleCopy = () => {
+        triggerHaptic('tap');
+        setCopied(true);
+        Share.share({ message: code }).catch(() => { });
+        setTimeout(() => setCopied(false), 1600);
+    };
+
+    const handleShare = () => {
+        triggerHaptic('tap');
+        Share.share({ message: code }).catch(() => { });
+    };
+
+    return (
+        <View style={[styles.codeBlockWrap, { backgroundColor: bodyBg, borderColor }]}>
+            <View
+                style={[
+                    styles.codeBlockHeader,
+                    { backgroundColor: headerBg, borderBottomColor: borderColor },
+                ]}
+            >
+                <Text style={[styles.codeBlockLang, { color: isDark ? '#D1D5DB' : '#374151' }]}>
+                    {lang || 'code'}
+                </Text>
+                <View style={styles.codeHeaderActions}>
+                    <Pressable
+                        onPress={handleCopy}
+                        hitSlop={8}
+                        accessibilityLabel="Copy code"
+                        style={styles.codeActionBtn}
+                    >
+                        <Svg width={13} height={13} viewBox="0 0 24 24" accessible={false}>
+                            {copied ? (
+                                <Path
+                                    d="M5 13l4 4L19 7"
+                                    fill="none"
+                                    stroke="#10B981"
+                                    strokeWidth={2.2}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            ) : (
+                                <>
+                                    <Rect
+                                        x={9}
+                                        y={9}
+                                        width={13}
+                                        height={13}
+                                        rx={2}
+                                        fill="none"
+                                        stroke={iconColor}
+                                        strokeWidth={1.8}
+                                    />
+                                    <Path
+                                        d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                                        fill="none"
+                                        stroke={iconColor}
+                                        strokeWidth={1.8}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </>
+                            )}
+                        </Svg>
+                        <Text
+                            style={[
+                                styles.codeBlockCopy,
+                                { color: copied ? '#10B981' : iconColor },
+                            ]}
+                        >
+                            {copied ? 'Copied' : 'Copy'}
+                        </Text>
+                    </Pressable>
+                    <Pressable
+                        onPress={handleShare}
+                        hitSlop={8}
+                        accessibilityLabel="Share code"
+                        style={styles.codeActionBtn}
+                    >
+                        <Svg width={13} height={13} viewBox="0 0 24 24" accessible={false}>
+                            <Path
+                                d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"
+                                fill="none"
+                                stroke={iconColor}
+                                strokeWidth={1.8}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                        <Text style={[styles.codeBlockCopy, { color: iconColor }]}>
+                            Share
+                        </Text>
+                    </Pressable>
+                </View>
+            </View>
+            <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.codeBlockScrollContent}
+            >
+                <Text
+                    selectable
+                    style={[
+                        styles.codeBlockText,
+                        { color: isDark ? '#E5E7EB' : '#111827' },
+                    ]}
+                >
+                    {renderHighlightedCode(code, isDark)}
+                </Text>
+            </ScrollView>
+        </View>
+    );
+}
+
 function renderFormattedText(
     text: string,
     textColor: string,
@@ -447,60 +613,13 @@ function renderFormattedText(
         }
 
         if (block.type === 'code') {
-            const codeText = block.content.trimEnd();
             return (
-                <View
+                <CodeBlockView
                     key={`code-${idx}`}
-                    style={[
-                        styles.codeBlockWrap,
-                        {
-                            backgroundColor: isDark ? '#1A1B1E' : '#F3F4F6',
-                            borderColor: isDark
-                                ? 'rgba(255, 255, 255, 0.08)'
-                                : 'rgba(15, 23, 42, 0.08)',
-                        },
-                    ]}
-                >
-                    <View
-                        style={[
-                            styles.codeBlockHeader,
-                            {
-                                borderBottomColor: isDark
-                                    ? 'rgba(255, 255, 255, 0.07)'
-                                    : 'rgba(15, 23, 42, 0.07)',
-                            },
-                        ]}
-                    >
-                        <Text style={[styles.codeBlockLang, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>
-                            {block.lang || 'code'}
-                        </Text>
-                        <Pressable
-                            onPress={() => {
-                                Share.share({ message: codeText }).catch(() => { });
-                            }}
-                            hitSlop={8}
-                        >
-                            <Text style={[styles.codeBlockCopy, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>
-                                Share
-                            </Text>
-                        </Pressable>
-                    </View>
-                    <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.codeBlockScrollContent}
-                    >
-                        <Text
-                            selectable
-                            style={[
-                                styles.codeBlockText,
-                                { color: isDark ? '#E5E7EB' : '#111827' },
-                            ]}
-                        >
-                            {codeText}
-                        </Text>
-                    </ScrollView>
-                </View>
+                    code={block.content.trimEnd()}
+                    lang={block.lang || 'code'}
+                    isDark={isDark}
+                />
             );
         }
 
@@ -3361,17 +3480,27 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 12,
-        paddingVertical: 7,
+        paddingHorizontal: 13,
+        paddingVertical: 9,
         borderBottomWidth: StyleSheet.hairlineWidth,
     },
+    codeHeaderActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+    },
+    codeActionBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+    },
     codeBlockLang: {
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: 12.5,
+        fontWeight: '500',
         textTransform: 'lowercase',
     },
     codeBlockCopy: {
-        fontSize: 12,
+        fontSize: 12.5,
         fontWeight: '500',
     },
     codeBlockScrollContent: {
