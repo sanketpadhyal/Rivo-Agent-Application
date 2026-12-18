@@ -1698,6 +1698,7 @@ export default function ChatPage({
     const [savedChats, setSavedChats] = useState<SavedChatSession[]>([]);
     const [activeChatId, setActiveChatId] = useState<string | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
+    const [lastReplyHeight, setLastReplyHeight] = useState(0);
     const [showScrollDown, setShowScrollDown] = useState(false);
     const scrollBtnAnim = useRef(new Animated.Value(0)).current;
     const showScrollDownRef = useRef(false);
@@ -2099,11 +2100,12 @@ export default function ChatPage({
         scrollBtnAnim.setValue(0);
         setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
         setInput('');
+        setLastReplyHeight(0);
         triggerHaptic('send');
         Keyboard.dismiss();
         setIsGenerating(true);
         const scrollToUserPrompt = (y: number, height: number) => {
-            const headerBottom = insets.top + 108;
+            const headerBottom = insets.top + 92;
             const maxVisiblePromptHeight = Math.min(
                 280,
                 Math.round(Dimensions.get('window').height * 0.32),
@@ -2756,7 +2758,7 @@ export default function ChatPage({
                                                 latestUserBubbleLayoutRef.current = { y, height };
                                                 if (scrollAfterSendRef.current) {
                                                     scrollAfterSendRef.current = false;
-                                                    const headerBottom = insets.top + 108;
+                                                    const headerBottom = insets.top + 92;
                                                     const maxVisiblePromptHeight = Math.min(
                                                         280,
                                                         Math.round(Dimensions.get('window').height * 0.32),
@@ -2845,8 +2847,21 @@ export default function ChatPage({
                                     </View>
                                 );
                             }
+                            const isLastAssistant = msgIdx === messages.length - 1;
                             return (
-                                <View key={msg.id}>
+                                <View
+                                    key={msg.id}
+                                    onLayout={
+                                        isLastAssistant
+                                            ? (e) => {
+                                                const h = Math.ceil(e.nativeEvent.layout.height);
+                                                if (Math.abs(h - lastReplyHeight) > 8) {
+                                                    setLastReplyHeight(h);
+                                                }
+                                            }
+                                            : undefined
+                                    }
+                                >
                                     <AssistantMessageView
                                         msg={msg}
                                         isDark={isDark}
@@ -2858,6 +2873,17 @@ export default function ChatPage({
                                 </View>
                             );
                         })}
+                        {isGenerating ? (
+                            <View
+                                style={{
+                                    height: Math.max(
+                                        0,
+                                        Math.round(Dimensions.get('window').height * 0.62) -
+                                            lastReplyHeight,
+                                    ),
+                                }}
+                            />
+                        ) : null}
                     </ScrollView>
                 )}
 
