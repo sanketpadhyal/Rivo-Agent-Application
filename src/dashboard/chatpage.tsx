@@ -5,11 +5,14 @@ import {
   Image,
   Keyboard,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type StyleProp,
+  type ViewStyle,
   useColorScheme,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +20,6 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import type { User } from '@react-native-firebase/auth';
 import BottomSheet from '../components/bottom-sheet';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
-import UniversalButton from '../universalbutton';
 import UniversalLoader from '../universal-loader';
 
 export interface ChatPageProps {
@@ -33,6 +35,80 @@ interface ChatMessage {
 }
 
 type ChatMode = 'Instant' | 'Thinking';
+
+function TactilePillButton({
+  onPress,
+  disabled,
+  accessibilityLabel,
+  isDark,
+  radius,
+  rippleColor,
+  style,
+  children,
+}: {
+  onPress: () => void;
+  disabled?: boolean;
+  accessibilityLabel: string;
+  isDark: boolean;
+  radius: number;
+  rippleColor?: string;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const pressScale = useRef(new Animated.Value(1)).current;
+  const pressOverlay = useRef(new Animated.Value(0)).current;
+
+  const animatePress = (down: boolean) => {
+    Animated.parallel([
+      Animated.spring(pressScale, {
+        toValue: down ? 0.96 : 1,
+        speed: 40,
+        bounciness: 0,
+        useNativeDriver: true,
+      }),
+      Animated.timing(pressOverlay, {
+        toValue: down ? 1 : 0,
+        duration: down ? 90 : 160,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const defaultRipple = isDark
+    ? 'rgba(255, 255, 255, 0.12)'
+    : 'rgba(15, 23, 42, 0.08)';
+
+  return (
+    <Animated.View style={{ transform: [{ scale: pressScale }] }}>
+      <View style={[style, { borderRadius: radius, overflow: 'hidden' }]}>
+        <Pressable
+          onPress={onPress}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          onPressIn={() => animatePress(true)}
+          onPressOut={() => animatePress(false)}
+          android_ripple={{ color: rippleColor ?? defaultRipple }}
+          style={styles.pillPressableFill}
+        >
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(255, 255, 255, 0.08)'
+                  : 'rgba(15, 23, 42, 0.05)',
+                opacity: pressOverlay,
+              },
+            ]}
+          />
+          {children}
+        </Pressable>
+      </View>
+    </Animated.View>
+  );
+}
 
 export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
   const insets = useSafeAreaInsets();
@@ -54,13 +130,13 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
       Animated.sequence([
         Animated.timing(logoFloat, {
           toValue: 1,
-          duration: 2200,
+          duration: 2400,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(logoFloat, {
           toValue: 0,
-          duration: 2200,
+          duration: 2400,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
@@ -97,7 +173,7 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
 
   const logoScale = logoFloat.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.05],
+    outputRange: [1, 1.045],
   });
 
   const hasText = input.trim().length > 0;
@@ -130,12 +206,14 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
     }
   };
 
-  const bg = isDark ? '#131F22' : '#FFFFFF';
-  const surface = isDark ? '#1B2A2F' : '#FFFFFF';
-  const borderSubtle = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.08)';
-  const iconColor = isDark ? '#F8FAFC' : '#0F172A';
-  const mutedColor = isDark ? '#94A3B8' : '#64748B';
-  const accentBlue = isDark ? '#0A84FF' : '#007AFF';
+  const bg = isDark ? '#101113' : '#FFFFFF';
+  const headerSurface = isDark ? '#202124' : '#F4F5F7';
+  const composerBg = isDark ? '#1E1F22' : '#FFFFFF';
+  const composerBorder = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.07)';
+  const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.13)';
+  const textPrimary = isDark ? '#F5F5F7' : '#111827';
+  const mutedColor = isDark ? '#8E9299' : '#8E8E93';
+  const accentBlue = '#007AFF';
 
   return (
     <View
@@ -153,64 +231,68 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <UniversalButton
-            onPress={() => setMenuOpen(true)}
-            pressedScale={0.92}
-            pressedOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Menu"
-            style={[
-              styles.menuBtn,
-              {
-                backgroundColor: surface,
-                borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)',
-              },
-              !isDark && styles.lightElevation,
-            ]}
-          >
-            <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
-              <Path
-                d="M5 9.5h14M5 14.5h14"
-                stroke={iconColor}
-                strokeWidth={2.1}
-                strokeLinecap="round"
-              />
-            </Svg>
-          </UniversalButton>
+          <View style={!isDark ? styles.headerShadowWrap : undefined}>
+            <TactilePillButton
+              onPress={() => setMenuOpen(true)}
+              accessibilityLabel="Menu"
+              isDark={isDark}
+              radius={21}
+              style={[
+                styles.menuBtn,
+                {
+                  backgroundColor: isDark ? headerSurface : '#FFFFFF',
+                  borderColor: isDark
+                    ? 'rgba(255, 255, 255, 0.06)'
+                    : 'rgba(15, 23, 42, 0.06)',
+                },
+              ]}
+            >
+              <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                <Path
+                  d="M5 9.5h14M5 14.5h14"
+                  stroke={textPrimary}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                />
+              </Svg>
+            </TactilePillButton>
+          </View>
 
-          <Text style={[styles.headerTitle, { color: iconColor }]}>
+          <Text style={[styles.headerTitle, { color: textPrimary }]}>
             Rivo AI
           </Text>
         </View>
 
-        <UniversalButton
-          onPress={() => {}}
-          pressedScale={0.94}
-          pressedOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel="Models"
-          style={[
-            styles.modelsPill,
-            {
-              backgroundColor: surface,
-              borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)',
-            },
-            !isDark && styles.lightElevation,
-          ]}
-        >
-          <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-            <Path
-              d="M12 3l2.1 5.2L19.5 10l-5.4 1.8L12 17l-2.1-5.2L4.5 10l5.4-1.8z"
-              fill="none"
-              stroke={iconColor}
-              strokeWidth={1.9}
-              strokeLinejoin="round"
-            />
-          </Svg>
-          <Text style={[styles.modelsPillText, { color: iconColor }]}>
-            Models
-          </Text>
-        </UniversalButton>
+        <View style={!isDark ? styles.headerShadowWrap : undefined}>
+          <TactilePillButton
+            onPress={() => {}}
+            accessibilityLabel="Models"
+            isDark={isDark}
+            radius={21}
+            style={[
+              styles.modelsPill,
+              {
+                backgroundColor: isDark ? headerSurface : '#FFFFFF',
+                borderColor: isDark
+                  ? 'rgba(255, 255, 255, 0.06)'
+                  : 'rgba(15, 23, 42, 0.06)',
+              },
+            ]}
+          >
+            <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+              <Path
+                d="M12 3l2.1 5.2L19.5 10l-5.4 1.8L12 17l-2.1-5.2L4.5 10l5.4-1.8z"
+                fill="none"
+                stroke={textPrimary}
+                strokeWidth={1.9}
+                strokeLinejoin="round"
+              />
+            </Svg>
+            <Text style={[styles.modelsPillText, { color: textPrimary }]}>
+              Models
+            </Text>
+          </TactilePillButton>
+        </View>
       </View>
 
       {messages.length === 0 ? (
@@ -241,14 +323,14 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
                     ? [styles.userBubble, { backgroundColor: accentBlue }]
                     : [
                         styles.assistantBubble,
-                        { backgroundColor: isDark ? '#1B2A2F' : '#F2F2F7' },
+                        { backgroundColor: isDark ? '#1E1F22' : '#F2F2F7' },
                       ],
                 ]}
               >
                 <Text
                   style={[
                     styles.bubbleText,
-                    { color: isUser ? '#FFFFFF' : iconColor },
+                    { color: isUser ? '#FFFFFF' : textPrimary },
                   ]}
                 >
                   {msg.text}
@@ -263,8 +345,8 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
         style={[
           styles.composerCard,
           {
-            backgroundColor: surface,
-            borderColor: borderSubtle,
+            backgroundColor: composerBg,
+            borderColor: composerBorder,
           },
           !isDark && styles.composerShadow,
         ]}
@@ -277,53 +359,50 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
           selectionColor={accentBlue}
           multiline
           maxLength={2000}
-          style={[styles.composerInput, { color: iconColor }]}
+          style={[styles.composerInput, { color: textPrimary }]}
         />
 
         <View style={styles.composerActions}>
-          <UniversalButton
+          <TactilePillButton
             onPress={() => {}}
-            pressedScale={0.92}
-            pressedOpacity={0.8}
-            accessibilityRole="button"
             accessibilityLabel="Attach"
-            style={[styles.circleAction, { borderColor: borderSubtle }]}
+            isDark={isDark}
+            radius={19}
+            style={[styles.circleAction, { borderColor: actionBorder }]}
           >
-            <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
               <Path
                 d="M12 5v14M5 12h14"
-                stroke={iconColor}
-                strokeWidth={2.1}
+                stroke={textPrimary}
+                strokeWidth={2}
                 strokeLinecap="round"
               />
             </Svg>
-          </UniversalButton>
+          </TactilePillButton>
 
           <View style={styles.composerRight}>
-            <UniversalButton
+            <TactilePillButton
               onPress={() =>
                 setMode((prev) => (prev === 'Instant' ? 'Thinking' : 'Instant'))
               }
-              pressedScale={0.94}
-              pressedOpacity={0.82}
-              accessibilityRole="button"
               accessibilityLabel={`Mode ${mode}`}
-              style={[styles.modePill, { borderColor: borderSubtle }]}
+              isDark={isDark}
+              radius={19}
+              style={[styles.modePill, { borderColor: actionBorder }]}
             >
-              <Text style={[styles.modePillText, { color: iconColor }]}>
+              <Text style={[styles.modePillText, { color: textPrimary }]}>
                 {mode}
               </Text>
-            </UniversalButton>
+            </TactilePillButton>
 
-            <UniversalButton
+            <TactilePillButton
               onPress={() => {}}
-              pressedScale={0.92}
-              pressedOpacity={0.8}
-              accessibilityRole="button"
               accessibilityLabel="Voice input"
-              style={[styles.circleAction, { borderColor: borderSubtle }]}
+              isDark={isDark}
+              radius={19}
+              style={[styles.circleAction, { borderColor: actionBorder }]}
             >
-              <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+              <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
                 <Rect
                   x={9}
                   y={3}
@@ -331,25 +410,25 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
                   height={11}
                   rx={3}
                   fill="none"
-                  stroke={iconColor}
+                  stroke={textPrimary}
                   strokeWidth={1.9}
                 />
                 <Path
                   d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"
                   fill="none"
-                  stroke={iconColor}
+                  stroke={textPrimary}
                   strokeWidth={1.9}
                   strokeLinecap="round"
                 />
               </Svg>
-            </UniversalButton>
+            </TactilePillButton>
 
-            <UniversalButton
+            <TactilePillButton
               onPress={hasText ? handleSend : () => {}}
-              pressedScale={0.92}
-              pressedOpacity={0.86}
-              accessibilityRole="button"
               accessibilityLabel={hasText ? 'Send message' : 'Start voice call'}
+              isDark={isDark}
+              radius={19}
+              rippleColor="rgba(255, 255, 255, 0.24)"
               style={[styles.primaryAction, { backgroundColor: accentBlue }]}
             >
               {hasText ? (
@@ -364,7 +443,7 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
                   />
                 </Svg>
               ) : (
-                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
                   <Path
                     d="M5 10v4M9.5 6.5v11M14.5 4.5v15M19 9v6"
                     stroke="#FFFFFF"
@@ -373,7 +452,7 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
                   />
                 </Svg>
               )}
-            </UniversalButton>
+            </TactilePillButton>
           </View>
         </View>
       </View>
@@ -382,7 +461,7 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         header={
-          <Text style={[styles.sheetTitle, { color: iconColor }]}>Account</Text>
+          <Text style={[styles.sheetTitle, { color: textPrimary }]}>Account</Text>
         }
       >
         <View style={styles.sheetContent}>
@@ -397,7 +476,7 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
               </View>
             )}
             <View style={styles.profileMeta}>
-              <Text style={[styles.profileName, { color: iconColor }]}>
+              <Text style={[styles.profileName, { color: textPrimary }]}>
                 {displayName}
               </Text>
               {user?.email ? (
@@ -409,24 +488,25 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
           </View>
 
           {onSignOut ? (
-            <UniversalButton
+            <TactilePillButton
               onPress={handleSignOutPress}
               disabled={signingOut}
-              pressedScale={0.96}
-              pressedOpacity={0.85}
+              accessibilityLabel="Sign out"
+              isDark={isDark}
+              radius={24}
               style={[
                 styles.signOutBtn,
-                { backgroundColor: isDark ? '#1B2A2F' : '#F2F2F7' },
+                { backgroundColor: isDark ? '#202124' : '#F2F2F7' },
               ]}
             >
               {signingOut ? (
-                <UniversalLoader size="mini" color={iconColor} />
+                <UniversalLoader size="mini" color={textPrimary} />
               ) : (
                 <Text style={[styles.signOutText, { color: '#EF4444' }]}>
                   Sign out
                 </Text>
               )}
-            </UniversalButton>
+            </TactilePillButton>
           ) : null}
         </View>
       </BottomSheet>
@@ -437,6 +517,14 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  pillPressableFill: {
+    flex: 1,
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
   },
   header: {
     flexDirection: 'row',
@@ -449,13 +537,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  headerShadowWrap: {
+    borderRadius: 21,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
   menuBtn: {
     width: 42,
     height: 42,
-    borderRadius: 21,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: 1,
   },
   headerTitle: {
     fontSize: 18.5,
@@ -465,23 +558,12 @@ const styles = StyleSheet.create({
   modelsPill: {
     height: 42,
     paddingHorizontal: 15,
-    borderRadius: 21,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
+    borderWidth: 1,
   },
   modelsPillText: {
     fontSize: 15,
     fontWeight: '600',
     letterSpacing: -0.2,
-  },
-  lightElevation: {
-    shadowColor: '#000000',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
   },
   emptyStage: {
     flex: 1,
@@ -489,8 +571,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   centerLogo: {
-    width: 72,
-    height: 72,
+    width: 118,
+    height: 118,
   },
   messageList: {
     flex: 1,
@@ -519,7 +601,7 @@ const styles = StyleSheet.create({
   },
   composerCard: {
     borderRadius: 26,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 12,
@@ -527,9 +609,9 @@ const styles = StyleSheet.create({
   composerShadow: {
     shadowColor: '#000000',
     shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
   },
   composerInput: {
     fontSize: 16,
@@ -553,18 +635,12 @@ const styles = StyleSheet.create({
   circleAction: {
     width: 38,
     height: 38,
-    borderRadius: 19,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   modePill: {
     height: 38,
     paddingHorizontal: 15,
-    borderRadius: 19,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   modePillText: {
     fontSize: 14,
@@ -574,9 +650,6 @@ const styles = StyleSheet.create({
   primaryAction: {
     width: 38,
     height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   sheetContent: {
     gap: 18,
@@ -621,9 +694,6 @@ const styles = StyleSheet.create({
   },
   signOutBtn: {
     height: 48,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   signOutText: {
     fontSize: 15.5,
