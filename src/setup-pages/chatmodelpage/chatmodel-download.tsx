@@ -2213,7 +2213,7 @@ const styles = StyleSheet.create({
         borderRadius: 999,
         backgroundColor: '#F4F5F7',
         borderWidth: 1.2,
-        borderColor: 'rgba(15, 23, 42, 0.08)',
+        borderColor: 'transparent',
         paddingHorizontal: 14,
         flexDirection: 'row',
         alignItems: 'center',
@@ -2222,7 +2222,7 @@ const styles = StyleSheet.create({
     },
     searchBoxDark: {
         backgroundColor: '#19282D',
-        borderColor: 'rgba(255, 255, 255, 0.09)',
+        borderColor: 'transparent',
     },
     searchBoxFocused: {
         backgroundColor: '#FFFFFF',
@@ -2263,7 +2263,7 @@ const styles = StyleSheet.create({
         borderRadius: 999,
         backgroundColor: '#F4F5F7',
         borderWidth: 1,
-        borderColor: 'rgba(15, 23, 42, 0.08)',
+        borderColor: 'transparent',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -2271,7 +2271,7 @@ const styles = StyleSheet.create({
     },
     filterPillDark: {
         backgroundColor: '#19282D',
-        borderColor: 'rgba(255, 255, 255, 0.09)',
+        borderColor: 'transparent',
     },
     filterPillActive: {
         backgroundColor: '#EAF3FF',

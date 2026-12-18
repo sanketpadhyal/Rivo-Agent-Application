@@ -1615,7 +1615,7 @@ export default function VoiceModelDownload({
                             </Animated.View>
                         </ScrollView>
 
-                        <View style={[styles.floatingDock, { bottom: Math.max(20, insets.bottom + 14) }]}>
+                        <View style={[styles.floatingDock, { bottom: 8 }]}>
                             <UniversalButton
                                 onPress={() => {
                                     setImportError('');
