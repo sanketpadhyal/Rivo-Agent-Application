@@ -1141,8 +1141,36 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
     mutedColor: string;
 }) {
     const [expanded, setExpanded] = useState(false);
+    const [contentHeight, setContentHeight] = useState(0);
+    const progress = useRef(new Animated.Value(0)).current;
     const cleanSummary = summary.replace(/^>\s*\[!NOTE\]\s*Context (?:auto-)?compacted\s*\n?/i, '').trim();
     const surfaceBg = isDark ? 'rgba(255, 255, 255, 0.045)' : 'rgba(15, 23, 42, 0.035)';
+
+    useEffect(() => {
+        Animated.timing(progress, {
+            toValue: expanded ? 1 : 0,
+            duration: expanded ? 260 : 210,
+            easing: expanded ? Easing.bezier(0.22, 1, 0.36, 1) : Easing.bezier(0.4, 0, 0.2, 1),
+            useNativeDriver: false,
+        }).start();
+    }, [expanded, progress]);
+
+    const chevronRotate = progress.interpolate({
+        inputRange: [0, 1],
+        outputRange: ['0deg', '180deg'],
+    });
+    const animatedHeight = progress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, contentHeight || 1],
+    });
+    const animatedOpacity = progress.interpolate({
+        inputRange: [0, 0.25, 1],
+        outputRange: [0, 0, 1],
+    });
+    const animatedTranslateY = progress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-6, 0],
+    });
 
     return (
         <View style={styles.compactWrap}>
@@ -1157,7 +1185,15 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
                     <View style={styles.compactLabelRow}>
                         <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
                             <Path
-                                d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"
+                                d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                                fill="none"
+                                stroke={mutedColor}
+                                strokeWidth={1.75}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                            <Path
+                                d="M14 2v6h6M8 13h8M8 17h5"
                                 fill="none"
                                 stroke={mutedColor}
                                 strokeWidth={1.75}
@@ -1169,34 +1205,59 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
                             Earlier context summarized
                         </Text>
                     </View>
-                    <Svg
-                        width={14}
-                        height={14}
-                        viewBox="0 0 24 24"
-                        accessible={false}
-                        style={{
-                            transform: [{ rotate: expanded ? '180deg' : '0deg' }],
-                        }}
-                    >
-                        <Path
-                            d="M6 9l6 6 6-6"
-                            fill="none"
-                            stroke={mutedColor}
-                            strokeWidth={1.9}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        />
-                    </Svg>
+                    <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+                        <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
+                            <Path
+                                d="M6 9l6 6 6-6"
+                                fill="none"
+                                stroke={mutedColor}
+                                strokeWidth={1.9}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                    </Animated.View>
                 </View>
-                {expanded && cleanSummary ? (
-                    <Text
-                        style={[
-                            styles.compactSummaryText,
-                            { color: isDark ? '#CBD5E1' : '#475569' },
-                        ]}
-                    >
-                        {cleanSummary}
-                    </Text>
+                {cleanSummary ? (
+                    <>
+                        <Animated.View
+                            style={{
+                                height: contentHeight > 0 ? animatedHeight : expanded ? undefined : 0,
+                                opacity: animatedOpacity,
+                                overflow: 'hidden',
+                            }}
+                        >
+                            <Animated.View
+                                style={[
+                                    styles.compactSummaryInner,
+                                    { transform: [{ translateY: animatedTranslateY }] },
+                                ]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.compactSummaryText,
+                                        { color: isDark ? '#CBD5E1' : '#475569' },
+                                    ]}
+                                >
+                                    {cleanSummary}
+                                </Text>
+                            </Animated.View>
+                        </Animated.View>
+                        <View
+                            pointerEvents="none"
+                            style={styles.compactMeasureHidden}
+                            onLayout={(e) => {
+                                const h = Math.ceil(e.nativeEvent.layout.height);
+                                if (h > 0 && Math.abs(h - contentHeight) > 1) {
+                                    setContentHeight(h);
+                                }
+                            }}
+                        >
+                            <View style={styles.compactSummaryInner}>
+                                <Text style={styles.compactSummaryText}>{cleanSummary}</Text>
+                            </View>
+                        </View>
+                    </>
                 ) : null}
             </Pressable>
         </View>
@@ -4447,7 +4508,18 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         paddingHorizontal: 13,
         paddingVertical: 10,
-        gap: 8,
+        overflow: 'hidden',
+    },
+    compactSummaryInner: {
+        paddingTop: 8,
+    },
+    compactMeasureHidden: {
+        position: 'absolute',
+        left: 13,
+        right: 13,
+        top: 0,
+        opacity: 0,
+        zIndex: -1,
     },
     compactCardHeader: {
         flexDirection: 'row',
