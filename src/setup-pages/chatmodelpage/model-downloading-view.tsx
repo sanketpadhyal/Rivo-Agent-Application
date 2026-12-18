@@ -14,7 +14,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
@@ -813,9 +813,27 @@ export default function ModelDownloadingView({
                       pressedScale={0.96}
                       style={[styles.pauseBtn, isDark && styles.pauseBtnDark]}
                     >
-                      <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
-                        <Path
-                          d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"
+                      <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                        <Circle
+                          cx={12}
+                          cy={12}
+                          r={10}
+                          fill={isDark ? 'rgba(248, 250, 252, 0.14)' : 'rgba(0, 0, 0, 0.08)'}
+                        />
+                        <Rect
+                          x={8.75}
+                          y={7.75}
+                          width={2.5}
+                          height={8.5}
+                          rx={1.25}
+                          fill={isDark ? '#F8FAFC' : '#000000'}
+                        />
+                        <Rect
+                          x={12.75}
+                          y={7.75}
+                          width={2.5}
+                          height={8.5}
+                          rx={1.25}
                           fill={isDark ? '#F8FAFC' : '#000000'}
                         />
                       </Svg>
