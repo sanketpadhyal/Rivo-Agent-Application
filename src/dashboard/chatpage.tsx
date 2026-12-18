@@ -2222,7 +2222,7 @@ export default function ChatPage({
             );
             setIsGenerating(false);
             triggerHaptic('done');
-            if (!userScrolledUpRef.current) {
+            if (!userScrolledUpRef.current && finalReplyText.length > 260) {
                 setTimeout(() => {
                     scrollRef.current?.scrollToEnd({ animated: true });
                 }, 90);
@@ -2267,11 +2267,6 @@ export default function ChatPage({
         } finally {
             setIsGenerating(false);
             triggerHaptic('done');
-            if (!userScrolledUpRef.current) {
-                setTimeout(() => {
-                    scrollRef.current?.scrollToEnd({ animated: true });
-                }, 90);
-            }
         }
     };
 
