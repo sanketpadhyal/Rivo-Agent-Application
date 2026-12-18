@@ -439,20 +439,18 @@ export default function VoiceModelPage({
                         </Svg>
                     </UniversalButton>
 
-                    {onSkip ? (
-                        <UniversalButton
-                            onPress={onSkip}
-                            pressedScale={0.96}
-                            pressedOpacity={0.75}
-                            accessibilityRole="button"
-                            accessibilityLabel="Set up later"
-                            style={styles.skipButton}
-                        >
-                            <Text style={[styles.skipText, isDark && styles.mutedDark]}>
-                                Set Up Later
-                            </Text>
-                        </UniversalButton>
-                    ) : null}
+                    <UniversalButton
+                        onPress={onSkip ?? onNext}
+                        pressedScale={0.96}
+                        pressedOpacity={0.75}
+                        accessibilityRole="button"
+                        accessibilityLabel="Skip for now"
+                        style={styles.skipButton}
+                    >
+                        <Text style={[styles.skipText, isDark && styles.mutedDark]}>
+                            Skip for Now
+                        </Text>
+                    </UniversalButton>
                 </View>
             </Animated.View>
 
