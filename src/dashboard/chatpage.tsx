@@ -1620,7 +1620,7 @@ export default function ChatPage({
                     styles.mainContentWrap,
                     {
                         backgroundColor: bg,
-                        paddingTop: insets.top + 10,
+                        paddingTop: 0,
                         paddingBottom: 0,
                         paddingLeft: insets.left + 16,
                         paddingRight: insets.right + 16,
@@ -1632,7 +1632,7 @@ export default function ChatPage({
                     pointerEvents="none"
                     style={[
                         styles.headerFadeWrap,
-                        { height: insets.top + 82 },
+                        { height: insets.top + 108 },
                     ]}
                 >
                     <Svg
@@ -1645,7 +1645,9 @@ export default function ChatPage({
                         <Defs>
                             <LinearGradient id="header-top-fade" x1="0%" y1="0%" x2="0%" y2="100%">
                                 <Stop offset="0%" stopColor={bg} stopOpacity="1" />
-                                <Stop offset="66%" stopColor={bg} stopOpacity="0.92" />
+                                <Stop offset="42%" stopColor={bg} stopOpacity="0.96" />
+                                <Stop offset="66%" stopColor={bg} stopOpacity="0.72" />
+                                <Stop offset="85%" stopColor={bg} stopOpacity="0.32" />
                                 <Stop offset="100%" stopColor={bg} stopOpacity="0" />
                             </LinearGradient>
                         </Defs>
@@ -1653,7 +1655,16 @@ export default function ChatPage({
                     </Svg>
                 </View>
 
-                <View style={styles.header}>
+                <View
+                    style={[
+                        styles.header,
+                        {
+                            top: insets.top + 10,
+                            left: insets.left + 16,
+                            right: insets.right + 16,
+                        },
+                    ]}
+                >
                     <View style={styles.headerLeft}>
                         <View style={!isDark ? styles.headerShadowWrap : undefined}>
                             <TactilePillButton
@@ -1790,7 +1801,10 @@ export default function ChatPage({
                         style={styles.messageList}
                         contentContainerStyle={[
                             styles.messageListContent,
-                            { paddingBottom: insets.bottom + 148 + keyboardOverlap },
+                            {
+                                paddingTop: insets.top + 74,
+                                paddingBottom: insets.bottom + 148 + keyboardOverlap,
+                            },
                         ]}
                         showsVerticalScrollIndicator={false}
                         keyboardShouldPersistTaps="handled"
@@ -1836,7 +1850,7 @@ export default function ChatPage({
                     pointerEvents="none"
                     style={[
                         styles.composerFadeWrap,
-                        { height: insets.bottom + 132 + keyboardOverlap },
+                        { height: insets.bottom + 158 + keyboardOverlap },
                     ]}
                 >
                     <Svg
@@ -1849,7 +1863,9 @@ export default function ChatPage({
                         <Defs>
                             <LinearGradient id="composer-bottom-fade" x1="0%" y1="0%" x2="0%" y2="100%">
                                 <Stop offset="0%" stopColor={bg} stopOpacity="0" />
-                                <Stop offset="48%" stopColor={bg} stopOpacity="0.82" />
+                                <Stop offset="24%" stopColor={bg} stopOpacity="0.34" />
+                                <Stop offset="50%" stopColor={bg} stopOpacity="0.78" />
+                                <Stop offset="76%" stopColor={bg} stopOpacity="0.96" />
                                 <Stop offset="100%" stopColor={bg} stopOpacity="1" />
                             </LinearGradient>
                         </Defs>
@@ -3009,11 +3025,11 @@ const styles = StyleSheet.create({
         zIndex: 8,
     },
     header: {
+        position: 'absolute',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         minHeight: 44,
-        paddingBottom: 12,
         zIndex: 12,
     },
     headerLeft: {
