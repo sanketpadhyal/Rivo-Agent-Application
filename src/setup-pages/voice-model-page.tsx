@@ -183,11 +183,11 @@ export default function VoiceModelPage({
     const targetCenterX = 22 + 38 + 10 + (ICON_SIZE * TARGET_SCALE) / 2;
     const iconTranslateX = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
-        outputRange: [0, targetCenterX - width / 2, -53.7, targetCenterX - width / 2],
+        outputRange: [0, targetCenterX - width / 2, -55.5, targetCenterX - width / 2],
     });
     const iconTranslateY = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
-        outputRange: [0, -100, 91, -100],
+        outputRange: [0, -100, 94.5, -100],
     });
     const iconDockScale = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
