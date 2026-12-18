@@ -3,6 +3,8 @@ import {
   Animated,
   Easing,
   type ImageSourcePropType,
+  Keyboard,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -145,6 +147,33 @@ export default function SetupShell({
   const isDark = useColorScheme() === 'dark';
   const focusAnim = useRef(new Animated.Value(0)).current;
   const [showBlurredLayer, setShowBlurredLayer] = useState(true);
+  const [keyboardOverlap, setKeyboardOverlap] = useState(0);
+  const containerRef = useRef<View>(null);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      const keyboardTop = event.endCoordinates?.screenY;
+      const keyboardHeight = event.endCoordinates?.height ?? 0;
+      if (!containerRef.current || typeof keyboardTop !== 'number') {
+        setKeyboardOverlap(Math.max(0, keyboardHeight - insets.bottom));
+        return;
+      }
+      containerRef.current.measureInWindow((_x, y, _w, h) => {
+        const containerBottom = y + h;
+        const overlap = Math.max(0, containerBottom - keyboardTop);
+        setKeyboardOverlap(overlap > 0 ? Math.max(0, overlap - insets.bottom) : 0);
+      });
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardOverlap(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [insets.bottom]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -183,12 +212,13 @@ export default function SetupShell({
 
   return (
     <View
+      ref={containerRef}
       style={[
         styles.container,
         {
           backgroundColor: isDark ? '#131F22' : '#FFFFFF',
           paddingTop: insets.top + 10,
-          paddingBottom: insets.bottom + 18,
+          paddingBottom: insets.bottom + 18 + keyboardOverlap,
           paddingLeft: insets.left + 22,
           paddingRight: insets.right + 22,
         },
@@ -227,6 +257,7 @@ export default function SetupShell({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.heroIconWrap}>
           {icon ?? (
