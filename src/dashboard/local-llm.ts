@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { initLlama, type LlamaContext, type RNLlamaOAICompatibleMessage } from 'llama.rn';
+import { initLlama, type LlamaContext, type RNLlamaOAICompatibleMessage, type TokenData } from 'llama.rn';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
 
 export type GenerationPhase = 'loading' | 'processing' | 'thinking' | 'generating';
@@ -23,6 +23,22 @@ interface DownloadedFileMeta {
 }
 
 const CHAT_FILES_KEY = '@rivo_downloaded_model_files';
+const STOP_TOKENS = [
+  '</s>',
+  '<|end|>',
+  '<|im_end|>',
+  '<|eot_id|>',
+  '<|end_of_text|>',
+  '<end_of_turn>',
+  '<|endoftext|>',
+];
+const CONTROL_TOKEN_RE = /<\|(?:im_end|im_start|eot_id|end_of_text|endoftext|end|begin_of_text|start_header_id|end_header_id)\|>|<\/?s>|<end_of_turn>|<start_of_turn>/g;
+const REASONING_PAIRS: Array<[RegExp, RegExp]> = [
+  [/<think>/i, /<\/think>/i],
+  [/<thought>/i, /<\/thought>/i],
+  [/<\|thought\|>/i, /<\|\/thought\|>/i],
+  [/<reasoning>/i, /<\/reasoning>/i],
+];
 
 let cachedModelId: string | null = null;
 let cachedCtx: LlamaContext | null = null;
@@ -34,6 +50,10 @@ function normalizeModelPath(rawPath: string): string {
     return trimmed.slice(7);
   }
   return trimmed;
+}
+
+function stripControlTokens(text: string): string {
+  return text.replace(CONTROL_TOKEN_RE, '');
 }
 
 function isCodingQuery(prompt: string): boolean {
@@ -149,25 +169,30 @@ function buildContextMessages(
   return [{ role: 'system', content: systemPrompt }, ...selected];
 }
 
-function splitThinkTags(raw: string): { thinking: string; content: string } {
-  const openIdx = raw.indexOf('<think>');
-  if (openIdx === -1) {
-    return { thinking: '', content: raw };
-  }
-  const closeIdx = raw.indexOf('</think>', openIdx + 7);
-  if (closeIdx === -1) {
+function splitReasoningTags(raw: string): { thinking: string; content: string } {
+  const clean = stripControlTokens(raw);
+  for (const [openRe, closeRe] of REASONING_PAIRS) {
+    const openMatch = openRe.exec(clean);
+    if (!openMatch) continue;
+    const openIdx = openMatch.index;
+    const openEnd = openIdx + openMatch[0].length;
+    const rest = clean.slice(openEnd);
+    const closeMatch = closeRe.exec(rest);
+    if (!closeMatch) {
+      return {
+        thinking: rest.trimStart(),
+        content: clean.slice(0, openIdx).trim(),
+      };
+    }
+    const thinking = rest.slice(0, closeMatch.index).trim();
+    const before = clean.slice(0, openIdx);
+    const after = rest.slice(closeMatch.index + closeMatch[0].length);
     return {
-      thinking: raw.slice(openIdx + 7).trimStart(),
-      content: raw.slice(0, openIdx).trim(),
+      thinking,
+      content: `${before}${after}`.trimStart(),
     };
   }
-  const thinking = raw.slice(openIdx + 7, closeIdx).trim();
-  const before = raw.slice(0, openIdx);
-  const after = raw.slice(closeIdx + 8);
-  return {
-    thinking,
-    content: `${before}${after}`.trimStart(),
-  };
+  return { thinking: '', content: clean };
 }
 
 export async function getModelFilePath(modelId: string): Promise<string | null> {
@@ -287,69 +312,100 @@ export async function generateLocalReply(params: {
   let rawStream = '';
   let latestContent = '';
   let latestThinking = '';
+  let lastEmitAt = 0;
+  let lastPhase: GenerationPhase = 'processing';
 
-  const result = await ctx.completion(
-    {
-      messages,
-      jinja: true,
-      n_predict: cfg.nPredict,
-      temperature: cfg.temperature,
-      top_p: cfg.topP,
-      penalty_repeat: 1.08,
-      chat_template_kwargs: {
-        enable_thinking: cfg.enableThinking,
-      },
-      stop: ['</s>', '<|end|>', '<|im_end|>', '<|eot_id|>'],
-    },
-    (data) => {
-      if (typeof data.reasoning_content === 'string' && data.reasoning_content.length > 0) {
-        latestThinking = data.reasoning_content;
-        latestContent = data.content ?? latestContent;
-        onUpdate({
-          phase: latestContent.length > 0 ? 'generating' : 'thinking',
-          statusText: latestContent.length > 0 ? 'Writing...' : 'Thinking...',
-          content: latestContent,
-          thinking: latestThinking,
-        });
-        return;
+  const emitStream = (phase: GenerationPhase, statusText: string, force = false) => {
+    const now = Date.now();
+    if (!force && phase === lastPhase && now - lastEmitAt < 42) {
+      return;
+    }
+    lastPhase = phase;
+    lastEmitAt = now;
+    onUpdate({
+      phase,
+      statusText,
+      content: latestContent,
+      thinking: latestThinking,
+    });
+  };
+
+  const handleToken = (data: TokenData) => {
+    if (typeof data.reasoning_content === 'string' && data.reasoning_content.length > 0) {
+      latestThinking = stripControlTokens(data.reasoning_content);
+      if (typeof data.content === 'string') {
+        latestContent = stripControlTokens(data.content);
       }
+      const phase: GenerationPhase = latestContent.length > 0 ? 'generating' : 'thinking';
+      emitStream(phase, phase === 'generating' ? 'Writing...' : 'Thinking...');
+      return;
+    }
 
-      if (typeof data.content === 'string' && data.content.length > 0) {
-        const parsed = splitThinkTags(data.content);
-        latestThinking = parsed.thinking || latestThinking;
-        latestContent = parsed.content;
-        const inThink = !parsed.content && parsed.thinking.length > 0;
-        onUpdate({
-          phase: inThink ? 'thinking' : 'generating',
-          statusText: inThink ? 'Thinking...' : 'Writing...',
-          content: latestContent,
-          thinking: latestThinking,
-        });
-        return;
-      }
-
-      rawStream += data.token ?? '';
-      const parsed = splitThinkTags(rawStream);
-      latestThinking = parsed.thinking;
+    if (typeof data.content === 'string' && data.content.length > 0) {
+      const parsed = splitReasoningTags(data.content);
+      latestThinking = parsed.thinking || latestThinking;
       latestContent = parsed.content;
       const inThink = !parsed.content && parsed.thinking.length > 0;
-      onUpdate({
-        phase: inThink ? 'thinking' : 'generating',
-        statusText: inThink ? 'Thinking...' : 'Writing...',
-        content: latestContent,
-        thinking: latestThinking,
-      });
-    },
-  );
+      emitStream(inThink ? 'thinking' : 'generating', inThink ? 'Thinking...' : 'Writing...');
+      return;
+    }
+
+    rawStream += data.token ?? '';
+    const parsed = splitReasoningTags(rawStream);
+    latestThinking = parsed.thinking;
+    latestContent = parsed.content;
+    const inThink = !parsed.content && parsed.thinking.length > 0;
+    emitStream(inThink ? 'thinking' : 'generating', inThink ? 'Thinking...' : 'Writing...');
+  };
+
+  const baseParams = {
+    messages,
+    n_predict: cfg.nPredict,
+    temperature: cfg.temperature,
+    top_p: cfg.topP,
+    penalty_repeat: 1.08,
+    stop: STOP_TOKENS,
+  };
+
+  let result;
+  try {
+    result = await ctx.completion(
+      {
+        ...baseParams,
+        jinja: true,
+        chat_template_kwargs: {
+          enable_thinking: cfg.enableThinking,
+        },
+      },
+      handleToken,
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (!/template|jinja|chat/i.test(msg)) {
+      activeCtx = null;
+      throw err;
+    }
+    rawStream = '';
+    latestContent = '';
+    latestThinking = '';
+    result = await ctx.completion(
+      {
+        ...baseParams,
+        jinja: false,
+        force_pure_content: true,
+      },
+      handleToken,
+    );
+  }
 
   activeCtx = null;
 
-  const finalReasoning = result.reasoning_content?.trim() || latestThinking;
+  const finalReasoning = stripControlTokens(result.reasoning_content?.trim() || latestThinking);
   const finalRawContent = result.content || result.text || latestContent || rawStream;
-  const parsedFinal = splitThinkTags(finalRawContent);
+  const parsedFinal = splitReasoningTags(finalRawContent);
 
   return {
-    content: (parsedFinal.content || finalRawContent).trim(),
+    content: (parsedFinal.content || stripControlTokens(finalRawContent)).trim(),
     thinking: (finalReasoning || parsedFinal.thinking).trim(),
   };
 }

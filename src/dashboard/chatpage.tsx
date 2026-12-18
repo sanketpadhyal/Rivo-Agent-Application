@@ -104,22 +104,104 @@ function ShimmerText({
     );
 }
 
+function renderInlineMarkdown(
+    line: string,
+    textColor: string,
+    isDark: boolean,
+    keyPrefix: string,
+) {
+    const tokens = line.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+    return tokens.map((tok, i) => {
+        if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
+            return (
+                <Text key={`${keyPrefix}-b-${i}`} style={{ fontWeight: '600', color: textColor }}>
+                    {tok.slice(2, -2)}
+                </Text>
+            );
+        }
+        if (tok.startsWith('`') && tok.endsWith('`') && tok.length > 2) {
+            return (
+                <Text
+                    key={`${keyPrefix}-c-${i}`}
+                    style={[
+                        styles.inlineCode,
+                        {
+                            backgroundColor: isDark
+                                ? 'rgba(255, 255, 255, 0.1)'
+                                : 'rgba(15, 23, 42, 0.07)',
+                            color: textColor,
+                        },
+                    ]}
+                >
+                    {` ${tok.slice(1, -1)} `}
+                </Text>
+            );
+        }
+        if (tok.startsWith('*') && tok.endsWith('*') && tok.length > 2) {
+            return (
+                <Text key={`${keyPrefix}-i-${i}`} style={{ fontStyle: 'italic', color: textColor }}>
+                    {tok.slice(1, -1)}
+                </Text>
+            );
+        }
+        return tok;
+    });
+}
+
+function splitStreamingBlocks(text: string): Array<{ type: 'text' | 'code'; content: string; lang?: string }> {
+    const blocks: Array<{ type: 'text' | 'code'; content: string; lang?: string }> = [];
+    const lines = text.split('\n');
+    let inCode = false;
+    let codeLang = '';
+    let buffer: string[] = [];
+
+    for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        const fenceMatch = line.match(/^```([a-zA-Z0-9_+-]*)\s*$/);
+        if (fenceMatch) {
+            if (!inCode) {
+                if (buffer.length > 0) {
+                    blocks.push({ type: 'text', content: buffer.join('\n') });
+                    buffer = [];
+                }
+                inCode = true;
+                codeLang = fenceMatch[1] || 'code';
+            } else {
+                blocks.push({ type: 'code', content: buffer.join('\n'), lang: codeLang });
+                buffer = [];
+                inCode = false;
+                codeLang = '';
+            }
+        } else {
+            buffer.push(line);
+        }
+    }
+
+    if (buffer.length > 0 || inCode) {
+        blocks.push({
+            type: inCode ? 'code' : 'text',
+            content: buffer.join('\n'),
+            lang: inCode ? codeLang : undefined,
+        });
+    }
+
+    return blocks;
+}
+
 function renderFormattedText(
     text: string,
     textColor: string,
     isDark: boolean,
 ) {
-    const segments = text.split(/(```[\s\S]*?```)/g);
-    return segments.map((seg, idx) => {
-        if (seg.startsWith('```') && seg.endsWith('```') && seg.length >= 6) {
-            const inner = seg.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\n/, '');
+    const blocks = splitStreamingBlocks(text);
+    return blocks.map((block, idx) => {
+        if (block.type === 'code') {
+            const codeText = block.content.trimEnd();
             return (
-                <ScrollView
+                <View
                     key={`code-${idx}`}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
                     style={[
-                        styles.codeBlock,
+                        styles.codeBlockWrap,
                         {
                             backgroundColor: isDark ? '#1A1B1E' : '#F3F4F6',
                             borderColor: isDark
@@ -128,27 +210,129 @@ function renderFormattedText(
                         },
                     ]}
                 >
-                    <Text
-                        selectable
+                    <View
                         style={[
-                            styles.codeBlockText,
-                            { color: isDark ? '#E5E7EB' : '#111827' },
+                            styles.codeBlockHeader,
+                            {
+                                borderBottomColor: isDark
+                                    ? 'rgba(255, 255, 255, 0.07)'
+                                    : 'rgba(15, 23, 42, 0.07)',
+                            },
                         ]}
                     >
-                        {inner.trimEnd()}
-                    </Text>
-                </ScrollView>
+                        <Text style={[styles.codeBlockLang, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>
+                            {block.lang || 'code'}
+                        </Text>
+                        <Pressable
+                            onPress={() => {
+                                Share.share({ message: codeText }).catch(() => {});
+                            }}
+                            hitSlop={8}
+                        >
+                            <Text style={[styles.codeBlockCopy, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>
+                                Share
+                            </Text>
+                        </Pressable>
+                    </View>
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.codeBlockScrollContent}
+                    >
+                        <Text
+                            selectable
+                            style={[
+                                styles.codeBlockText,
+                                { color: isDark ? '#E5E7EB' : '#111827' },
+                            ]}
+                        >
+                            {codeText}
+                        </Text>
+                    </ScrollView>
+                </View>
             );
         }
-        if (!seg) return null;
+
+        const lines = block.content.split('\n');
         return (
-            <Text
-                key={`txt-${idx}`}
-                selectable
-                style={[styles.assistantText, { color: textColor }]}
-            >
-                {seg}
-            </Text>
+            <View key={`txt-${idx}`} style={styles.mdBlock}>
+                {lines.map((line, lIdx) => {
+                    const trimmed = line.trim();
+                    if (!trimmed) {
+                        return <View key={`sp-${idx}-${lIdx}`} style={styles.mdSpacer} />;
+                    }
+                    const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+                    if (headingMatch) {
+                        const level = headingMatch[1].length;
+                        return (
+                            <Text
+                                key={`h-${idx}-${lIdx}`}
+                                selectable
+                                style={[
+                                    styles.mdHeading,
+                                    {
+                                        color: textColor,
+                                        fontSize: level === 1 ? 18.5 : level === 2 ? 17 : 16,
+                                    },
+                                ]}
+                            >
+                                {renderInlineMarkdown(headingMatch[2], textColor, isDark, `h-${idx}-${lIdx}`)}
+                            </Text>
+                        );
+                    }
+                    const bulletMatch = line.match(/^\s*[-*•]\s+(.+)$/);
+                    if (bulletMatch) {
+                        return (
+                            <View key={`bl-${idx}-${lIdx}`} style={styles.mdListRow}>
+                                <Text style={[styles.mdBullet, { color: textColor }]}>•</Text>
+                                <Text selectable style={[styles.assistantText, styles.mdListText, { color: textColor }]}>
+                                    {renderInlineMarkdown(bulletMatch[1], textColor, isDark, `bl-${idx}-${lIdx}`)}
+                                </Text>
+                            </View>
+                        );
+                    }
+                    const numMatch = line.match(/^\s*(\d+\.)\s+(.+)$/);
+                    if (numMatch) {
+                        return (
+                            <View key={`nm-${idx}-${lIdx}`} style={styles.mdListRow}>
+                                <Text style={[styles.mdBullet, { color: textColor }]}>{numMatch[1]}</Text>
+                                <Text selectable style={[styles.assistantText, styles.mdListText, { color: textColor }]}>
+                                    {renderInlineMarkdown(numMatch[2], textColor, isDark, `nm-${idx}-${lIdx}`)}
+                                </Text>
+                            </View>
+                        );
+                    }
+                    const quoteMatch = line.match(/^>\s?(.*)$/);
+                    if (quoteMatch) {
+                        return (
+                            <View
+                                key={`qt-${idx}-${lIdx}`}
+                                style={[
+                                    styles.mdQuote,
+                                    {
+                                        borderLeftColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.24)'
+                                            : 'rgba(15, 23, 42, 0.24)',
+                                    },
+                                ]}
+                            >
+                                <Text selectable style={[styles.assistantText, { color: textColor }]}>
+                                    {renderInlineMarkdown(quoteMatch[1], textColor, isDark, `qt-${idx}-${lIdx}`)}
+                                </Text>
+                            </View>
+                        );
+                    }
+                    return (
+                        <Text
+                            key={`p-${idx}-${lIdx}`}
+                            selectable
+                            style={[styles.assistantText, { color: textColor }]}
+                        >
+                            {renderInlineMarkdown(line, textColor, isDark, `p-${idx}-${lIdx}`)}
+                        </Text>
+                    );
+                })}
+            </View>
         );
     });
 }
@@ -2387,17 +2571,72 @@ const styles = StyleSheet.create({
         fontSize: 15.5,
         lineHeight: 22.5,
     },
-    codeBlock: {
+    codeBlockWrap: {
         borderRadius: 12,
         borderWidth: 1,
+        overflow: 'hidden',
+        marginVertical: 3,
+    },
+    codeBlockHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    codeBlockLang: {
+        fontSize: 12,
+        fontWeight: '600',
+        textTransform: 'lowercase',
+    },
+    codeBlockCopy: {
+        fontSize: 12,
+        fontWeight: '500',
+    },
+    codeBlockScrollContent: {
         paddingHorizontal: 12,
         paddingVertical: 10,
-        marginVertical: 2,
     },
     codeBlockText: {
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
         fontSize: 13.5,
         lineHeight: 19,
+    },
+    inlineCode: {
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+        fontSize: 13.5,
+        borderRadius: 4,
+    },
+    mdBlock: {
+        gap: 3,
+    },
+    mdSpacer: {
+        height: 5,
+    },
+    mdHeading: {
+        fontWeight: '600',
+        lineHeight: 24,
+        marginTop: 4,
+    },
+    mdListRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 8,
+        paddingLeft: 2,
+    },
+    mdBullet: {
+        fontSize: 15.5,
+        lineHeight: 22.5,
+        fontWeight: '500',
+    },
+    mdListText: {
+        flex: 1,
+    },
+    mdQuote: {
+        borderLeftWidth: 2.5,
+        paddingLeft: 10,
+        marginVertical: 2,
     },
     assistantActions: {
         flexDirection: 'row',
