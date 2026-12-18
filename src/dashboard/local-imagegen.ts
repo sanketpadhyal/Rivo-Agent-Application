@@ -3,9 +3,11 @@ import { NativeEventEmitter, NativeModules } from 'react-native';
 
 export const IMAGEGEN_STORAGE_KEY = 'rivo_downloaded_imagegen_models_v1';
 export const IMAGEGEN_FILES_STORAGE_KEY = '@rivo_downloaded_imagegen_model_files';
-export const IMAGEGEN_DEFAULT_MODEL_ID = 'sd-1.5-q4-imagegen';
-export const IMAGEGEN_DEFAULT_FILE = 'stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf';
-export const IMAGEGEN_DEFAULT_STEPS = 20;
+export const IMAGEGEN_DEFAULT_MODEL_ID = 'realistic-vision-v6-q8-imagegen';
+export const IMAGEGEN_DEFAULT_FILE = 'realisticVisionV60B1_v51HyperVAE-Q8_0.gguf';
+export const IMAGEGEN_LEGACY_MODEL_ID = 'sd-1.5-q4-imagegen';
+export const IMAGEGEN_LEGACY_FILE = 'stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf';
+export const IMAGEGEN_DEFAULT_STEPS = 25;
 
 export interface InstalledImageGenModel {
     modelId: string;
@@ -129,26 +131,31 @@ export async function getInstalledImageGenModel(): Promise<InstalledImageGenMode
                   { filePath?: string; filename?: string; sizeBytes?: number }
               >)
             : {};
-        const entry = map[IMAGEGEN_DEFAULT_MODEL_ID];
-        const filename = entry?.filename || IMAGEGEN_DEFAULT_FILE;
-        if (RivoModelDownloader?.isDownloaded) {
-            const check = await RivoModelDownloader.isDownloaded(filename, 0);
-            if (check?.exists && check.filePath) {
+        const candidates = [
+            { id: IMAGEGEN_DEFAULT_MODEL_ID, file: map[IMAGEGEN_DEFAULT_MODEL_ID]?.filename || IMAGEGEN_DEFAULT_FILE },
+            { id: IMAGEGEN_LEGACY_MODEL_ID, file: map[IMAGEGEN_LEGACY_MODEL_ID]?.filename || IMAGEGEN_LEGACY_FILE },
+        ];
+        for (const candidate of candidates) {
+            const entry = map[candidate.id];
+            if (RivoModelDownloader?.isDownloaded) {
+                const check = await RivoModelDownloader.isDownloaded(candidate.file, 0);
+                if (check?.exists && check.filePath) {
+                    return {
+                        modelId: candidate.id,
+                        filePath: check.filePath,
+                        filename: candidate.file,
+                        sizeBytes: check.sizeBytes || entry?.sizeBytes || 0,
+                    };
+                }
+            }
+            if (entry?.filePath) {
                 return {
-                    modelId: IMAGEGEN_DEFAULT_MODEL_ID,
-                    filePath: check.filePath,
-                    filename,
-                    sizeBytes: check.sizeBytes || entry?.sizeBytes || 0,
+                    modelId: candidate.id,
+                    filePath: entry.filePath,
+                    filename: candidate.file,
+                    sizeBytes: entry.sizeBytes || 0,
                 };
             }
-        }
-        if (entry?.filePath) {
-            return {
-                modelId: IMAGEGEN_DEFAULT_MODEL_ID,
-                filePath: entry.filePath,
-                filename,
-                sizeBytes: entry.sizeBytes || 0,
-            };
         }
     } catch {
     }
@@ -187,7 +194,7 @@ export async function generateLocalImage(options: {
             elapsedMs: Date.now() - startedAt,
             errorCode: 'model_missing',
             errorMessage:
-                'Stable Diffusion 1.5 Q4 is not downloaded yet. Open Models → Image Generator to download it.',
+                'Realistic Vision V6 Q8 is not downloaded yet. Open Models → Image Generator to download it.',
         };
     }
 
@@ -246,12 +253,13 @@ export async function generateLocalImage(options: {
     try {
         const res = await RivoImageGen.generateImage({
             modelPath: model.filePath,
-            prompt: options.prompt,
-            negativePrompt: 'blurry, low quality, distorted, watermark, text',
+            prompt: `${options.prompt}, realistic photography, natural lighting, sharp focus, high detail`,
+            negativePrompt:
+                'deformed, ugly, blurry, low quality, bad anatomy, watermark, text, oversaturated, red tint, orange tint, monochrome, cartoon, 3d render, painting, illustration',
             steps,
             width,
             height,
-            cfgScale: 7,
+            cfgScale: 5.5,
             seed: -1,
         });
         const rawUri = res?.uri || res?.filePath || '';

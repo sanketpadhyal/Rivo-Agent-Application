@@ -2012,7 +2012,7 @@ const ImageGenCard = React.memo(function ImageGenCard({
                     />
                 </View>
                 <Text style={[styles.imageGenHint, { color: mutedColor }]}>
-                    {`${imageGen?.totalSteps ?? IMAGEGEN_DEFAULT_STEPS} steps · Local Stable Diffusion 1.5`}
+                    {`${imageGen?.totalSteps ?? IMAGEGEN_DEFAULT_STEPS} steps · Realistic Vision V6 Q8`}
                 </Text>
             </View>
         );

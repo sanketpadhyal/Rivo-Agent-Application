@@ -28,13 +28,13 @@ const IMAGEGEN_FILES_STORAGE_KEY = '@rivo_downloaded_imagegen_model_files';
 const ACTIVE_IMAGEGEN_DOWNLOAD_KEY = '@rivo_active_imagegen_download_model';
 
 const IMAGEGEN_MODEL = {
-  id: 'sd-1.5-q4-imagegen',
-  name: 'Stable Diffusion 1.5 Q4',
-  ownedBy: 'Stability AI',
-  repo: 'second-state/stable-diffusion-v1-5-GGUF',
-  quant: 'Q4_0',
-  sizeMb: 1494,
-  defaultFile: 'stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf',
+  id: 'realistic-vision-v6-q8-imagegen',
+  name: 'Realistic Vision V6 Q8',
+  ownedBy: 'SG161222',
+  repo: 'second-state/Realistic_Vision_V6.0_B1-GGUF',
+  quant: 'Q8_0',
+  sizeMb: 1684,
+  defaultFile: 'realisticVisionV60B1_v51HyperVAE-Q8_0.gguf',
   logo: require('../../assets/hugging-face.png'),
 };
 
@@ -423,8 +423,9 @@ export default function ImageGenDownloadingView({
       const files = (await treeRes.json()) as { path?: string; size?: number }[];
       const ggufs = files.filter((f) => f.path?.toLowerCase().endsWith('.gguf'));
       const picked =
-        ggufs.find((f) => /q4_0/i.test(f.path || '')) ||
-        ggufs.find((f) => /q4_k_m/i.test(f.path || '')) ||
+        ggufs.find((f) => /q8_0/i.test(f.path || '')) ||
+        ggufs.find((f) => /q5_1/i.test(f.path || '')) ||
+        ggufs.find((f) => /q4_k/i.test(f.path || '')) ||
         ggufs[0];
 
       if (!picked?.path) {

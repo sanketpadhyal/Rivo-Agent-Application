@@ -77,7 +77,7 @@ export default function ImageGeneratorPage({
         let mounted = true;
         Promise.all([
             AsyncStorage.getItem('@rivo_active_imagegen_download_model'),
-            NativeModules.RivoModelDownloader?.getDownloadState?.('sd-1.5-q4-imagegen'),
+            NativeModules.RivoModelDownloader?.getDownloadState?.('realistic-vision-v6-q8-imagegen'),
         ])
             .then(([rawActive, state]) => {
                 if (!mounted || !rawActive) return;
