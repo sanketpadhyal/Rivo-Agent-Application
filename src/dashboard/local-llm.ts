@@ -471,3 +471,68 @@ export async function generateChatTitle(
     return null;
   }
 }
+
+export function getContextStats(
+  modelId: string,
+  modelName: string,
+  mode: 'Instant' | 'Thinking',
+  history: ChatHistoryTurn[],
+): { usedTokens: number; maxTokens: number; percent: number } {
+  const lastUserTurn = history[history.length - 1]?.text ?? '';
+  const cfg = getModelRuntimeConfig(modelId, modelName, mode, lastUserTurn);
+  const usedTokens = history.reduce((sum, turn) => sum + estimateTokens(turn.text), 0);
+  const percent = Math.max(0, Math.min(100, Math.round((usedTokens / cfg.nCtx) * 100)));
+  return {
+    usedTokens,
+    maxTokens: cfg.nCtx,
+    percent,
+  };
+}
+
+export async function compactChatHistory(
+  history: ChatHistoryTurn[],
+): Promise<string | null> {
+  if (history.length < 4) return null;
+  const older = history.slice(0, -2);
+  const transcript = older
+    .map((m) => `${m.role === 'user' ? 'User' : 'AI'}: ${m.text.slice(0, 260)}`)
+    .join('\n');
+
+  if (cachedCtx && !activeCtx) {
+    try {
+      const res = await cachedCtx.completion({
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Summarize the key facts, decisions, and topics from this conversation in 2 to 3 concise sentences.',
+          },
+          {
+            role: 'user',
+            content: transcript,
+          },
+        ],
+        jinja: true,
+        n_predict: 120,
+        temperature: 0.3,
+        top_p: 0.9,
+        chat_template_kwargs: {
+          enable_thinking: false,
+        },
+        stop: ['</s>', '<|im_end|>', '<|eot_id|>', '<end_of_turn>'],
+      });
+      const summary = splitReasoningTags(res.content || res.text || '').content.trim();
+      if (summary.length > 10) {
+        return summary;
+      }
+    } catch {
+    }
+  }
+
+  const fallbackTopics = older
+    .filter((m) => m.role === 'user')
+    .slice(-4)
+    .map((m) => m.text.trim().slice(0, 80))
+    .join('; ');
+  return fallbackTopics ? `Earlier topics discussed: ${fallbackTopics}.` : null;
+}

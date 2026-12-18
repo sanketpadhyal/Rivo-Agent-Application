@@ -35,8 +35,10 @@ import type { LocalUserProfile } from '../setup-pages/user-profile';
 import VoiceModelDownload from '../setup-pages/voicemodelpage/voicemodel-download';
 import UniversalLoader from '../universal-loader';
 import {
+    compactChatHistory,
     generateChatTitle,
     generateLocalReply,
+    getContextStats,
     stopLocalGeneration,
     type GenerationPhase,
 } from './local-llm';
@@ -1240,6 +1242,8 @@ export default function ChatPage({
     const [drawerSearch, setDrawerSearch] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
     const [modelsOpen, setModelsOpen] = useState(false);
+    const [contextSheetOpen, setContextSheetOpen] = useState(false);
+    const [isCompacting, setIsCompacting] = useState(false);
     const [activeDownloader, setActiveDownloader] = useState<ModelSuiteType | null>(null);
     const [signingOut, setSigningOut] = useState(false);
     const [chatModels, setChatModels] = useState<SelectableChatModel[]>([]);
@@ -1722,6 +1726,47 @@ export default function ChatPage({
                 m.id.toLowerCase().includes(trimmedModelSearch),
         )
         : chatModels;
+
+    const contextStats = getContextStats(
+        activeChatModel?.id ?? 'qwen-3.5-0.8b',
+        activeChatModel?.name ?? 'Qwen 3.5 0.8B',
+        mode,
+        messages.map((m) => ({ role: m.role, text: m.text })),
+    );
+    const contextRingColor =
+        contextStats.percent >= 85
+            ? '#EF4444'
+            : contextStats.percent >= 65
+                ? '#F59E0B'
+                : '#0088FF';
+    const ringRadius = 11;
+    const ringCircumference = 2 * Math.PI * ringRadius;
+    const ringStrokeOffset =
+        ringCircumference * (1 - Math.max(0.03, contextStats.percent / 100));
+
+    const handleCompactContext = async () => {
+        if (isCompacting || isGenerating || messages.length < 4) return;
+        triggerHaptic('select');
+        setIsCompacting(true);
+        try {
+            const summary = await compactChatHistory(
+                messages.map((m) => ({ role: m.role, text: m.text })),
+            );
+            if (summary) {
+                const kept = messages.slice(-2);
+                const summaryMsg: ChatMessage = {
+                    id: `ctx-${Date.now()}`,
+                    role: 'assistant',
+                    text: `> [!NOTE] Context compacted\n${summary}`,
+                };
+                setMessages([summaryMsg, ...kept]);
+                triggerHaptic('done');
+            }
+        } finally {
+            setIsCompacting(false);
+            setContextSheetOpen(false);
+        }
+    };
 
     const handleSelectChatModel = async (id: string) => {
         triggerHaptic('select');
@@ -2308,6 +2353,40 @@ export default function ChatPage({
                             </TactilePillButton>
 
                             <View style={styles.composerRight}>
+                                <TactilePillButton
+                                    onPress={() => {
+                                        Keyboard.dismiss();
+                                        setContextSheetOpen(true);
+                                    }}
+                                    accessibilityLabel={`Context window ${contextStats.percent}% used`}
+                                    isDark={isDark}
+                                    radius={19}
+                                    style={[styles.circleAction, { borderColor: actionBorder }]}
+                                >
+                                    <Svg width={28} height={28} viewBox="0 0 28 28" accessible={false}>
+                                        <Circle
+                                            cx={14}
+                                            cy={14}
+                                            r={ringRadius}
+                                            fill="none"
+                                            stroke={isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.14)'}
+                                            strokeWidth={2.4}
+                                        />
+                                        <Circle
+                                            cx={14}
+                                            cy={14}
+                                            r={ringRadius}
+                                            fill="none"
+                                            stroke={contextRingColor}
+                                            strokeWidth={2.4}
+                                            strokeDasharray={`${ringCircumference} ${ringCircumference}`}
+                                            strokeDashoffset={ringStrokeOffset}
+                                            strokeLinecap="round"
+                                            transform="rotate(-90 14 14)"
+                                        />
+                                    </Svg>
+                                </TactilePillButton>
+
                                 <TactilePillButton
                                     onPress={() =>
                                         setMode((prev) => (prev === 'Instant' ? 'Thinking' : 'Instant'))
@@ -3071,6 +3150,92 @@ export default function ChatPage({
                             </TactilePillButton>
                         </View>
                     ) : null}
+                </View>
+            </BottomSheet>
+
+            <BottomSheet
+                visible={contextSheetOpen}
+                onClose={() => setContextSheetOpen(false)}
+                header={
+                    <Text style={[styles.sheetTitle, { color: textPrimary }]}>
+                        Context Window
+                    </Text>
+                }
+            >
+                <View style={styles.ctxSheetContent}>
+                    <View style={styles.ctxStatRow}>
+                        <Text style={[styles.ctxStatLabel, { color: textPrimary }]}>
+                            {activeChatModel?.name || 'Qwen 3.5 0.8B'} · {mode}
+                        </Text>
+                        <Text style={[styles.ctxStatPercent, { color: contextRingColor }]}>
+                            {contextStats.percent}% used
+                        </Text>
+                    </View>
+
+                    <View
+                        style={[
+                            styles.ctxBarTrack,
+                            {
+                                backgroundColor: isDark
+                                    ? 'rgba(255, 255, 255, 0.1)'
+                                    : 'rgba(15, 23, 42, 0.08)',
+                            },
+                        ]}
+                    >
+                        <View
+                            style={[
+                                styles.ctxBarFill,
+                                {
+                                    width: `${Math.max(2, contextStats.percent)}%`,
+                                    backgroundColor: contextRingColor,
+                                },
+                            ]}
+                        />
+                    </View>
+
+                    <Text style={[styles.ctxHintText, { color: mutedColor }]}>
+                        {contextStats.usedTokens.toLocaleString()} / {contextStats.maxTokens.toLocaleString()} estimated tokens in active conversation memory. Compacting summarizes older messages so Rivo keeps key facts with a smaller context window.
+                    </Text>
+
+                    <TactilePillButton
+                        onPress={handleCompactContext}
+                        disabled={isCompacting || isGenerating || messages.length < 4}
+                        accessibilityLabel="Compact context"
+                        isDark={isDark}
+                        radius={22}
+                        fullWidth
+                        style={[
+                            styles.ctxCompactBtn,
+                            {
+                                backgroundColor:
+                                    messages.length >= 4 && !isCompacting && !isGenerating
+                                        ? accentBlue
+                                        : isDark
+                                            ? '#242528'
+                                            : '#E5E7EB',
+                            },
+                        ]}
+                    >
+                        {isCompacting ? (
+                            <UniversalLoader size="mini" color="#FFFFFF" />
+                        ) : (
+                            <Text
+                                style={[
+                                    styles.ctxCompactText,
+                                    {
+                                        color:
+                                            messages.length >= 4 && !isGenerating
+                                                ? '#FFFFFF'
+                                                : mutedColor,
+                                    },
+                                ]}
+                            >
+                                {messages.length < 4
+                                    ? 'Context is fresh'
+                                    : 'Compact Context'}
+                            </Text>
+                        )}
+                    </TactilePillButton>
                 </View>
             </BottomSheet>
 
@@ -3864,6 +4029,44 @@ const styles = StyleSheet.create({
         left: 0,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    ctxSheetContent: {
+        gap: 14,
+        paddingBottom: 10,
+    },
+    ctxStatRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    ctxStatLabel: {
+        fontSize: 15,
+        fontWeight: '600',
+    },
+    ctxStatPercent: {
+        fontSize: 14,
+        fontWeight: '600',
+    },
+    ctxBarTrack: {
+        height: 8,
+        borderRadius: 4,
+        overflow: 'hidden',
+    },
+    ctxBarFill: {
+        height: '100%',
+        borderRadius: 4,
+    },
+    ctxHintText: {
+        fontSize: 13.5,
+        lineHeight: 19,
+    },
+    ctxCompactBtn: {
+        height: 46,
+        marginTop: 4,
+    },
+    ctxCompactText: {
+        fontSize: 15.5,
+        fontWeight: '600',
     },
     sheetContent: {
         gap: 18,
