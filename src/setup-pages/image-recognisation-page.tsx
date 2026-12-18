@@ -220,6 +220,7 @@ export default function ImageRecognisationPage({
                             style={styles.doneButton}
                         >
                             <Text
+                                numberOfLines={1}
                                 style={[
                                     styles.doneText,
                                     isDark && styles.doneTextDark,
@@ -421,7 +422,7 @@ const styles = StyleSheet.create({
         height: 36,
     },
     topRightWrap: {
-        minWidth: 56,
+        minWidth: 72,
         height: 36,
         alignItems: 'flex-end',
         justifyContent: 'center',

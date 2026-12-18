@@ -15,6 +15,7 @@ import {
   useColorScheme,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
@@ -100,6 +101,7 @@ export default function VisionModelDownloadingView({
   onContinue,
 }: VisionModelDownloadingViewProps) {
   const isDark = useColorScheme() === 'dark';
+  const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [isEntering, setIsEntering] = useState(false);
   const [stage, setStage] = useState<DownloadStage>('idle');
@@ -554,6 +556,8 @@ export default function VisionModelDownloadingView({
         {
           width,
           height,
+          paddingTop: insets.top + 72,
+          paddingBottom: Math.max(24, insets.bottom + 20),
           opacity: enterAnim,
           transform: [{ translateY }],
         },
@@ -970,9 +974,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-    paddingTop: 108,
     paddingHorizontal: 20,
-    paddingBottom: 24,
   },
   inner: {
     flex: 1,
