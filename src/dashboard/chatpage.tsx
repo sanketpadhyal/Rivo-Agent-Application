@@ -4999,31 +4999,6 @@ export default function ChatPage({
                     <View style={styles.drawerFooterActions}>
                         <View style={!isDark ? styles.headerShadowWrap : undefined}>
                             <TactilePillButton
-                                onPress={() => animateDrawer(false)}
-                                accessibilityLabel="Notifications"
-                                isDark={isDark}
-                                radius={22}
-                                style={[
-                                    styles.drawerCircleBtn,
-                                    { backgroundColor: isDark ? drawerSurface : '#FFFFFF' },
-                                ]}
-                            >
-                                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                    <Path
-                                        d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.75}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                </Svg>
-                                <View style={[styles.drawerBellDot, { backgroundColor: accentBlue }]} />
-                            </TactilePillButton>
-                        </View>
-
-                        <View style={!isDark ? styles.headerShadowWrap : undefined}>
-                            <TactilePillButton
                                 onPress={() => {
                                     animateDrawer(false);
                                     setAccountOpen(true);
@@ -5639,14 +5614,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-    },
-    drawerBellDot: {
-        position: 'absolute',
-        top: 8,
-        right: 9,
-        width: 8,
-        height: 8,
-        borderRadius: 4,
     },
     enterWrap: {
         flex: 1,
