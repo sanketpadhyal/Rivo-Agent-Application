@@ -168,6 +168,7 @@ export function MediaLibrarySheet({
     const backdropOpacity = useRef(new Animated.Value(0)).current;
     const translateY = useRef(new Animated.Value(SHEET_SCREEN_HEIGHT)).current;
     const sheetScale = useRef(new Animated.Value(0.96)).current;
+    const addBtnAnim = useRef(new Animated.Value(0)).current;
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
 
@@ -326,6 +327,17 @@ export function MediaLibrarySheet({
     const divider = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
     const accent = '#0088FF';
     const addCount = selectedIds.length;
+
+    useEffect(() => {
+        Animated.timing(addBtnAnim, {
+            toValue: addCount > 0 ? 1 : 0,
+            duration: addCount > 0 ? 260 : 190,
+            easing: addCount > 0
+                ? Easing.bezier(0.22, 1, 0.36, 1)
+                : Easing.bezier(0.4, 0, 0.2, 1),
+            useNativeDriver: false,
+        }).start();
+    }, [addCount, addBtnAnim]);
 
     const renderThumbCard = (item: MediaAttachment, size: number) => {
         const picked = selectedIds.includes(item.id);
@@ -506,17 +518,61 @@ export function MediaLibrarySheet({
                             </Pressable>
                         </View>
 
-                        {addCount > 0 ? (
+                        <Animated.View
+                            pointerEvents={addCount > 0 ? 'auto' : 'none'}
+                            style={{
+                                height: addBtnAnim.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [0, 50],
+                                }),
+                                opacity: addBtnAnim.interpolate({
+                                    inputRange: [0, 0.25, 1],
+                                    outputRange: [0, 0.55, 1],
+                                }),
+                                marginTop: addBtnAnim.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [-16, 0],
+                                }),
+                                transform: [
+                                    {
+                                        scale: addBtnAnim.interpolate({
+                                            inputRange: [0, 1],
+                                            outputRange: [0.92, 1],
+                                        }),
+                                    },
+                                    {
+                                        translateY: addBtnAnim.interpolate({
+                                            inputRange: [0, 1],
+                                            outputRange: [10, 0],
+                                        }),
+                                    },
+                                ],
+                                overflow: 'hidden',
+                            }}
+                        >
                             <Pressable
                                 onPress={handleAddSelected}
+                                disabled={addCount === 0}
                                 android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
                                 style={styles.addBtn}
                             >
                                 <Text style={styles.addBtnText}>
-                                    {`Add ${addCount} ${addCount === 1 ? 'item' : 'items'}`}
+                                    {`Add ${Math.max(1, addCount)} ${addCount === 1 ? 'item' : 'items'}`}
                                 </Text>
+                                <Animated.View
+                                    pointerEvents="none"
+                                    style={[
+                                        styles.addBtnBlurVeil,
+                                        {
+                                            opacity: addBtnAnim.interpolate({
+                                                inputRange: [0, 0.6, 1],
+                                                outputRange: [0.55, 0.18, 0],
+                                            }),
+                                        },
+                                    ]}
+                                />
                             </Pressable>
-                        ) : null}
+                        </Animated.View>
                     </Animated.View>
                 </Animated.View>
             </Modal>
@@ -811,6 +867,14 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 16,
         fontWeight: '600',
+    },
+    addBtnBlurVeil: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        backgroundColor: '#FFFFFF',
     },
     fullGridSheet: {
         position: 'absolute',
