@@ -435,7 +435,7 @@ export async function generateChatTitle(
         {
           role: 'system',
           content:
-            'Write a short 2 to 4 word topic title summarizing this chat. Reply with only the title, no quotes, no punctuation.',
+            'Summarize what you are helping the user do in 2 to 4 words as a short topic label (for example: "Building C++ Calculator", "Explaining TCP vs UDP", "Planning Exam Study", "Casual Check-In"). Do not repeat the user command. Reply with only the label.',
         },
         {
           role: 'user',
