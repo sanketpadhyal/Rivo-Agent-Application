@@ -10,7 +10,6 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import BottomSheet from '../components/bottom-sheet';
 import { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
 import { VOICE_MODELS } from '../setup-pages/voicemodelpage/voicemodel-download';
@@ -110,30 +109,23 @@ const SUITE_META: Record<ModelSuiteType, { label: string; accent: string }> = {
   imagegen: { label: 'Image Gen', accent: '#6366F1' },
 };
 
-const DOWNLOAD_OPTIONS: { suite: ModelSuiteType; title: string; subtitle: string; iconPath: string }[] = [
+const DOWNLOAD_OPTIONS: {
+  suite: ModelSuiteType;
+  title: string;
+  subtitle: string;
+  icon: ImageSourcePropType;
+}[] = [
   {
     suite: 'chat',
     title: 'Chat',
     subtitle: 'LLMs & reasoning',
-    iconPath: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
-  },
-  {
-    suite: 'vision',
-    title: 'Vision',
-    subtitle: 'Image understanding',
-    iconPath: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+    icon: require('../assets/setup-icons/chat-model.png'),
   },
   {
     suite: 'voice',
     title: 'Voice',
     subtitle: 'Talk-back TTS',
-    iconPath: 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8',
-  },
-  {
-    suite: 'imagegen',
-    title: 'Image Gen',
-    subtitle: 'Create visuals',
-    iconPath: 'M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z',
+    icon: require('../assets/setup-icons/voice-model.png'),
   },
 ];
 
@@ -469,48 +461,39 @@ export default function ModelsSheet({
             Download New Model
           </Text>
           <View style={styles.downloadGrid}>
-            {DOWNLOAD_OPTIONS.map((opt) => {
-              const accent = SUITE_META[opt.suite].accent;
-              return (
-                <Pressable
-                  key={opt.suite}
-                  onPress={() => {
-                    onClose();
-                    onOpenDownloader(opt.suite);
-                  }}
-                  android_ripple={{
-                    color: isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(15,23,42,0.06)',
-                  }}
-                  style={[styles.downloadCard, { backgroundColor: cardBg }]}
-                >
-                  <View style={[styles.downloadIconTile, { backgroundColor: accent }]}>
-                    <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
-                      <Path
-                        d={opt.iconPath}
-                        fill="none"
-                        stroke="#FFFFFF"
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </Svg>
-                  </View>
-                  <View style={styles.downloadTextWrap}>
-                    <Text style={[styles.downloadCardTitle, { color: textPrimary }]}>
-                      {opt.title}
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.downloadCardSub, { color: mutedColor }]}
-                    >
-                      {opt.subtitle}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+            {DOWNLOAD_OPTIONS.map((opt) => (
+              <Pressable
+                key={opt.suite}
+                onPress={() => {
+                  onClose();
+                  onOpenDownloader(opt.suite);
+                }}
+                android_ripple={{
+                  color: isDark
+                    ? 'rgba(255,255,255,0.08)'
+                    : 'rgba(15,23,42,0.06)',
+                }}
+                style={[styles.downloadCard, { backgroundColor: cardBg }]}
+              >
+                <Image
+                  source={opt.icon}
+                  accessibilityElementsHidden
+                  style={styles.downloadIconImage}
+                  resizeMode="contain"
+                />
+                <View style={styles.downloadTextWrap}>
+                  <Text style={[styles.downloadCardTitle, { color: textPrimary }]}>
+                    {opt.title}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.downloadCardSub, { color: mutedColor }]}
+                  >
+                    {opt.subtitle}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
           </View>
         </View>
       </ScrollView>
@@ -656,12 +639,10 @@ const styles = StyleSheet.create({
     gap: 10,
     overflow: 'hidden',
   },
-  downloadIconTile: {
-    width: 32,
-    height: 32,
+  downloadIconImage: {
+    width: 34,
+    height: 34,
     borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   downloadTextWrap: {
     flex: 1,
