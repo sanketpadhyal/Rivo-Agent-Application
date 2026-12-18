@@ -51,6 +51,12 @@ import {
     IMAGEGEN_DEFAULT_STEPS,
     isImageGenQuery,
 } from './local-imagegen';
+import SettingsPage, {
+    ACCENT_OPTIONS,
+    APP_SETTINGS_KEY,
+    DEFAULT_APP_SETTINGS,
+    type AppSettings,
+} from './settings-page';
 import {
     compactChatHistory,
     generateChatTitle,
@@ -2831,7 +2837,14 @@ export default function ChatPage({
     onSignOut,
 }: ChatPageProps) {
     const insets = useSafeAreaInsets();
-    const isDark = useColorScheme() === 'dark';
+    const systemIsDark = useColorScheme() === 'dark';
+    const [appSettings, setAppSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
+    const isDark =
+        appSettings.appearance === 'dark'
+            ? true
+            : appSettings.appearance === 'light'
+                ? false
+                : systemIsDark;
 
     const [input, setInput] = useState('');
     const [mode, setMode] = useState<ChatMode>('Instant');
@@ -2852,6 +2865,17 @@ export default function ChatPage({
     const [renameTarget, setRenameTarget] = useState<SavedChatSession | null>(null);
     const [renameDraft, setRenameDraft] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
+    const [settingsOpen, setSettingsOpen] = useState(false);
+
+    useEffect(() => {
+        AsyncStorage.getItem(APP_SETTINGS_KEY)
+            .then((raw) => {
+                if (!raw) return;
+                const parsed = JSON.parse(raw) as Partial<AppSettings>;
+                setAppSettings((prev) => ({ ...prev, ...parsed }));
+            })
+            .catch(() => { });
+    }, []);
 
     const openChatMenu = useCallback(
         (id: string) => {
@@ -3972,7 +3996,8 @@ export default function ChatPage({
     const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.12)';
     const textPrimary = isDark ? '#FFFFFF' : '#000000';
     const mutedColor = isDark ? '#8E9299' : '#71767B';
-    const accentBlue = '#0088FF';
+    const accentBlue =
+        (ACCENT_OPTIONS.find((a) => a.id === appSettings.accentId) || ACCENT_OPTIONS[0]).color;
 
     return (
         <View
@@ -5204,7 +5229,7 @@ export default function ChatPage({
                     <Pressable
                         onPress={() => {
                             animateDrawer(false);
-                            setAccountOpen(true);
+                            setSettingsOpen(true);
                         }}
                         android_ripple={{
                             color: isDark
@@ -5235,7 +5260,7 @@ export default function ChatPage({
                             <TactilePillButton
                                 onPress={() => {
                                     animateDrawer(false);
-                                    setAccountOpen(true);
+                                    setSettingsOpen(true);
                                 }}
                                 accessibilityLabel="Settings"
                                 isDark={isDark}
@@ -5592,6 +5617,28 @@ export default function ChatPage({
                     </Pressable>
                 </View>
             </BottomSheet>
+
+            <SettingsPage
+                visible={settingsOpen}
+                onClose={() => setSettingsOpen(false)}
+                displayName={displayName}
+                photoUrl={photoUrl}
+                email={user?.email ?? null}
+                profile={profile}
+                settings={appSettings}
+                onChangeSettings={setAppSettings}
+                onClearChats={() => {
+                    setSavedChats([]);
+                    setActiveChatId(null);
+                    setMessages([]);
+                    AsyncStorage.removeItem(SAVED_CHATS_KEY).catch(() => { });
+                }}
+                onClearMediaCache={() => {
+                    setRecentMedia([]);
+                    AsyncStorage.removeItem('@rivo_recent_media_v1').catch(() => { });
+                }}
+                onSignOut={onSignOut}
+            />
 
             <BottomSheet
                 visible={contextSheetOpen}
