@@ -504,11 +504,11 @@ export default function ChatPage({
     });
     const drawerTranslateX = drawerAnim.interpolate({
         inputRange: [0, 1],
-        outputRange: [-drawerWidth, 0],
+        outputRange: [-Math.round(drawerWidth * 0.28), 0],
     });
     const drawerDimOpacity = drawerAnim.interpolate({
         inputRange: [0, 1],
-        outputRange: [0, 0.32],
+        outputRange: [0, 0.14],
     });
 
     const drawerChatTitles = messages.length > 0
@@ -1590,6 +1590,12 @@ const styles = StyleSheet.create({
   },
   mainContentWrap: {
     flex: 1,
+    zIndex: 10,
+    shadowColor: '#000000',
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: -4, height: 0 },
+    elevation: 14,
   },
   drawerDimOverlay: {
     position: 'absolute',
@@ -1598,7 +1604,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     backgroundColor: '#000000',
-    zIndex: 25,
+    zIndex: 15,
   },
   drawerDimTap: {
     flex: 1,
@@ -1608,7 +1614,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     left: 0,
-    zIndex: 30,
+    zIndex: 1,
   },
   drawerTopRow: {
     flexDirection: 'row',
