@@ -173,7 +173,7 @@ function renderInlineMarkdown(
     isDark: boolean,
     keyPrefix: string,
 ) {
-    const tokens = line.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\\\([^)]+\\\)|\$[^$\n]+\$|\*[^*]+\*)/g);
+    const tokens = line.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\\\([\s\S]*?\\\)|\$[^$\n]+\$|\*[^*]+\*)/g);
     return tokens.map((tok, i) => {
         if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
             return (
@@ -562,6 +562,13 @@ function prettifyLatex(input: string): string {
         .replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1')
         .replace(/\\left|\\right/g, '')
         .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
+        .replace(/\\log\b/g, 'log')
+        .replace(/\\ln\b/g, 'ln')
+        .replace(/\\sin\b/g, 'sin')
+        .replace(/\\cos\b/g, 'cos')
+        .replace(/\\tan\b/g, 'tan')
+        .replace(/\^2\b/g, '²')
+        .replace(/\^3\b/g, '³')
         .replace(/\\times/g, '×')
         .replace(/\\cdot/g, '·')
         .replace(/\\div/g, '÷')
@@ -1847,6 +1854,11 @@ export default function ChatPage({
             );
             setIsGenerating(false);
             triggerHaptic('done');
+            if (!userScrolledUpRef.current) {
+                setTimeout(() => {
+                    scrollRef.current?.scrollToEnd({ animated: true });
+                }, 90);
+            }
             const titleHistory = [
                 ...nextHistory,
                 { role: 'assistant' as const, text: finalReplyText },
@@ -1887,6 +1899,11 @@ export default function ChatPage({
         } finally {
             setIsGenerating(false);
             triggerHaptic('done');
+            if (!userScrolledUpRef.current) {
+                setTimeout(() => {
+                    scrollRef.current?.scrollToEnd({ animated: true });
+                }, 90);
+            }
         }
     };
 
@@ -2291,7 +2308,7 @@ export default function ChatPage({
                             styles.messageListContent,
                             {
                                 paddingTop: insets.top + 82,
-                                paddingBottom: insets.bottom + 188 + keyboardOverlap,
+                                paddingBottom: insets.bottom + 206 + keyboardOverlap,
                             },
                         ]}
                         showsVerticalScrollIndicator={false}
