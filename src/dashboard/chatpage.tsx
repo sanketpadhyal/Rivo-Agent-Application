@@ -68,6 +68,7 @@ interface ChatMessage {
 }
 
 const RIVO_LOGO = require('../assets/rivo.png');
+const RIVO_THINKING_LOGO = require('../assets/rivo-thinking.png');
 
 function formatTime12h(timestamp: number): string {
     const d = new Date(timestamp);
@@ -1149,13 +1150,47 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     const showShimmer = Boolean(
         msg.streaming && (!msg.text || msg.phase === 'loading' || msg.phase === 'processing' || msg.phase === 'thinking'),
     );
+    const thinkPulse = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        if (!showShimmer) {
+            thinkPulse.setValue(0);
+            return undefined;
+        }
+        const loop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(thinkPulse, {
+                    toValue: 1,
+                    duration: 750,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(thinkPulse, {
+                    toValue: 0,
+                    duration: 750,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+            ]),
+        );
+        loop.start();
+        return () => loop.stop();
+    }, [showShimmer, thinkPulse]);
+
+    const thinkScale = thinkPulse.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 1.09],
+    });
 
     return (
         <View style={styles.assistantRow}>
             <View style={styles.assistantHeader}>
-                <Image
-                    source={RIVO_LOGO}
-                    style={styles.assistantLogo}
+                <Animated.Image
+                    source={showShimmer ? RIVO_THINKING_LOGO : RIVO_LOGO}
+                    style={[
+                        showShimmer ? styles.assistantLogoThinking : styles.assistantLogo,
+                        showShimmer && { transform: [{ scale: thinkScale }] },
+                    ]}
                     resizeMode="contain"
                 />
                 {showShimmer ? (
@@ -4052,9 +4087,14 @@ const styles = StyleSheet.create({
         gap: 9,
     },
     assistantLogo: {
-        width: 34,
-        height: 34,
-        marginLeft: -4,
+        width: 38,
+        height: 38,
+        marginLeft: -5,
+    },
+    assistantLogoThinking: {
+        width: 44,
+        height: 44,
+        marginLeft: -6,
     },
     shimmerText: {
         fontSize: 14,
