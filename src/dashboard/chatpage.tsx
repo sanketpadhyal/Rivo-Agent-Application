@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Animated,
     AppState,
@@ -21,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import type { User } from '@react-native-firebase/auth';
 import BottomSheet from '../components/bottom-sheet';
-import ChatModelDownload from '../setup-pages/chatmodelpage/chatmodel-download';
+import ChatModelDownload, { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
 import ImageGenDownloadingView from '../setup-pages/imagegeneratorpage/image-gen-downloading-view';
 import VisionModelDownloadingView from '../setup-pages/imagerecognisationpage/vision-model-downloading-view';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
@@ -43,6 +44,16 @@ interface ChatMessage {
 }
 
 type ChatMode = 'Instant' | 'Thinking';
+
+interface SelectableChatModel {
+    id: string;
+    name: string;
+    params?: string;
+}
+
+const CHAT_STORAGE_KEY = 'rivo_downloaded_chat_models_v2';
+const CHAT_ACTIVE_KEY = 'rivo_selected_chat_model';
+const CHAT_CUSTOM_KEY = '@rivo_imported_chat_models_v1';
 
 function TactilePillButton({
   onPress,
@@ -144,6 +155,10 @@ export default function ChatPage({
     const [modelsOpen, setModelsOpen] = useState(false);
     const [activeDownloader, setActiveDownloader] = useState<ModelSuiteType | null>(null);
     const [signingOut, setSigningOut] = useState(false);
+    const [chatModels, setChatModels] = useState<SelectableChatModel[]>([]);
+    const [activeChatModelId, setActiveChatModelId] = useState<string | null>(null);
+    const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
+    const [modelSearch, setModelSearch] = useState('');
 
     const containerRef = useRef<View>(null);
     const scrollRef = useRef<ScrollView>(null);
@@ -153,18 +168,85 @@ export default function ChatPage({
     const closeDownloadingRef = useRef<(() => void) | null>(null);
     const logoFloat = useRef(new Animated.Value(0)).current;
     const sendMorph = useRef(new Animated.Value(0)).current;
+    const dropdownAnim = useRef(new Animated.Value(0)).current;
+
+    const loadChatModels = useCallback(async () => {
+        try {
+            const [idsRaw, activeRaw, customRaw] = await Promise.all([
+                AsyncStorage.getItem(CHAT_STORAGE_KEY),
+                AsyncStorage.getItem(CHAT_ACTIVE_KEY),
+                AsyncStorage.getItem(CHAT_CUSTOM_KEY),
+            ]);
+            let ids: string[] = [];
+            if (idsRaw) {
+                try {
+                    const parsed = JSON.parse(idsRaw);
+                    if (Array.isArray(parsed)) {
+                        ids = parsed.filter((x): x is string => typeof x === 'string');
+                    }
+                } catch {
+                    ids = [];
+                }
+            }
+            let customs: Array<{ id: string; name?: string; params?: string }> = [];
+            if (customRaw) {
+                try {
+                    const parsed = JSON.parse(customRaw);
+                    if (Array.isArray(parsed)) {
+                        customs = parsed;
+                    }
+                } catch {
+                    customs = [];
+                }
+            }
+            const list: SelectableChatModel[] = ids.map((id) => {
+                const known = CHAT_MODELS.find((m) => m.id === id);
+                const custom = customs.find((c) => c.id === id);
+                return {
+                    id,
+                    name: known?.name || custom?.name || id,
+                    params: known?.params || custom?.params,
+                };
+            });
+            setChatModels(list);
+            setActiveChatModelId(activeRaw && ids.includes(activeRaw) ? activeRaw : list[0]?.id ?? null);
+        } catch {
+        }
+    }, []);
 
     useEffect(() => {
-        modalOpenRef.current = menuOpen || modelsOpen || activeDownloader !== null;
-    }, [menuOpen, modelsOpen, activeDownloader]);
+        loadChatModels();
+    }, [loadChatModels, isActive, modelsOpen, activeDownloader]);
 
     useEffect(() => {
-        if (!isActive || menuOpen || modelsOpen || activeDownloader !== null) return undefined;
+        modalOpenRef.current = menuOpen || modelsOpen || modelDropdownOpen || activeDownloader !== null;
+    }, [menuOpen, modelsOpen, modelDropdownOpen, activeDownloader]);
+
+    useEffect(() => {
+        if (!isActive || menuOpen || modelsOpen || modelDropdownOpen || activeDownloader !== null) return undefined;
         const timer = setTimeout(() => {
             inputRef.current?.focus();
         }, 280);
         return () => clearTimeout(timer);
-    }, [isActive, menuOpen, modelsOpen, activeDownloader]);
+    }, [isActive, menuOpen, modelsOpen, modelDropdownOpen, activeDownloader]);
+
+    useEffect(() => {
+        if (!modelDropdownOpen) return undefined;
+        setModelSearch('');
+        dropdownAnim.setValue(0);
+        Animated.timing(dropdownAnim, {
+            toValue: 1,
+            duration: 180,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+        }).start();
+        if (Platform.OS !== 'android') return undefined;
+        const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+            setModelDropdownOpen(false);
+            return true;
+        });
+        return () => sub.remove();
+    }, [modelDropdownOpen, dropdownAnim]);
 
     useEffect(() => {
         const sub = AppState.addEventListener('change', (nextState) => {
@@ -309,6 +391,34 @@ export default function ChatPage({
         }
     };
 
+    const activeChatModel = chatModels.find((m) => m.id === activeChatModelId) ?? chatModels[0] ?? null;
+    const trimmedModelSearch = modelSearch.trim().toLowerCase();
+    const filteredChatModels = trimmedModelSearch
+        ? chatModels.filter(
+            (m) =>
+                m.name.toLowerCase().includes(trimmedModelSearch) ||
+                m.id.toLowerCase().includes(trimmedModelSearch),
+        )
+        : chatModels;
+
+    const handleSelectChatModel = async (id: string) => {
+        setActiveChatModelId(id);
+        setModelDropdownOpen(false);
+        try {
+            await AsyncStorage.setItem(CHAT_ACTIVE_KEY, id);
+        } catch {
+        }
+    };
+
+    const dropdownScale = dropdownAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.94, 1],
+    });
+    const dropdownTranslateY = dropdownAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-8, 0],
+    });
+
     const bg = isDark ? '#0F1012' : '#FFFFFF';
     const headerSurface = isDark ? '#222326' : '#FFFFFF';
     const composerBg = isDark ? '#242528' : '#FFFFFF';
@@ -361,35 +471,76 @@ export default function ChatPage({
                         </Text>
                     </View>
 
-                    <View style={!isDark ? styles.headerShadowWrap : undefined}>
-                        <TactilePillButton
-                            onPress={() => {
-                                Keyboard.dismiss();
-                                setModelsOpen(true);
-                            }}
-                            accessibilityLabel="Models"
-                            isDark={isDark}
-                            radius={22}
-                            horizontalPadding={16}
-                            style={[
-                                styles.modelsPill,
-                                { backgroundColor: headerSurface },
-                            ]}
-                        >
-                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
-                                <Path
-                                    d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"
-                                    fill="none"
-                                    stroke={textPrimary}
-                                    strokeWidth={1.75}
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                />
-                            </Svg>
-                            <Text style={[styles.modelsPillText, { color: textPrimary }]}>
-                                Models
-                            </Text>
-                        </TactilePillButton>
+                    <View style={styles.headerRight}>
+                        <View style={!isDark ? styles.headerShadowWrap : undefined}>
+                            <TactilePillButton
+                                onPress={() => {
+                                    Keyboard.dismiss();
+                                    setModelDropdownOpen((prev) => !prev);
+                                }}
+                                accessibilityLabel="Select model"
+                                isDark={isDark}
+                                radius={22}
+                                horizontalPadding={14}
+                                style={[
+                                    styles.modelSelectPill,
+                                    { backgroundColor: headerSurface },
+                                ]}
+                            >
+                                <Text
+                                    numberOfLines={1}
+                                    style={[styles.modelSelectPillText, { color: textPrimary }]}
+                                >
+                                    {activeChatModel ? activeChatModel.name : 'Select model'}
+                                </Text>
+                                <Svg
+                                    width={15}
+                                    height={15}
+                                    viewBox="0 0 24 24"
+                                    accessible={false}
+                                    style={{
+                                        transform: [{ rotate: modelDropdownOpen ? '180deg' : '0deg' }],
+                                    }}
+                                >
+                                    <Path
+                                        d="M6 9l6 6 6-6"
+                                        fill="none"
+                                        stroke={mutedColor}
+                                        strokeWidth={2}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </TactilePillButton>
+                        </View>
+
+                        <View style={!isDark ? styles.headerShadowWrap : undefined}>
+                            <TactilePillButton
+                                onPress={() => {
+                                    Keyboard.dismiss();
+                                    setModelDropdownOpen(false);
+                                    setModelsOpen(true);
+                                }}
+                                accessibilityLabel="Models"
+                                isDark={isDark}
+                                radius={22}
+                                style={[
+                                    styles.menuBtn,
+                                    { backgroundColor: headerSurface },
+                                ]}
+                            >
+                                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </TactilePillButton>
+                        </View>
                     </View>
                 </View>
 
@@ -583,6 +734,160 @@ export default function ChatPage({
                         </View>
                     </View>
                 </View>
+
+            {modelDropdownOpen ? (
+                <View style={styles.modelDropdownOverlay} pointerEvents="box-none">
+                    <Pressable
+                        style={styles.modelDropdownBackdrop}
+                        onPress={() => setModelDropdownOpen(false)}
+                    />
+                    <Animated.View
+                        style={[
+                            styles.modelDropdownCard,
+                            {
+                                top: insets.top + 60,
+                                right: insets.right + 16,
+                                backgroundColor: isDark ? '#242528' : '#FFFFFF',
+                                borderColor: isDark
+                                    ? 'rgba(255, 255, 255, 0.1)'
+                                    : 'rgba(15, 23, 42, 0.1)',
+                                opacity: dropdownAnim,
+                                transform: [
+                                    { translateY: dropdownTranslateY },
+                                    { scale: dropdownScale },
+                                ],
+                            },
+                        ]}
+                    >
+                        <View
+                            style={[
+                                styles.modelSearchWrap,
+                                {
+                                    borderBottomColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.08)'
+                                        : 'rgba(15, 23, 42, 0.08)',
+                                },
+                            ]}
+                        >
+                            <TextInput
+                                value={modelSearch}
+                                onChangeText={setModelSearch}
+                                placeholder="Find model..."
+                                placeholderTextColor={mutedColor}
+                                selectionColor={accentBlue}
+                                style={[styles.modelSearchInput, { color: textPrimary }]}
+                            />
+                        </View>
+
+                        <ScrollView
+                            style={styles.modelDropdownList}
+                            keyboardShouldPersistTaps="handled"
+                            showsVerticalScrollIndicator={false}
+                        >
+                            {filteredChatModels.length === 0 ? (
+                                <View style={styles.modelEmptyRow}>
+                                    <Text style={[styles.modelEmptyText, { color: mutedColor }]}>
+                                        {chatModels.length === 0
+                                            ? 'No chat models downloaded'
+                                            : 'No matching models'}
+                                    </Text>
+                                </View>
+                            ) : (
+                                filteredChatModels.map((m) => {
+                                    const selected = m.id === activeChatModel?.id;
+                                    return (
+                                        <Pressable
+                                            key={m.id}
+                                            onPress={() => handleSelectChatModel(m.id)}
+                                            android_ripple={{
+                                                color: isDark
+                                                    ? 'rgba(255, 255, 255, 0.07)'
+                                                    : 'rgba(15, 23, 42, 0.05)',
+                                            }}
+                                            style={[
+                                                styles.modelOptionRow,
+                                                selected && {
+                                                    backgroundColor: isDark
+                                                        ? 'rgba(255, 255, 255, 0.06)'
+                                                        : 'rgba(15, 23, 42, 0.04)',
+                                                },
+                                            ]}
+                                        >
+                                            <Text
+                                                numberOfLines={1}
+                                                style={[
+                                                    styles.modelOptionText,
+                                                    { color: textPrimary },
+                                                ]}
+                                            >
+                                                {m.name}
+                                            </Text>
+                                            {selected ? (
+                                                <Svg
+                                                    width={16}
+                                                    height={16}
+                                                    viewBox="0 0 24 24"
+                                                    accessible={false}
+                                                >
+                                                    <Path
+                                                        d="M5 13l4 4L19 7"
+                                                        fill="none"
+                                                        stroke={accentBlue}
+                                                        strokeWidth={2.2}
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                    />
+                                                </Svg>
+                                            ) : m.params ? (
+                                                <Text
+                                                    style={[
+                                                        styles.modelOptionParams,
+                                                        { color: mutedColor },
+                                                    ]}
+                                                >
+                                                    {m.params}
+                                                </Text>
+                                            ) : null}
+                                        </Pressable>
+                                    );
+                                })
+                            )}
+                        </ScrollView>
+
+                        <Pressable
+                            onPress={() => {
+                                setModelDropdownOpen(false);
+                                setModelsOpen(true);
+                            }}
+                            android_ripple={{
+                                color: isDark
+                                    ? 'rgba(255, 255, 255, 0.07)'
+                                    : 'rgba(15, 23, 42, 0.05)',
+                            }}
+                            style={[
+                                styles.modelManageRow,
+                                {
+                                    borderTopColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.08)'
+                                        : 'rgba(15, 23, 42, 0.08)',
+                                },
+                            ]}
+                        >
+                            <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M12 5v14M5 12h14"
+                                    stroke={accentBlue}
+                                    strokeWidth={2}
+                                    strokeLinecap="round"
+                                />
+                            </Svg>
+                            <Text style={[styles.modelManageText, { color: accentBlue }]}>
+                                Download & Manage Models
+                            </Text>
+                        </Pressable>
+                    </Animated.View>
+                </View>
+            ) : null}
 
             <BottomSheet
                 visible={menuOpen}
@@ -792,6 +1097,95 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '400',
     letterSpacing: -0.3,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  modelSelectPill: {
+    height: 44,
+    maxWidth: 168,
+  },
+  modelSelectPillText: {
+    fontSize: 14.5,
+    fontWeight: '400',
+    letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  modelDropdownOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 35,
+  },
+  modelDropdownBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  modelDropdownCard: {
+    position: 'absolute',
+    width: 264,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOpacity: 0.24,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
+  modelSearchWrap: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  modelSearchInput: {
+    fontSize: 15,
+    paddingVertical: 0,
+  },
+  modelDropdownList: {
+    maxHeight: 228,
+  },
+  modelOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 10,
+  },
+  modelOptionText: {
+    fontSize: 15,
+    fontWeight: '400',
+    flex: 1,
+  },
+  modelOptionParams: {
+    fontSize: 12.5,
+  },
+  modelEmptyRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 16,
+  },
+  modelEmptyText: {
+    fontSize: 14,
+  },
+  modelManageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  modelManageText: {
+    fontSize: 14,
+    fontWeight: '500',
   },
   modelsPill: {
     height: 44,
