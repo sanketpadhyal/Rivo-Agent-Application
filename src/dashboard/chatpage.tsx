@@ -188,22 +188,52 @@ function renderInlineMarkdown(
     });
 }
 
-function splitStreamingBlocks(text: string): Array<{ type: 'text' | 'code'; content: string; lang?: string }> {
-    const blocks: Array<{ type: 'text' | 'code'; content: string; lang?: string }> = [];
+type FormattedBlock =
+    | { type: 'text'; content: string }
+    | { type: 'code'; content: string; lang: string }
+    | { type: 'math'; content: string }
+    | { type: 'table'; headers: string[]; rows: string[][] };
+
+function parseTableCells(line: string): string[] {
+    return line
+        .trim()
+        .replace(/^\|/, '')
+        .replace(/\|$/, '')
+        .split('|')
+        .map((c) => c.trim());
+}
+
+function isTableSeparatorLine(line: string): boolean {
+    const cells = parseTableCells(line);
+    return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+}
+
+function isTableLine(line: string): boolean {
+    return /^\s*\|.+\|\s*$/.test(line);
+}
+
+function splitStreamingBlocks(text: string): FormattedBlock[] {
+    const blocks: FormattedBlock[] = [];
     const lines = text.split('\n');
     let inCode = false;
     let codeLang = '';
+    let inMath = false;
     let buffer: string[] = [];
 
-    for (let i = 0; i < lines.length; i += 1) {
+    const flushText = () => {
+        if (buffer.length > 0) {
+            blocks.push({ type: 'text', content: buffer.join('\n') });
+            buffer = [];
+        }
+    };
+
+    let i = 0;
+    while (i < lines.length) {
         const line = lines[i];
         const fenceMatch = line.match(/^```([a-zA-Z0-9_+-]*)\s*$/);
-        if (fenceMatch) {
+        if (fenceMatch && !inMath) {
             if (!inCode) {
-                if (buffer.length > 0) {
-                    blocks.push({ type: 'text', content: buffer.join('\n') });
-                    buffer = [];
-                }
+                flushText();
                 inCode = true;
                 codeLang = fenceMatch[1] || 'code';
             } else {
@@ -212,17 +242,56 @@ function splitStreamingBlocks(text: string): Array<{ type: 'text' | 'code'; cont
                 inCode = false;
                 codeLang = '';
             }
-        } else {
-            buffer.push(line);
+            i += 1;
+            continue;
         }
+
+        if (!inCode && line.trim() === '$$') {
+            if (!inMath) {
+                flushText();
+                inMath = true;
+            } else {
+                blocks.push({ type: 'math', content: buffer.join('\n').trim() });
+                buffer = [];
+                inMath = false;
+            }
+            i += 1;
+            continue;
+        }
+
+        if (!inCode && !inMath && isTableLine(line)) {
+            const tableLines: string[] = [];
+            while (i < lines.length && isTableLine(lines[i])) {
+                tableLines.push(lines[i]);
+                i += 1;
+            }
+            if (tableLines.length >= 2) {
+                flushText();
+                const headers = parseTableCells(tableLines[0]);
+                const bodyStart = isTableSeparatorLine(tableLines[1]) ? 2 : 1;
+                const rows = tableLines
+                    .slice(bodyStart)
+                    .filter((l) => !isTableSeparatorLine(l))
+                    .map((l) => parseTableCells(l));
+                blocks.push({ type: 'table', headers, rows });
+                continue;
+            }
+            buffer.push(...tableLines);
+            continue;
+        }
+
+        buffer.push(line);
+        i += 1;
     }
 
-    if (buffer.length > 0 || inCode) {
-        blocks.push({
-            type: inCode ? 'code' : 'text',
-            content: buffer.join('\n'),
-            lang: inCode ? codeLang : undefined,
-        });
+    if (buffer.length > 0 || inCode || inMath) {
+        if (inCode) {
+            blocks.push({ type: 'code', content: buffer.join('\n'), lang: codeLang });
+        } else if (inMath) {
+            blocks.push({ type: 'math', content: buffer.join('\n').trim() });
+        } else {
+            blocks.push({ type: 'text', content: buffer.join('\n') });
+        }
     }
 
     return blocks;
@@ -235,6 +304,147 @@ function renderFormattedText(
 ) {
     const blocks = splitStreamingBlocks(text);
     return blocks.map((block, idx) => {
+        if (block.type === 'math') {
+            return (
+                <ScrollView
+                    key={`math-${idx}`}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={[
+                        styles.mathBlock,
+                        {
+                            backgroundColor: isDark ? '#1A1B1E' : '#F3F4F6',
+                            borderColor: isDark
+                                ? 'rgba(255, 255, 255, 0.08)'
+                                : 'rgba(15, 23, 42, 0.08)',
+                        },
+                    ]}
+                >
+                    <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
+                        {block.content}
+                    </Text>
+                </ScrollView>
+            );
+        }
+
+        if (block.type === 'table') {
+            const colCount = Math.max(
+                block.headers.length,
+                ...block.rows.map((r) => r.length),
+            );
+            const colWidths = Array.from({ length: colCount }, (_, cIdx) => {
+                const headerLen = (block.headers[cIdx] ?? '').length;
+                const maxCellLen = block.rows.reduce(
+                    (max, r) => Math.max(max, (r[cIdx] ?? '').length),
+                    headerLen,
+                );
+                return Math.min(220, Math.max(92, maxCellLen * 8.2 + 24));
+            });
+            const borderColor = isDark
+                ? 'rgba(255, 255, 255, 0.12)'
+                : 'rgba(15, 23, 42, 0.12)';
+            return (
+                <View
+                    key={`tbl-${idx}`}
+                    style={[styles.mdTableWrap, { borderColor }]}
+                >
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                        <View>
+                            <View
+                                style={[
+                                    styles.mdTableRow,
+                                    {
+                                        borderBottomColor: borderColor,
+                                        backgroundColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.08)'
+                                            : 'rgba(15, 23, 42, 0.06)',
+                                    },
+                                ]}
+                            >
+                                {Array.from({ length: colCount }, (_, cIdx) => (
+                                    <View
+                                        key={`th-${idx}-${cIdx}`}
+                                        style={[
+                                            styles.mdTableCellBox,
+                                            { width: colWidths[cIdx] },
+                                            cIdx < colCount - 1 && {
+                                                borderRightWidth: StyleSheet.hairlineWidth,
+                                                borderRightColor: borderColor,
+                                            },
+                                        ]}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.mdTableHeaderText,
+                                                { color: textColor },
+                                            ]}
+                                        >
+                                            {renderInlineMarkdown(
+                                                block.headers[cIdx] ?? '',
+                                                textColor,
+                                                isDark,
+                                                `th-${idx}-${cIdx}`,
+                                            )}
+                                        </Text>
+                                    </View>
+                                ))}
+                            </View>
+                            {block.rows.map((row, rIdx) => {
+                                const isLast = rIdx === block.rows.length - 1;
+                                const isStripe = rIdx % 2 === 1;
+                                return (
+                                    <View
+                                        key={`tr-${idx}-${rIdx}`}
+                                        style={[
+                                            styles.mdTableRow,
+                                            !isLast && {
+                                                borderBottomWidth: StyleSheet.hairlineWidth,
+                                                borderBottomColor: borderColor,
+                                            },
+                                            isStripe && {
+                                                backgroundColor: isDark
+                                                    ? 'rgba(255, 255, 255, 0.03)'
+                                                    : 'rgba(15, 23, 42, 0.025)',
+                                            },
+                                        ]}
+                                    >
+                                        {Array.from({ length: colCount }, (_, cIdx) => (
+                                            <View
+                                                key={`td-${idx}-${rIdx}-${cIdx}`}
+                                                style={[
+                                                    styles.mdTableCellBox,
+                                                    { width: colWidths[cIdx] },
+                                                    cIdx < colCount - 1 && {
+                                                        borderRightWidth: StyleSheet.hairlineWidth,
+                                                        borderRightColor: borderColor,
+                                                    },
+                                                ]}
+                                            >
+                                                <Text
+                                                    selectable
+                                                    style={[
+                                                        styles.mdTableCellText,
+                                                        { color: textColor },
+                                                    ]}
+                                                >
+                                                    {renderInlineMarkdown(
+                                                        row[cIdx] ?? '',
+                                                        textColor,
+                                                        isDark,
+                                                        `td-${idx}-${rIdx}-${cIdx}`,
+                                                    )}
+                                                </Text>
+                                            </View>
+                                        ))}
+                                    </View>
+                                );
+                            })}
+                        </View>
+                    </ScrollView>
+                </View>
+            );
+        }
+
         if (block.type === 'code') {
             const codeText = block.content.trimEnd();
             return (
@@ -355,56 +565,6 @@ function renderFormattedText(
                             </View>
                         );
                     }
-                    if (/^\s*\|.+\|\s*$/.test(line)) {
-                        const cells = line
-                            .trim()
-                            .replace(/^\|/, '')
-                            .replace(/\|$/, '')
-                            .split('|')
-                            .map((c) => c.trim());
-                        if (cells.every((c) => /^:?-+:?$/.test(c))) {
-                            return null;
-                        }
-                        const isHeader = lIdx === 0 || (lIdx + 1 < lines.length && /^\s*\|[\s:-]+\|/.test(lines[lIdx + 1]));
-                        return (
-                            <ScrollView
-                                key={`tb-${idx}-${lIdx}`}
-                                horizontal
-                                showsHorizontalScrollIndicator={false}
-                            >
-                                <View
-                                    style={[
-                                        styles.mdTableRow,
-                                        {
-                                            borderBottomColor: isDark
-                                                ? 'rgba(255, 255, 255, 0.1)'
-                                                : 'rgba(15, 23, 42, 0.1)',
-                                            backgroundColor: isHeader
-                                                ? isDark
-                                                    ? 'rgba(255, 255, 255, 0.06)'
-                                                    : 'rgba(15, 23, 42, 0.05)'
-                                                : 'transparent',
-                                        },
-                                    ]}
-                                >
-                                    {cells.map((cell, cIdx) => (
-                                        <Text
-                                            key={`tc-${idx}-${lIdx}-${cIdx}`}
-                                            style={[
-                                                styles.mdTableCell,
-                                                {
-                                                    color: textColor,
-                                                    fontWeight: isHeader ? '600' : '400',
-                                                },
-                                            ]}
-                                        >
-                                            {renderInlineMarkdown(cell, textColor, isDark, `tc-${idx}-${lIdx}-${cIdx}`)}
-                                        </Text>
-                                    ))}
-                                </View>
-                            </ScrollView>
-                        );
-                    }
                     const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
                     if (headingMatch) {
                         const level = headingMatch[1].length;
@@ -443,6 +603,41 @@ function renderFormattedText(
                                 <Text selectable style={[styles.assistantText, styles.mdListText, { color: textColor }]}>
                                     {renderInlineMarkdown(numMatch[2], textColor, isDark, `nm-${idx}-${lIdx}`)}
                                 </Text>
+                            </View>
+                        );
+                    }
+                    const calloutMatch = line.match(/^>\s?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
+                    if (calloutMatch) {
+                        const kind = calloutMatch[1].toUpperCase();
+                        const accent =
+                            kind === 'WARNING' || kind === 'CAUTION'
+                                ? '#F59E0B'
+                                : kind === 'TIP'
+                                    ? '#10B981'
+                                    : kind === 'IMPORTANT'
+                                        ? '#8B5CF6'
+                                        : '#0088FF';
+                        return (
+                            <View
+                                key={`co-${idx}-${lIdx}`}
+                                style={[
+                                    styles.mdCallout,
+                                    {
+                                        borderLeftColor: accent,
+                                        backgroundColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.04)'
+                                            : 'rgba(15, 23, 42, 0.04)',
+                                    },
+                                ]}
+                            >
+                                <Text style={[styles.mdCalloutLabel, { color: accent }]}>
+                                    {kind}
+                                </Text>
+                                {calloutMatch[2] ? (
+                                    <Text selectable style={[styles.assistantText, { color: textColor }]}>
+                                        {renderInlineMarkdown(calloutMatch[2], textColor, isDark, `co-${idx}-${lIdx}`)}
+                                    </Text>
+                                ) : null}
                             </View>
                         );
                     }
@@ -3099,17 +3294,54 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         lineHeight: 13,
     },
+    mdTableWrap: {
+        borderRadius: 12,
+        borderWidth: 1,
+        overflow: 'hidden',
+        marginVertical: 6,
+    },
     mdTableRow: {
         flexDirection: 'row',
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        minWidth: '100%',
     },
-    mdTableCell: {
+    mdTableCellBox: {
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        justifyContent: 'center',
+    },
+    mdTableHeaderText: {
+        fontSize: 13.5,
+        fontWeight: '600',
+        lineHeight: 19,
+    },
+    mdTableCellText: {
         fontSize: 14,
+        fontWeight: '400',
         lineHeight: 20,
-        paddingHorizontal: 10,
-        paddingVertical: 7,
-        minWidth: 104,
+    },
+    mathBlock: {
+        borderRadius: 10,
+        borderWidth: 1,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        marginVertical: 4,
+    },
+    mathBlockText: {
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+        fontSize: 14.5,
+        lineHeight: 22,
+    },
+    mdCallout: {
+        borderLeftWidth: 3,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        marginVertical: 4,
+        gap: 3,
+    },
+    mdCalloutLabel: {
+        fontSize: 11.5,
+        fontWeight: '700',
+        letterSpacing: 0.4,
     },
     assistantActions: {
         flexDirection: 'row',
