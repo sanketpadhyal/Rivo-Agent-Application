@@ -960,6 +960,24 @@ export async function generateVisionReply(params: {
         return rawText.replace(/\b([A-Za-z0-9]+)(?:\s+\1){2,}\b/gi, '$1');
       };
 
+      const prettifyVisionReply = (rawText: string): string => {
+        const cleaned = collapseRepeats(rawText).trim();
+        if (!cleaned) return cleaned;
+        if (/\n\s*[-*•#>]|\n\s*\d+\./.test(cleaned)) {
+          return cleaned;
+        }
+        const sentences = cleaned
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0);
+        if (sentences.length <= 2) {
+          return cleaned;
+        }
+        const headline = sentences[0];
+        const bullets = sentences.slice(1).map((s) => `- ${s}`);
+        return `**Overview:** ${headline}\n\n**Key Details**\n${bullets.join('\n')}`;
+      };
+
       const handleToken = (data: TokenData) => {
         if (wordLoopHit) return;
         const nextRaw =
@@ -993,7 +1011,7 @@ export async function generateVisionReply(params: {
             {
               role: 'system',
               content:
-                'You are a careful visual assistant. Describe only what is actually visible in the image clearly in 2 to 3 concise sentences, mentioning key readable text without repeating words.',
+                'You are Rivo, a helpful visual assistant. Answer directly in clean Markdown: start with a 1-line summary, then use 2 to 4 short bullet points for details or steps, and add a short > [!TIP] line for practical advice. Never repeat words or write long paragraphs.',
             },
             {
               role: 'user',
@@ -1016,9 +1034,9 @@ export async function generateVisionReply(params: {
         handleToken,
       );
 
-      const finalChunk = collapseRepeats(
+      const finalChunk = prettifyVisionReply(
         stripControlTokens(result.content || result.text || latestChunk || rawStream),
-      ).trim();
+      );
       sections.push(`${prefix}${finalChunk || 'Could not extract a clear description for this image.'}`);
       onUpdate({
         phase: 'generating',
