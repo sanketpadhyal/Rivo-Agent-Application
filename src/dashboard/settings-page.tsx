@@ -7,6 +7,7 @@ import {
     Easing,
     Image,
     Keyboard,
+    Modal,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -278,6 +279,19 @@ export default function SettingsPage({
     );
 
     return (
+        <Modal
+            visible={mounted}
+            transparent
+            statusBarTranslucent
+            animationType="none"
+            onRequestClose={() => {
+                if (route !== 'main') {
+                    goToRoute('main');
+                } else {
+                    onClose();
+                }
+            }}
+        >
         <Animated.View
             pointerEvents={visible ? 'auto' : 'none'}
             style={[
@@ -814,6 +828,7 @@ export default function SettingsPage({
                 </ScrollView>
             </Animated.View>
         </Animated.View>
+        </Modal>
     );
 }
 
