@@ -66,7 +66,6 @@ import {
     formatTokenCount,
     loadTokenUsage,
     recordTokenUsage,
-    resetTokenUsage,
     type TokenUsageKind,
     type TokenUsageRecord,
 } from './token-usage';
@@ -5874,25 +5873,6 @@ export default function ChatPage({
                     return (
                         <View style={styles.ctxSheetContent}>
                             <View style={[styles.usageHeroCard, { backgroundColor: surfaceBg }]}>
-                                <View
-                                    style={[
-                                        styles.usageUnlimitedBadge,
-                                        {
-                                            backgroundColor: isDark
-                                                ? 'rgba(34, 197, 94, 0.16)'
-                                                : 'rgba(22, 163, 74, 0.12)',
-                                        },
-                                    ]}
-                                >
-                                    <Text
-                                        style={[
-                                            styles.usageUnlimitedText,
-                                            { color: isDark ? '#4ADE80' : '#15803D' },
-                                        ]}
-                                    >
-                                        ∞ Unlimited tokens · On-device
-                                    </Text>
-                                </View>
                                 <Text style={[styles.usageHeroValue, { color: textPrimary }]}>
                                     {formatTokenCount(tokenUsage.totalTokens)}
                                 </Text>
@@ -6043,36 +6023,6 @@ export default function ChatPage({
                                     </View>
                                 ))}
                             </View>
-
-                            <Pressable
-                                onPress={() => {
-                                    triggerHaptic('tap');
-                                    setSelectedUsageDay(null);
-                                    resetTokenUsage(tokenUsageRef.current.firstUsedAt)
-                                        .then((empty) => {
-                                            tokenUsageRef.current = empty;
-                                            setTokenUsage(empty);
-                                        })
-                                        .catch(() => { });
-                                }}
-                                style={[
-                                    styles.usageResetBtn,
-                                    {
-                                        backgroundColor: isDark
-                                            ? 'rgba(248, 113, 113, 0.14)'
-                                            : 'rgba(220, 38, 38, 0.1)',
-                                    },
-                                ]}
-                            >
-                                <Text
-                                    style={[
-                                        styles.usageResetText,
-                                        { color: isDark ? '#F87171' : '#DC2626' },
-                                    ]}
-                                >
-                                    Reset usage record
-                                </Text>
-                            </Pressable>
                         </View>
                     );
                 })()}
@@ -6351,16 +6301,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 18,
         paddingVertical: 16,
         alignItems: 'center',
-        gap: 6,
-    },
-    usageUnlimitedBadge: {
-        borderRadius: 999,
-        paddingHorizontal: 12,
-        paddingVertical: 4,
-    },
-    usageUnlimitedText: {
-        fontSize: 12,
-        fontWeight: '600',
+        gap: 4,
     },
     usageHeroLabel: {
         fontSize: 12.5,
@@ -6479,16 +6420,6 @@ const styles = StyleSheet.create({
     usageDivider: {
         height: StyleSheet.hairlineWidth,
         marginLeft: 16,
-    },
-    usageResetBtn: {
-        marginTop: 14,
-        borderRadius: 999,
-        paddingVertical: 12,
-        alignItems: 'center',
-    },
-    usageResetText: {
-        fontSize: 14.5,
-        fontWeight: '600',
     },
     drawerSectionTitle: {
         fontSize: 15,
