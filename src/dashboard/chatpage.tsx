@@ -2172,19 +2172,12 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                             },
                         ]}
                     >
-                        {msg.toolUsed.kind === 'image' ? (
+                        {msg.toolUsed.kind === 'image' || msg.toolUsed.kind === 'imagegen' ? (
                             <Image
                                 source={HF_LOGO}
                                 style={styles.toolUsedIcon}
                                 resizeMode="contain"
                             />
-                        ) : msg.toolUsed.kind === 'imagegen' ? (
-                            <Svg width={13} height={13} viewBox="0 0 24 24" accessible={false}>
-                                <Path
-                                    d="M12 2l1.9 5.1L19 9l-5.1 1.9L12 16l-1.9-5.1L5 9l5.1-1.9L12 2zM18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"
-                                    fill="#A855F7"
-                                />
-                            </Svg>
                         ) : (
                             <Svg width={13} height={13} viewBox="0 0 24 24" accessible={false}>
                                 <Path
