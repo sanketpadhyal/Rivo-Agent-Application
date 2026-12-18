@@ -1,10 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+    Animated,
+    Dimensions,
+    Easing,
     FlatList,
     Image,
     Modal,
     NativeModules,
+    PanResponder,
     PermissionsAndroid,
     Platform,
     Pressable,
@@ -14,8 +18,12 @@ import {
     View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Rect } from 'react-native-svg';
-import BottomSheet from '../components/bottom-sheet';
+import Svg, { Path } from 'react-native-svg';
+
+const ICON_CAMERA = require('../assets/icon_library_camera.png');
+const ICON_RECENT = require('../assets/icon_library_recent.png');
+const ICON_FILES = require('../assets/icon_library_files.png');
+const SHEET_SCREEN_HEIGHT = Dimensions.get('window').height;
 
 export type AttachmentKind = 'image' | 'pdf' | 'file';
 
@@ -155,13 +163,115 @@ export function MediaLibrarySheet({
     const [filterMenuOpen, setFilterMenuOpen] = useState(false);
     const [activeFilter, setActiveFilter] = useState<'recent' | 'photo'>('photo');
     const [devicePhotos, setDevicePhotos] = useState<MediaAttachment[]>([]);
+    const [sheetMounted, setSheetMounted] = useState(visible);
+
+    const backdropOpacity = useRef(new Animated.Value(0)).current;
+    const translateY = useRef(new Animated.Value(SHEET_SCREEN_HEIGHT)).current;
+    const sheetScale = useRef(new Animated.Value(0.96)).current;
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
+
+    const panResponder = useMemo(
+        () =>
+            PanResponder.create({
+                onMoveShouldSetPanResponder: (_, g) =>
+                    g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.3,
+                onPanResponderMove: (_, g) => {
+                    if (g.dy > 0) {
+                        translateY.setValue(g.dy);
+                        backdropOpacity.setValue(Math.max(0, 1 - g.dy / 360));
+                    }
+                },
+                onPanResponderRelease: (_, g) => {
+                    if (g.dy > 95 || g.vy > 0.7) {
+                        Animated.parallel([
+                            Animated.timing(translateY, {
+                                toValue: SHEET_SCREEN_HEIGHT,
+                                duration: 200,
+                                easing: Easing.out(Easing.cubic),
+                                useNativeDriver: true,
+                            }),
+                            Animated.timing(backdropOpacity, {
+                                toValue: 0,
+                                duration: 180,
+                                useNativeDriver: true,
+                            }),
+                        ]).start(() => {
+                            setSheetMounted(false);
+                            onCloseRef.current();
+                        });
+                    } else {
+                        Animated.parallel([
+                            Animated.spring(translateY, {
+                                toValue: 0,
+                                tension: 110,
+                                friction: 14,
+                                useNativeDriver: true,
+                            }),
+                            Animated.timing(backdropOpacity, {
+                                toValue: 1,
+                                duration: 160,
+                                useNativeDriver: true,
+                            }),
+                        ]).start();
+                    }
+                },
+            }),
+        [backdropOpacity, translateY],
+    );
 
     useEffect(() => {
-        if (!visible) return;
+        if (!visible) {
+            if (sheetMounted) {
+                Animated.parallel([
+                    Animated.timing(translateY, {
+                        toValue: SHEET_SCREEN_HEIGHT,
+                        duration: 210,
+                        easing: Easing.out(Easing.cubic),
+                        useNativeDriver: true,
+                    }),
+                    Animated.timing(backdropOpacity, {
+                        toValue: 0,
+                        duration: 180,
+                        useNativeDriver: true,
+                    }),
+                    Animated.timing(sheetScale, {
+                        toValue: 0.96,
+                        duration: 180,
+                        useNativeDriver: true,
+                    }),
+                ]).start(() => setSheetMounted(false));
+            }
+            return;
+        }
         let cancelled = false;
+        setSheetMounted(true);
         setSelectedIds(initialSelectedIds ?? []);
         setGridOpen(false);
         setFilterMenuOpen(false);
+        translateY.setValue(SHEET_SCREEN_HEIGHT);
+        backdropOpacity.setValue(0);
+        sheetScale.setValue(0.96);
+        Animated.parallel([
+            Animated.spring(translateY, {
+                toValue: 0,
+                tension: 92,
+                friction: 13,
+                useNativeDriver: true,
+            }),
+            Animated.timing(backdropOpacity, {
+                toValue: 1,
+                duration: 220,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }),
+            Animated.spring(sheetScale, {
+                toValue: 1,
+                tension: 92,
+                friction: 13,
+                useNativeDriver: true,
+            }),
+        ]).start();
         (async () => {
             const granted = await requestMediaPermissions();
             if (!granted || cancelled) return;
@@ -173,7 +283,7 @@ export function MediaLibrarySheet({
         return () => {
             cancelled = true;
         };
-    }, [visible, initialSelectedIds]);
+    }, [visible, initialSelectedIds, backdropOpacity, sheetMounted, sheetScale, translateY]);
 
     const mergedMedia = useMemo(() => {
         const out: MediaAttachment[] = [];
@@ -288,142 +398,127 @@ export function MediaLibrarySheet({
 
     return (
         <>
-            <BottomSheet
-                visible={visible && !gridOpen}
-                onClose={onClose}
-                header={
-                    <Text style={[styles.sheetHeaderTitle, { color: textPrimary }]}>
-                        Library
-                    </Text>
-                }
-                footer={
-                    addCount > 0 ? (
-                        <Pressable
-                            onPress={handleAddSelected}
-                            android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
-                            style={styles.addBtn}
-                        >
-                            <Text style={styles.addBtnText}>
-                                {`Add ${addCount} ${addCount === 1 ? 'item' : 'items'}`}
-                            </Text>
-                        </Pressable>
-                    ) : undefined
-                }
+            <Modal
+                visible={sheetMounted && !gridOpen}
+                transparent
+                animationType="none"
+                statusBarTranslucent
+                onRequestClose={onClose}
             >
-                <View style={styles.sheetBody}>
-                    <View style={styles.stripHeaderRow}>
-                        <Text style={[styles.stripLabel, { color: muted }]}>Recent</Text>
-                        <Pressable
-                            onPress={() => {
-                                requestMediaPermissions().catch(() => { });
-                                setActiveFilter('photo');
-                                setGridOpen(true);
-                            }}
-                            hitSlop={10}
-                        >
-                            <Text style={[styles.seeAllText, { color: accent }]}>See all</Text>
-                        </Pressable>
-                    </View>
-                    <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.recentStrip}
+                <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
+                    <Pressable style={styles.backdropTap} onPress={onClose} />
+                    <Animated.View
+                        {...panResponder.panHandlers}
+                        style={[
+                            styles.sheet,
+                            {
+                                backgroundColor: bg,
+                                paddingBottom: Math.max(18, insets.bottom + 14),
+                                transform: [{ translateY }, { scale: sheetScale }],
+                            },
+                        ]}
                     >
-                        <Pressable
-                            onPress={() => {
-                                requestMediaPermissions().catch(() => { });
-                                if (onPickSystemCamera) onPickSystemCamera();
-                            }}
-                            style={[
-                                styles.cameraTile,
-                                { backgroundColor: cardBg },
-                            ]}
-                        >
-                            <Svg width={26} height={26} viewBox="0 0 24 24" accessible={false}>
-                                <Path
-                                    d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
-                                    fill="none"
-                                    stroke={textPrimary}
-                                    strokeWidth={1.8}
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                />
-                                <Rect
-                                    x={9}
-                                    y={10}
-                                    width={6}
-                                    height={6}
-                                    rx={3}
-                                    fill="none"
-                                    stroke={textPrimary}
-                                    strokeWidth={1.8}
-                                />
-                            </Svg>
-                        </Pressable>
-                        {mergedMedia.slice(0, 12).map((item) => renderThumbCard(item, 86))}
-                        {mergedMedia.length === 0 ? (
-                            <View style={[styles.emptyRecentCard, { backgroundColor: cardBg }]}>
-                                <Text style={[styles.emptyRecentText, { color: muted }]}>
-                                    Recent media will appear here
-                                </Text>
-                            </View>
-                        ) : null}
-                    </ScrollView>
+                        <View style={styles.panelHeaderRow}>
+                            <Text style={[styles.panelLibraryLabel, { color: muted }]}>
+                                Library
+                            </Text>
+                            <Pressable
+                                onPress={() => {
+                                    requestMediaPermissions().catch(() => { });
+                                    setActiveFilter('photo');
+                                    setGridOpen(true);
+                                }}
+                                hitSlop={10}
+                            >
+                                <Text style={[styles.seeAllText, { color: accent }]}>See all</Text>
+                            </Pressable>
+                        </View>
 
-                    <View style={[styles.actionCard, { backgroundColor: cardBg }]}>
-                        <Pressable
-                            onPress={() => {
-                                requestMediaPermissions().catch(() => { });
-                                setActiveFilter('recent');
-                                setGridOpen(true);
-                            }}
-                            android_ripple={{
-                                color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
-                            }}
-                            style={styles.actionRow}
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.recentStrip}
                         >
-                            <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
-                                <Path
-                                    d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"
-                                    fill="none"
-                                    stroke={textPrimary}
-                                    strokeWidth={1.8}
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
+                            <Pressable
+                                onPress={() => {
+                                    requestMediaPermissions().catch(() => { });
+                                    if (onPickSystemCamera) onPickSystemCamera();
+                                }}
+                                style={[styles.cameraTile, { backgroundColor: cardBg }]}
+                            >
+                                <Image
+                                    source={ICON_CAMERA}
+                                    style={[styles.cameraIconImg, { tintColor: textPrimary }]}
+                                    resizeMode="contain"
                                 />
-                            </Svg>
-                            <Text style={[styles.actionText, { color: textPrimary }]}>
-                                Recently uploaded
-                            </Text>
-                        </Pressable>
-                        <View style={[styles.actionDivider, { backgroundColor: divider }]} />
-                        <Pressable
-                            onPress={() => {
-                                requestMediaPermissions().catch(() => { });
-                                if (onPickSystemFile) onPickSystemFile();
-                            }}
-                            android_ripple={{
-                                color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
-                            }}
-                            style={styles.actionRow}
-                        >
-                            <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
-                                <Path
-                                    d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"
-                                    fill="none"
-                                    stroke={textPrimary}
-                                    strokeWidth={1.8}
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
+                            </Pressable>
+                            {mergedMedia.slice(0, 12).map((item) => renderThumbCard(item, 88))}
+                            {mergedMedia.length === 0 ? (
+                                <View style={[styles.emptyRecentCard, { backgroundColor: cardBg }]}>
+                                    <Text style={[styles.emptyRecentText, { color: muted }]}>
+                                        Recent media will appear here
+                                    </Text>
+                                </View>
+                            ) : null}
+                        </ScrollView>
+
+                        <View style={[styles.actionCard, { backgroundColor: cardBg }]}>
+                            <Pressable
+                                onPress={() => {
+                                    requestMediaPermissions().catch(() => { });
+                                    setActiveFilter('recent');
+                                    setGridOpen(true);
+                                }}
+                                android_ripple={{
+                                    color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
+                                }}
+                                style={styles.actionRow}
+                            >
+                                <Image
+                                    source={ICON_RECENT}
+                                    style={[styles.rowIconImg, { tintColor: textPrimary }]}
+                                    resizeMode="contain"
                                 />
-                            </Svg>
-                            <Text style={[styles.actionText, { color: textPrimary }]}>
-                                Files
-                            </Text>
-                        </Pressable>
-                    </View>
-                </View>
-            </BottomSheet>
+                                <Text style={[styles.actionText, { color: textPrimary }]}>
+                                    Recently uploaded
+                                </Text>
+                            </Pressable>
+                            <View style={[styles.actionDivider, { backgroundColor: divider }]} />
+                            <Pressable
+                                onPress={() => {
+                                    requestMediaPermissions().catch(() => { });
+                                    if (onPickSystemFile) onPickSystemFile();
+                                }}
+                                android_ripple={{
+                                    color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
+                                }}
+                                style={styles.actionRow}
+                            >
+                                <Image
+                                    source={ICON_FILES}
+                                    style={[styles.rowIconImg, { tintColor: textPrimary }]}
+                                    resizeMode="contain"
+                                />
+                                <Text style={[styles.actionText, { color: textPrimary }]}>
+                                    Files
+                                </Text>
+                            </Pressable>
+                        </View>
+
+                        {addCount > 0 ? (
+                            <Pressable
+                                onPress={handleAddSelected}
+                                android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
+                                style={styles.addBtn}
+                            >
+                                <Text style={styles.addBtnText}>
+                                    {`Add ${addCount} ${addCount === 1 ? 'item' : 'items'}`}
+                                </Text>
+                            </Pressable>
+                        ) : null}
+                    </Animated.View>
+                </Animated.View>
+            </Modal>
 
             <Modal
                 visible={visible && gridOpen}
@@ -579,11 +674,29 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     sheet: {
-        borderTopLeftRadius: 28,
-        borderTopRightRadius: 28,
-        paddingTop: 18,
-        paddingHorizontal: 16,
-        gap: 14,
+        borderTopLeftRadius: 30,
+        borderTopRightRadius: 30,
+        paddingTop: 22,
+        paddingHorizontal: 18,
+        gap: 16,
+    },
+    panelHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 2,
+    },
+    panelLibraryLabel: {
+        fontSize: 16,
+        fontWeight: '500',
+    },
+    cameraIconImg: {
+        width: 28,
+        height: 28,
+    },
+    rowIconImg: {
+        width: 22,
+        height: 22,
     },
     sheetHeaderTitle: {
         fontSize: 18,
@@ -616,14 +729,14 @@ const styles = StyleSheet.create({
         paddingVertical: 2,
     },
     cameraTile: {
-        width: 86,
-        height: 86,
-        borderRadius: 18,
+        width: 88,
+        height: 88,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
     },
     thumbTile: {
-        borderRadius: 16,
+        borderRadius: 20,
         overflow: 'hidden',
         position: 'relative',
     },
@@ -663,19 +776,19 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     actionCard: {
-        borderRadius: 20,
+        borderRadius: 24,
         overflow: 'hidden',
     },
     actionRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 14,
-        paddingHorizontal: 16,
-        paddingVertical: 15,
+        gap: 16,
+        paddingHorizontal: 18,
+        paddingVertical: 16,
     },
     actionText: {
-        fontSize: 16,
-        fontWeight: '500',
+        fontSize: 16.5,
+        fontWeight: '400',
     },
     actionDivider: {
         height: StyleSheet.hairlineWidth,
