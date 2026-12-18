@@ -67,6 +67,27 @@ export default function AuthScreen({ onGooglePress }: AuthScreenProps) {
     const logoScale = useRef(new Animated.Value(1.16)).current;
     const veilOpacity = useRef(new Animated.Value(1)).current;
     const [showVeil, setShowVeil] = useState(true);
+    const didAutoPromptRef = useRef(false);
+
+    useEffect(() => {
+        if (didAutoPromptRef.current || onGooglePress) return undefined;
+        didAutoPromptRef.current = true;
+        let active = true;
+        const timer = setTimeout(async () => {
+            if (!active) return;
+            setSubmitting(true);
+            try {
+                await signInWithGoogle();
+            } catch {
+            } finally {
+                if (active) setSubmitting(false);
+            }
+        }, 460);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [onGooglePress]);
 
     useEffect(() => {
         Animated.parallel([
