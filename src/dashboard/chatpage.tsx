@@ -1728,6 +1728,7 @@ export default function ChatPage({
             id: `${now}-u`,
             role: 'user',
             text: trimmed,
+            finishedAt: now,
         };
         const assistantId = `${now}-a`;
         const assistantPlaceholder: ChatMessage = {
@@ -2370,36 +2371,43 @@ export default function ChatPage({
                                                 {msg.text}
                                             </Text>
                                         </View>
-                                        <Pressable
-                                            onPress={() => {
-                                                triggerHaptic('tap');
-                                                copyToClipboard(msg.text);
-                                            }}
-                                            hitSlop={8}
-                                            accessibilityLabel="Copy prompt"
-                                            style={styles.userCopyBtn}
-                                        >
-                                            <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
-                                                <Rect
-                                                    x={9}
-                                                    y={9}
-                                                    width={13}
-                                                    height={13}
-                                                    rx={2}
-                                                    fill="none"
-                                                    stroke={mutedColor}
-                                                    strokeWidth={1.7}
-                                                />
-                                                <Path
-                                                    d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-                                                    fill="none"
-                                                    stroke={mutedColor}
-                                                    strokeWidth={1.7}
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                />
-                                            </Svg>
-                                        </Pressable>
+                                        <View style={styles.userMetaRow}>
+                                            {msg.finishedAt ? (
+                                                <Text style={[styles.userTimeText, { color: mutedColor }]}>
+                                                    {formatTime12h(msg.finishedAt)}
+                                                </Text>
+                                            ) : null}
+                                            <Pressable
+                                                onPress={() => {
+                                                    triggerHaptic('tap');
+                                                    copyToClipboard(msg.text);
+                                                }}
+                                                hitSlop={8}
+                                                accessibilityLabel="Copy prompt"
+                                                style={styles.userCopyBtn}
+                                            >
+                                                <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
+                                                    <Rect
+                                                        x={9}
+                                                        y={9}
+                                                        width={13}
+                                                        height={13}
+                                                        rx={2}
+                                                        fill="none"
+                                                        stroke={mutedColor}
+                                                        strokeWidth={1.7}
+                                                    />
+                                                    <Path
+                                                        d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                                                        fill="none"
+                                                        stroke={mutedColor}
+                                                        strokeWidth={1.7}
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                    />
+                                                </Svg>
+                                            </Pressable>
+                                        </View>
                                     </View>
                                 );
                             }
@@ -3868,6 +3876,15 @@ const styles = StyleSheet.create({
         alignItems: 'flex-end',
         maxWidth: '84%',
         gap: 5,
+    },
+    userMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    userTimeText: {
+        fontSize: 11.5,
+        fontWeight: '400',
     },
     userCopyBtn: {
         paddingHorizontal: 4,
