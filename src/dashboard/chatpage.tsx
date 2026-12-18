@@ -14,6 +14,7 @@ import {
     Platform,
     Pressable,
     ScrollView,
+    Share,
     StyleSheet,
     Text,
     TextInput,
@@ -32,6 +33,11 @@ import VisionModelDownloadingView from '../setup-pages/imagerecognisationpage/vi
 import type { LocalUserProfile } from '../setup-pages/user-profile';
 import VoiceModelDownload from '../setup-pages/voicemodelpage/voicemodel-download';
 import UniversalLoader from '../universal-loader';
+import {
+    generateLocalReply,
+    stopLocalGeneration,
+    type GenerationPhase,
+} from './local-llm';
 import ModelsSheet, { type ModelSuiteType } from './models-sheet';
 
 export interface ChatPageProps {
@@ -45,6 +51,269 @@ interface ChatMessage {
     id: string;
     role: 'user' | 'assistant';
     text: string;
+    thinking?: string;
+    phase?: GenerationPhase;
+    statusText?: string;
+    streaming?: boolean;
+    feedback?: 'up' | 'down';
+}
+
+const RIVO_LOGO = require('../assets/rivo.png');
+
+function ShimmerText({
+    text,
+    color,
+    highlightColor,
+}: {
+    text: string;
+    color: string;
+    highlightColor: string;
+}) {
+    const pulse = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        const loop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(pulse, {
+                    toValue: 1,
+                    duration: 720,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(pulse, {
+                    toValue: 0,
+                    duration: 720,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+            ]),
+        );
+        loop.start();
+        return () => loop.stop();
+    }, [pulse]);
+
+    const opacity = pulse.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.42, 0.96],
+    });
+
+    return (
+        <Animated.Text style={[styles.shimmerText, { color, opacity }]}>
+            {text}
+        </Animated.Text>
+    );
+}
+
+function renderFormattedText(
+    text: string,
+    textColor: string,
+    isDark: boolean,
+) {
+    const segments = text.split(/(```[\s\S]*?```)/g);
+    return segments.map((seg, idx) => {
+        if (seg.startsWith('```') && seg.endsWith('```') && seg.length >= 6) {
+            const inner = seg.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\n/, '');
+            return (
+                <ScrollView
+                    key={`code-${idx}`}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={[
+                        styles.codeBlock,
+                        {
+                            backgroundColor: isDark ? '#1A1B1E' : '#F3F4F6',
+                            borderColor: isDark
+                                ? 'rgba(255, 255, 255, 0.08)'
+                                : 'rgba(15, 23, 42, 0.08)',
+                        },
+                    ]}
+                >
+                    <Text
+                        selectable
+                        style={[
+                            styles.codeBlockText,
+                            { color: isDark ? '#E5E7EB' : '#111827' },
+                        ]}
+                    >
+                        {inner.trimEnd()}
+                    </Text>
+                </ScrollView>
+            );
+        }
+        if (!seg) return null;
+        return (
+            <Text
+                key={`txt-${idx}`}
+                selectable
+                style={[styles.assistantText, { color: textColor }]}
+            >
+                {seg}
+            </Text>
+        );
+    });
+}
+
+function AssistantMessageView({
+    msg,
+    isDark,
+    textPrimary,
+    mutedColor,
+    accentBlue,
+    onFeedback,
+}: {
+    msg: ChatMessage;
+    isDark: boolean;
+    textPrimary: string;
+    mutedColor: string;
+    accentBlue: string;
+    onFeedback: (id: string, vote: 'up' | 'down') => void;
+}) {
+    const [showThinking, setShowThinking] = useState(false);
+    const hasThinking = Boolean(msg.thinking && msg.thinking.trim().length > 0);
+    const showShimmer = Boolean(
+        msg.streaming && (!msg.text || msg.phase === 'loading' || msg.phase === 'processing' || msg.phase === 'thinking'),
+    );
+
+    return (
+        <View style={styles.assistantRow}>
+            <View style={styles.assistantHeader}>
+                <Image
+                    source={RIVO_LOGO}
+                    style={styles.assistantLogo}
+                    resizeMode="contain"
+                />
+                {showShimmer ? (
+                    <ShimmerText
+                        text={msg.statusText || 'Thinking...'}
+                        color={mutedColor}
+                        highlightColor={textPrimary}
+                    />
+                ) : null}
+            </View>
+
+            {hasThinking ? (
+                <View style={styles.thinkingSection}>
+                    <Pressable
+                        onPress={() => setShowThinking((prev) => !prev)}
+                        style={styles.thinkingToggle}
+                    >
+                        <Text style={[styles.thinkingToggleText, { color: mutedColor }]}>
+                            {showThinking ? 'Hide reasoning' : 'Thought process'}
+                        </Text>
+                        <Svg
+                            width={13}
+                            height={13}
+                            viewBox="0 0 24 24"
+                            accessible={false}
+                            style={{
+                                transform: [{ rotate: showThinking ? '180deg' : '0deg' }],
+                            }}
+                        >
+                            <Path
+                                d="M6 9l6 6 6-6"
+                                fill="none"
+                                stroke={mutedColor}
+                                strokeWidth={2}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                    </Pressable>
+                    {showThinking ? (
+                        <View
+                            style={[
+                                styles.thinkingBox,
+                                {
+                                    backgroundColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.04)'
+                                        : 'rgba(15, 23, 42, 0.04)',
+                                    borderLeftColor: accentBlue,
+                                },
+                            ]}
+                        >
+                            <Text style={[styles.thinkingBoxText, { color: mutedColor }]}>
+                                {msg.thinking}
+                            </Text>
+                        </View>
+                    ) : null}
+                </View>
+            ) : null}
+
+            {msg.text ? (
+                <View style={styles.assistantBody}>
+                    {renderFormattedText(msg.text, textPrimary, isDark)}
+                </View>
+            ) : null}
+
+            {!msg.streaming && msg.text ? (
+                <View style={styles.assistantActions}>
+                    <Pressable
+                        onPress={() => onFeedback(msg.id, 'up')}
+                        hitSlop={8}
+                        accessibilityLabel="Good response"
+                        style={styles.assistantActionBtn}
+                    >
+                        <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                            <Path
+                                d="M7 10v12M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"
+                                fill="none"
+                                stroke={msg.feedback === 'up' ? accentBlue : mutedColor}
+                                strokeWidth={1.7}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                    </Pressable>
+                    <Pressable
+                        onPress={() => onFeedback(msg.id, 'down')}
+                        hitSlop={8}
+                        accessibilityLabel="Bad response"
+                        style={styles.assistantActionBtn}
+                    >
+                        <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                            <Path
+                                d="M17 14V2M9 18.12L10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88z"
+                                fill="none"
+                                stroke={msg.feedback === 'down' ? '#EF4444' : mutedColor}
+                                strokeWidth={1.7}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                    </Pressable>
+                    <Pressable
+                        onPress={() => {
+                            Share.share({ message: msg.text }).catch(() => {});
+                        }}
+                        hitSlop={8}
+                        accessibilityLabel="Share or copy response"
+                        style={styles.assistantActionBtn}
+                    >
+                        <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                            <Rect
+                                x={9}
+                                y={9}
+                                width={13}
+                                height={13}
+                                rx={2}
+                                fill="none"
+                                stroke={mutedColor}
+                                strokeWidth={1.7}
+                            />
+                            <Path
+                                d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                                fill="none"
+                                stroke={mutedColor}
+                                strokeWidth={1.7}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                    </Pressable>
+                </View>
+            ) : null}
+        </View>
+    );
 }
 
 type ChatMode = 'Instant' | 'Thinking';
@@ -157,6 +426,7 @@ export default function ChatPage({
     const [input, setInput] = useState('');
     const [mode, setMode] = useState<ChatMode>('Instant');
     const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [isGenerating, setIsGenerating] = useState(false);
     const [keyboardOverlap, setKeyboardOverlap] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
     const [drawerSearch, setDrawerSearch] = useState('');
@@ -448,19 +718,114 @@ export default function ChatPage({
         outputRange: [1, 0.84],
     });
 
-    const handleSend = () => {
+    const handleMessageFeedback = (id: string, vote: 'up' | 'down') => {
+        setMessages((prev) =>
+            prev.map((m) =>
+                m.id === id
+                    ? { ...m, feedback: m.feedback === vote ? undefined : vote }
+                    : m,
+            ),
+        );
+    };
+
+    const handleSend = async () => {
         const trimmed = input.trim();
-        if (!trimmed) return;
+        if (!trimmed || isGenerating) return;
+        const now = Date.now();
         const userMsg: ChatMessage = {
-            id: `${Date.now()}-u`,
+            id: `${now}-u`,
             role: 'user',
             text: trimmed,
         };
-        setMessages((prev) => [...prev, userMsg]);
+        const assistantId = `${now}-a`;
+        const assistantPlaceholder: ChatMessage = {
+            id: assistantId,
+            role: 'assistant',
+            text: '',
+            thinking: '',
+            phase: 'processing',
+            statusText: mode === 'Thinking' ? 'Analyzing prompt...' : 'Reading prompt...',
+            streaming: true,
+        };
+        const nextHistory = [...messages, userMsg].map((m) => ({
+            role: m.role,
+            text: m.text,
+        }));
+
+        setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
         setInput('');
+        setIsGenerating(true);
         setTimeout(() => {
             scrollRef.current?.scrollToEnd({ animated: true });
         }, 60);
+
+        const targetModel = activeChatModel ?? {
+            id: 'qwen-3.5-0.8b',
+            name: 'Qwen 3.5 0.8B',
+        };
+
+        try {
+            const final = await generateLocalReply({
+                modelId: targetModel.id,
+                modelName: targetModel.name,
+                mode,
+                history: nextHistory,
+                profile,
+                onUpdate: (update) => {
+                    setMessages((prev) =>
+                        prev.map((m) =>
+                            m.id === assistantId
+                                ? {
+                                    ...m,
+                                    phase: update.phase,
+                                    statusText: update.statusText,
+                                    text: update.content,
+                                    thinking: update.thinking,
+                                }
+                                : m,
+                        ),
+                    );
+                },
+            });
+            setMessages((prev) =>
+                prev.map((m) =>
+                    m.id === assistantId
+                        ? {
+                            ...m,
+                            text: final.content || m.text || 'Done.',
+                            thinking: final.thinking || m.thinking,
+                            streaming: false,
+                        }
+                        : m,
+                ),
+            );
+        } catch (err) {
+            const errMsg =
+                err instanceof Error
+                    ? err.message
+                    : 'Unable to run local model on this device.';
+            const needsNativeBuild = /null|undefined|NativeModules|initLlama|RNLlama/i.test(
+                errMsg,
+            );
+            setMessages((prev) =>
+                prev.map((m) =>
+                    m.id === assistantId
+                        ? {
+                            ...m,
+                            text: needsNativeBuild
+                                ? 'Local llama.cpp runtime was just added. Build & install the Android app once so native inference is linked.'
+                                : errMsg,
+                            streaming: false,
+                        }
+                        : m,
+                ),
+            );
+        } finally {
+            setIsGenerating(false);
+            setTimeout(() => {
+                scrollRef.current?.scrollToEnd({ animated: true });
+            }, 60);
+        }
     };
 
     const handleSignOutPress = async () => {
@@ -694,29 +1059,35 @@ export default function ChatPage({
                         keyboardShouldPersistTaps="handled"
                     >
                         {messages.map((msg) => {
-                            const isUser = msg.role === 'user';
-                            return (
-                                <View
-                                    key={msg.id}
-                                    style={[
-                                        styles.bubble,
-                                        isUser
-                                            ? [styles.userBubble, { backgroundColor: accentBlue }]
-                                            : [
-                                                styles.assistantBubble,
-                                                { backgroundColor: isDark ? '#1E1F22' : '#F2F2F7' },
-                                            ],
-                                    ]}
-                                >
-                                    <Text
+                            if (msg.role === 'user') {
+                                return (
+                                    <View
+                                        key={msg.id}
                                         style={[
-                                            styles.bubbleText,
-                                            { color: isUser ? '#FFFFFF' : textPrimary },
+                                            styles.bubble,
+                                            styles.userBubble,
+                                            { backgroundColor: isDark ? '#2A2B2E' : '#F2F3F5' },
                                         ]}
                                     >
-                                        {msg.text}
-                                    </Text>
-                                </View>
+                                        <Text
+                                            selectable
+                                            style={[styles.bubbleText, { color: textPrimary }]}
+                                        >
+                                            {msg.text}
+                                        </Text>
+                                    </View>
+                                );
+                            }
+                            return (
+                                <AssistantMessageView
+                                    key={msg.id}
+                                    msg={msg}
+                                    isDark={isDark}
+                                    textPrimary={textPrimary}
+                                    mutedColor={mutedColor}
+                                    accentBlue={accentBlue}
+                                    onFeedback={handleMessageFeedback}
+                                />
                             );
                         })}
                     </ScrollView>
@@ -809,13 +1180,30 @@ export default function ChatPage({
                             </TactilePillButton>
 
                             <TactilePillButton
-                                onPress={hasText ? handleSend : () => { }}
-                                accessibilityLabel={hasText ? 'Send message' : 'Start voice call'}
+                                onPress={
+                                    isGenerating
+                                        ? () => {
+                                            stopLocalGeneration();
+                                        }
+                                        : hasText
+                                            ? handleSend
+                                            : () => { }
+                                }
+                                accessibilityLabel={
+                                    isGenerating
+                                        ? 'Stop generating'
+                                        : hasText
+                                            ? 'Send message'
+                                            : 'Start voice call'
+                                }
                                 isDark={isDark}
                                 radius={19}
                                 rippleColor="rgba(255, 255, 255, 0.24)"
                                 style={[styles.primaryAction, { backgroundColor: accentBlue }]}
                             >
+                                {isGenerating ? (
+                                    <View style={styles.stopSquare} />
+                                ) : (
                                 <View style={styles.primaryIconStack} pointerEvents="none">
                                     <Animated.View
                                         style={[
@@ -862,6 +1250,7 @@ export default function ChatPage({
                                         </Svg>
                                     </Animated.View>
                                 </View>
+                                )}
                             </TactilePillButton>
                         </View>
                     </View>
@@ -1947,6 +2336,83 @@ const styles = StyleSheet.create({
     bubbleText: {
         fontSize: 15.5,
         lineHeight: 21,
+    },
+    assistantRow: {
+        alignSelf: 'stretch',
+        paddingVertical: 4,
+        gap: 8,
+    },
+    assistantHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 9,
+    },
+    assistantLogo: {
+        width: 20,
+        height: 20,
+        borderRadius: 5,
+    },
+    shimmerText: {
+        fontSize: 14,
+        fontWeight: '500',
+        letterSpacing: -0.1,
+    },
+    thinkingSection: {
+        gap: 6,
+    },
+    thinkingToggle: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        alignSelf: 'flex-start',
+    },
+    thinkingToggleText: {
+        fontSize: 13,
+        fontWeight: '500',
+    },
+    thinkingBox: {
+        borderLeftWidth: 2,
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+    },
+    thinkingBoxText: {
+        fontSize: 13,
+        lineHeight: 18,
+    },
+    assistantBody: {
+        gap: 8,
+    },
+    assistantText: {
+        fontSize: 15.5,
+        lineHeight: 22.5,
+    },
+    codeBlock: {
+        borderRadius: 12,
+        borderWidth: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginVertical: 2,
+    },
+    codeBlockText: {
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+        fontSize: 13.5,
+        lineHeight: 19,
+    },
+    assistantActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        paddingTop: 2,
+    },
+    assistantActionBtn: {
+        paddingVertical: 2,
+    },
+    stopSquare: {
+        width: 12,
+        height: 12,
+        borderRadius: 2.5,
+        backgroundColor: '#FFFFFF',
     },
     composerCard: {
         borderRadius: 26,
