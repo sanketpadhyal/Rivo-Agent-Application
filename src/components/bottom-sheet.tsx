@@ -233,7 +233,7 @@ export default function BottomSheet({
                   ? Math.max(260, windowHeight - keyboardHeight - insets.top - 16)
                   : windowHeight * 0.86,
               paddingBottom:
-                (keyboardHeight > 0 ? 10 : Math.max(insets.bottom, 16)) + 8,
+                (keyboardHeight > 0 ? 18 : Math.max(insets.bottom, 16)) + 8,
               transform: [{ translateY }, { scale: sheetScale }],
             },
           ]}
