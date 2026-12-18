@@ -1275,7 +1275,12 @@ export default function ChatPage({
                 </View>
 
                 {messages.length === 0 ? (
-                    <View style={styles.emptyStage}>
+                    <View
+                        style={[
+                            styles.emptyStage,
+                            { paddingBottom: insets.bottom + 124 + keyboardOverlap },
+                        ]}
+                    >
                         <Animated.View
                             pointerEvents="none"
                             style={{
