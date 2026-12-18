@@ -922,6 +922,41 @@ function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
     );
 }
 
+const QUIZ_STATE_KEY = '@rivo_quiz_state_v1';
+
+type CachedQuizState = {
+    answers: Record<number, string>;
+    activeIdx: number;
+    showResults: boolean;
+};
+
+let quizStateCache: Record<string, CachedQuizState> | null = null;
+
+async function getAllQuizStates(): Promise<Record<string, CachedQuizState>> {
+    if (quizStateCache) return quizStateCache;
+    try {
+        const raw = await AsyncStorage.getItem(QUIZ_STATE_KEY);
+        quizStateCache = raw ? (JSON.parse(raw) as Record<string, CachedQuizState>) : {};
+    } catch {
+        quizStateCache = {};
+    }
+    return quizStateCache;
+}
+
+async function saveQuizState(quizKey: string, state: CachedQuizState | null): Promise<void> {
+    const all = await getAllQuizStates();
+    if (state) {
+        all[quizKey] = state;
+    } else {
+        delete all[quizKey];
+    }
+    quizStateCache = all;
+    try {
+        await AsyncStorage.setItem(QUIZ_STATE_KEY, JSON.stringify(all));
+    } catch {
+    }
+}
+
 const QuizDeckView = React.memo(function QuizDeckView({
     items,
     isDark,
@@ -929,14 +964,40 @@ const QuizDeckView = React.memo(function QuizDeckView({
     items: Array<Extract<FormattedBlock, { type: 'quiz' }>>;
     isDark: boolean;
 }) {
-    const [activeIdx, setActiveIdx] = useState(0);
-    const [answers, setAnswers] = useState<Record<number, string>>({});
-    const [showResults, setShowResults] = useState(false);
+    const quizKey = items
+        .map((q) => q.question.slice(0, 48))
+        .join('|')
+        .toLowerCase();
+    const initialCached = quizStateCache?.[quizKey];
+    const [activeIdx, setActiveIdx] = useState(initialCached?.activeIdx ?? 0);
+    const [answers, setAnswers] = useState<Record<number, string>>(initialCached?.answers ?? {});
+    const [showResults, setShowResults] = useState(Boolean(initialCached?.showResults));
     const revealAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(0)).current;
     const fadeAnim = useRef(new Animated.Value(1)).current;
-    const resultsAnim = useRef(new Animated.Value(0)).current;
+    const resultsAnim = useRef(new Animated.Value(initialCached?.showResults ? 1 : 0)).current;
     const slideDirRef = useRef(1);
+
+    useEffect(() => {
+        let mounted = true;
+        if (!quizStateCache) {
+            getAllQuizStates()
+                .then((all) => {
+                    const cached = all[quizKey];
+                    if (!mounted || !cached) return;
+                    setAnswers(cached.answers ?? {});
+                    setActiveIdx(cached.activeIdx ?? 0);
+                    setShowResults(Boolean(cached.showResults));
+                    if (cached.showResults) {
+                        resultsAnim.setValue(1);
+                    }
+                })
+                .catch(() => { });
+        }
+        return () => {
+            mounted = false;
+        };
+    }, [quizKey, resultsAnim]);
 
     const safeIdx = Math.min(activeIdx, Math.max(0, items.length - 1));
     const current = items[safeIdx];
@@ -1019,7 +1080,13 @@ const QuizDeckView = React.memo(function QuizDeckView({
 
     const handlePick = (label: string) => {
         if (selected !== null) return;
-        setAnswers((prev) => ({ ...prev, [safeIdx]: label }));
+        const nextAnswers = { ...answers, [safeIdx]: label };
+        setAnswers(nextAnswers);
+        saveQuizState(quizKey, {
+            answers: nextAnswers,
+            activeIdx: safeIdx,
+            showResults,
+        }).catch(() => { });
         if (current.answer && label === current.answer) {
             triggerHaptic('done');
         } else {
@@ -1032,6 +1099,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
         setAnswers({});
         setActiveIdx(0);
         setShowResults(false);
+        saveQuizState(quizKey, null).catch(() => { });
     };
 
     if (showResults) {
@@ -1272,8 +1340,19 @@ const QuizDeckView = React.memo(function QuizDeckView({
                     onPress={() => {
                         triggerHaptic('tap');
                         if (safeIdx < items.length - 1) {
-                            transitionToQuestion(safeIdx + 1);
+                            const nextIdx = safeIdx + 1;
+                            saveQuizState(quizKey, {
+                                answers,
+                                activeIdx: nextIdx,
+                                showResults: false,
+                            }).catch(() => { });
+                            transitionToQuestion(nextIdx);
                         } else {
+                            saveQuizState(quizKey, {
+                                answers,
+                                activeIdx: safeIdx,
+                                showResults: true,
+                            }).catch(() => { });
                             setShowResults(true);
                         }
                     }}
