@@ -7,6 +7,7 @@ export const SETUP_PAGE_KEYS = [
   'chat-model-page',
   'image-recognisation-page',
   'voice-model-page',
+  'image-generator-page',
   'about-you-page',
 ] as const;
 
@@ -20,6 +21,7 @@ export interface LocalUserProfile {
   'chat-model-page': string;
   'image-recognisation-page': string;
   'voice-model-page': string;
+  'image-generator-page': string;
   'about-you-page': string;
 }
 
@@ -34,6 +36,7 @@ export function createEmptyProfile(): LocalUserProfile {
     'chat-model-page': '',
     'image-recognisation-page': '',
     'voice-model-page': '',
+    'image-generator-page': '',
     'about-you-page': '',
   };
 }

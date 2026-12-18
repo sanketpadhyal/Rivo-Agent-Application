@@ -270,7 +270,7 @@ export default function ChatModelPage({
                         pointerEvents="none"
                         style={[styles.stepText, isDark && styles.mutedDark, { opacity: stepOpacity }]}
                     >
-                        3 / 6
+                        3 / 7
                     </Animated.Text>
                     <Animated.View
                         pointerEvents={showDownload ? 'auto' : 'none'}

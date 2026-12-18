@@ -109,7 +109,7 @@ export default function PermissionPage(props: SetupPageProps) {
     <SetupShell
       {...props}
       step={2}
-      totalSteps={6}
+      totalSteps={7}
       title="Permissions"
       subtitle="Set up notifications and background activity."
       nextDisabled={pending || !canContinue(status)}

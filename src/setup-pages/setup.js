@@ -5,6 +5,7 @@ import PageTransition, {
 } from '../navigation/page-transition';
 import AboutYouPage from './about-you-page';
 import ChatModelPage from './chat-model-page';
+import ImageGeneratorPage from './image-generator-page';
 import ImageRecognisationPage from './image-recognisation-page';
 import PermissionPage from './permission-page';
 import {
@@ -21,6 +22,7 @@ const PAGES = [
   ChatModelPage,
   ImageRecognisationPage,
   VoiceModelPage,
+  ImageGeneratorPage,
   AboutYouPage,
 ];
 

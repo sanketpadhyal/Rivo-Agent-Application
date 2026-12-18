@@ -252,7 +252,7 @@ export default function VoiceModelPage({
                         pointerEvents="none"
                         style={[styles.stepText, isDark && styles.mutedDark, { opacity: stepOpacity }]}
                     >
-                        5 / 6
+                        5 / 7
                     </Animated.Text>
                     <Animated.View
                         pointerEvents={showDownload ? 'auto' : 'none'}

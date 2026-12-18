@@ -6,8 +6,8 @@ export default function AboutYouPage(props: SetupPageProps) {
   return (
     <SetupShell
       {...props}
-      step={6}
-      totalSteps={6}
+      step={7}
+      totalSteps={7}
       title={`About You${displayName}`}
       subtitle="Personalize Rivo for your preferences."
     />

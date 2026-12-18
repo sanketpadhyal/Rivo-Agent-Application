@@ -65,7 +65,7 @@ export default function WhatIsPage(props: SetupPageProps) {
     <SetupShell
       {...props}
       step={1}
-      totalSteps={6}
+      totalSteps={7}
       title="Welcome to Rivo"
       subtitle="Features Rivo provides."
     >
