@@ -1943,12 +1943,29 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
     );
 });
 
+const DOT_GRID_COUNT = 18;
+const DOT_GRID_SPACING = 100 / DOT_GRID_COUNT;
+const DOT_GRID_POINTS: Array<{ x: number; y: number; alpha: number }> = [];
+for (let r = 0; r < DOT_GRID_COUNT; r += 1) {
+    for (let c = 0; c < DOT_GRID_COUNT; c += 1) {
+        const cx = (c + 0.5) * DOT_GRID_SPACING;
+        const cy = (r + 0.5) * DOT_GRID_SPACING;
+        const dx1 = cx - 32;
+        const dy1 = cy - 28;
+        const dx2 = cx - 72;
+        const dy2 = cy - 72;
+        const wave1 = Math.exp(-(dx1 * dx1 + dy1 * dy1) / 1100);
+        const wave2 = Math.exp(-(dx2 * dx2 + dy2 * dy2) / 1200);
+        const alpha = Math.min(0.95, 0.14 + Math.max(wave1, wave2) * 0.78);
+        DOT_GRID_POINTS.push({ x: cx, y: cy, alpha });
+    }
+}
+
 const ImageGenCard = React.memo(function ImageGenCard({
     imageGen,
     generatedImage,
     streaming,
     isDark,
-    textPrimary,
     mutedColor,
 }: {
     imageGen?: ChatMessage['imageGen'];
@@ -1958,25 +1975,25 @@ const ImageGenCard = React.memo(function ImageGenCard({
     textPrimary: string;
     mutedColor: string;
 }) {
-    const shimmerAnim = useRef(new Animated.Value(0)).current;
+    const pulseAnim = useRef(new Animated.Value(0)).current;
     const isWorking = Boolean(streaming) && !generatedImage;
 
     useEffect(() => {
         if (!isWorking) {
-            shimmerAnim.setValue(0);
+            pulseAnim.setValue(0);
             return undefined;
         }
         const loop = Animated.loop(
             Animated.sequence([
-                Animated.timing(shimmerAnim, {
+                Animated.timing(pulseAnim, {
                     toValue: 1,
-                    duration: 1100,
+                    duration: 1400,
                     easing: Easing.inOut(Easing.sin),
                     useNativeDriver: true,
                 }),
-                Animated.timing(shimmerAnim, {
+                Animated.timing(pulseAnim, {
                     toValue: 0,
-                    duration: 1100,
+                    duration: 1400,
                     easing: Easing.inOut(Easing.sin),
                     useNativeDriver: true,
                 }),
@@ -1984,23 +2001,48 @@ const ImageGenCard = React.memo(function ImageGenCard({
         );
         loop.start();
         return () => loop.stop();
-    }, [isWorking, shimmerAnim]);
+    }, [isWorking, pulseAnim]);
 
-    const glowOpacity = shimmerAnim.interpolate({
+    const gridOpacity = pulseAnim.interpolate({
         inputRange: [0, 1],
-        outputRange: [0.42, 0.92],
+        outputRange: [0.48, 1],
     });
+
+    const handleOpenInGallery = () => {
+        if (!generatedImage) return;
+        triggerHaptic('tap');
+        const mediaLib = NativeModules.RivoMediaLibrary as
+            | { openInGallery?: (uri: string) => Promise<string> }
+            | undefined;
+        if (mediaLib?.openInGallery) {
+            mediaLib.openInGallery(generatedImage).catch(() => {
+                Share.share({ url: generatedImage, message: generatedImage }).catch(() => { });
+            });
+            return;
+        }
+        Share.share({ url: generatedImage, message: generatedImage }).catch(() => { });
+    };
+
+    const handleShareImage = () => {
+        if (!generatedImage) return;
+        triggerHaptic('tap');
+        Share.share({
+            url: generatedImage,
+            message: generatedImage,
+        }).catch(() => { });
+    };
 
     if (generatedImage) {
         return (
             <View style={styles.imageGenDoneWrap}>
-                <View
+                <Pressable
+                    onPress={handleOpenInGallery}
                     style={[
                         styles.imageGenResultFrame,
                         {
-                            backgroundColor: isDark ? '#14191F' : '#E2E8F0',
+                            backgroundColor: isDark ? '#0B0F14' : '#E2E8F0',
                             borderColor: isDark
-                                ? 'rgba(255, 255, 255, 0.1)'
+                                ? 'rgba(255, 255, 255, 0.08)'
                                 : 'rgba(15, 23, 42, 0.1)',
                         },
                     ]}
@@ -2010,9 +2052,32 @@ const ImageGenCard = React.memo(function ImageGenCard({
                         style={styles.imageGenResultImg}
                         resizeMode="cover"
                     />
-                </View>
+                    <Pressable
+                        onPress={handleOpenInGallery}
+                        style={styles.imageGenOverlayEdit}
+                        hitSlop={6}
+                    >
+                        <Text style={styles.imageGenOverlayEditText}>Edit</Text>
+                    </Pressable>
+                    <Pressable
+                        onPress={handleShareImage}
+                        style={styles.imageGenOverlayShare}
+                        hitSlop={6}
+                    >
+                        <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                            <Path
+                                d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"
+                                fill="none"
+                                stroke="#FFFFFF"
+                                strokeWidth={2}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                    </Pressable>
+                </Pressable>
                 <Text style={[styles.imageGenHint, { color: mutedColor }]}>
-                    {`${imageGen?.totalSteps ?? IMAGEGEN_DEFAULT_STEPS} steps · Realistic Vision V6 Q8`}
+                    {`${imageGen?.totalSteps ?? IMAGEGEN_DEFAULT_STEPS} steps · Realistic Vision V6 Q8 · Tap to open in Gallery`}
                 </Text>
             </View>
         );
@@ -2021,62 +2086,64 @@ const ImageGenCard = React.memo(function ImageGenCard({
     if (!imageGen) return null;
 
     if (isWorking) {
-        const pct = Math.max(4, Math.min(100, imageGen.progress || Math.round((imageGen.step / Math.max(1, imageGen.totalSteps)) * 100)));
+        const pct = Math.max(
+            0,
+            Math.min(
+                100,
+                imageGen.progress ||
+                    Math.round((imageGen.step / Math.max(1, imageGen.totalSteps)) * 100),
+            ),
+        );
         return (
-            <View style={styles.imageGenProgressWrap}>
+            <View style={styles.imageGenDoneWrap}>
                 <View
                     style={[
-                        styles.imageGenAccentLine,
-                        { backgroundColor: '#A855F7' },
+                        styles.imageGenDotCard,
+                        {
+                            backgroundColor: isDark ? '#05070B' : '#EEF2F7',
+                            borderColor: isDark
+                                ? 'rgba(59, 130, 246, 0.14)'
+                                : 'rgba(59, 130, 246, 0.18)',
+                        },
                     ]}
-                />
-                <View style={styles.imageGenProgressBody}>
-                    <Animated.View
+                >
+                    <Animated.View style={[styles.imageGenDotGridWrap, { opacity: gridOpacity }]}>
+                        <Svg width="100%" height="100%" viewBox="0 0 100 100" accessible={false}>
+                            {DOT_GRID_POINTS.map((pt, idx) => (
+                                <Circle
+                                    key={idx}
+                                    cx={pt.x}
+                                    cy={pt.y}
+                                    r={0.55}
+                                    fill={isDark ? '#3B82F6' : '#2563EB'}
+                                    fillOpacity={pt.alpha}
+                                />
+                            ))}
+                        </Svg>
+                    </Animated.View>
+                    <View
                         style={[
-                            styles.imageGenShimmerBox,
+                            styles.imageGenPctPill,
                             {
-                                opacity: glowOpacity,
-                                backgroundColor: isDark ? '#151D24' : '#CBD5E1',
-                                borderColor: isDark
-                                    ? 'rgba(168, 85, 247, 0.32)'
-                                    : 'rgba(124, 58, 237, 0.25)',
+                                backgroundColor: isDark
+                                    ? 'rgba(28, 32, 40, 0.92)'
+                                    : 'rgba(255, 255, 255, 0.92)',
                             },
                         ]}
                     >
-                        <Svg width={28} height={28} viewBox="0 0 24 24" accessible={false}>
-                            <Path
-                                d="M12 3l1.8 4.9L19 9.7l-4.2 2.9 1.3 5-4.1-2.8L7.9 17.6l1.3-5L5 9.7l5.2-1.8L12 3z"
-                                fill="#A855F7"
-                                opacity={0.85}
-                            />
-                        </Svg>
-                    </Animated.View>
-                    <View style={styles.imageGenProgressMeta}>
-                        <Text style={[styles.imageGenStepLabel, { color: textPrimary }]}>
-                            {`Step ${imageGen.step}/${imageGen.totalSteps}`}
-                        </Text>
-                        <Text style={[styles.imageGenEtaLabel, { color: mutedColor }]}>
-                            {`~${formatEta(imageGen.etaSec)} left`}
-                        </Text>
-                        <View
+                        <Text
                             style={[
-                                styles.imageGenTrack,
-                                {
-                                    backgroundColor: isDark
-                                        ? 'rgba(255, 255, 255, 0.08)'
-                                        : 'rgba(15, 23, 42, 0.08)',
-                                },
+                                styles.imageGenPctText,
+                                { color: isDark ? '#60A5FA' : '#2563EB' },
                             ]}
                         >
-                            <View
-                                style={[
-                                    styles.imageGenTrackFill,
-                                    { width: `${pct}%` },
-                                ]}
-                            />
-                        </View>
+                            {`${pct}%`}
+                        </Text>
                     </View>
                 </View>
+                <Text style={[styles.imageGenHint, { color: mutedColor }]}>
+                    {`Step ${imageGen.step}/${imageGen.totalSteps} · ~${formatEta(imageGen.etaSec)} left`}
+                </Text>
             </View>
         );
     }
@@ -6178,16 +6245,67 @@ const styles = StyleSheet.create({
         marginBottom: 6,
         gap: 6,
     },
-    imageGenResultFrame: {
-        width: '86%',
+    imageGenDotCard: {
+        width: '88%',
         aspectRatio: 1,
         borderRadius: 18,
         overflow: 'hidden',
         borderWidth: StyleSheet.hairlineWidth,
+        position: 'relative',
+    },
+    imageGenDotGridWrap: {
+        width: '100%',
+        height: '100%',
+        padding: 8,
+    },
+    imageGenPctPill: {
+        position: 'absolute',
+        right: 12,
+        bottom: 12,
+        borderRadius: 999,
+        paddingHorizontal: 14,
+        paddingVertical: 6,
+    },
+    imageGenPctText: {
+        fontSize: 13.5,
+        fontWeight: '600',
+    },
+    imageGenResultFrame: {
+        width: '88%',
+        aspectRatio: 1,
+        borderRadius: 18,
+        overflow: 'hidden',
+        borderWidth: StyleSheet.hairlineWidth,
+        position: 'relative',
     },
     imageGenResultImg: {
         width: '100%',
         height: '100%',
+    },
+    imageGenOverlayEdit: {
+        position: 'absolute',
+        left: 12,
+        bottom: 12,
+        borderRadius: 999,
+        backgroundColor: 'rgba(20, 22, 26, 0.72)',
+        paddingHorizontal: 14,
+        paddingVertical: 6,
+    },
+    imageGenOverlayEditText: {
+        color: '#FFFFFF',
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    imageGenOverlayShare: {
+        position: 'absolute',
+        right: 12,
+        bottom: 12,
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: 'rgba(20, 22, 26, 0.72)',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     imageGenHint: {
         fontSize: 12,
