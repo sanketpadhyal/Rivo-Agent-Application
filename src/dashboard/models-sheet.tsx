@@ -5,6 +5,7 @@ import {
   Easing,
   Image,
   type ImageSourcePropType,
+  NativeModules,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -303,7 +304,41 @@ export default function ModelsSheet({
 
       const imagegenIds = parseJsonArray(imagegenIdsRaw);
       const imagegenFiles = parseJsonRecord(imagegenFilesRaw);
-      if (imagegenIds.length > 0 || imagegenFiles['sd-1.5-q4-imagegen']) {
+      const rv6Entry = imagegenFiles['realistic-vision-v6-q8-imagegen'];
+      let rv6OnDisk: { exists?: boolean; sizeBytes?: number } | null = null;
+      const downloader = NativeModules.RivoModelDownloader as
+        | {
+            isDownloaded?: (
+              filename: string,
+              expectedBytes: number,
+            ) => Promise<{ exists?: boolean; sizeBytes?: number }>;
+          }
+        | undefined;
+      if (downloader?.isDownloaded) {
+        try {
+          rv6OnDisk = await downloader.isDownloaded(
+            rv6Entry?.fileName || 'realisticVisionV60B1_v51HyperVAE-Q8_0.gguf',
+            0,
+          );
+        } catch {
+          rv6OnDisk = null;
+        }
+      }
+      if (rv6OnDisk?.exists || rv6Entry) {
+        const sizeBytes = rv6OnDisk?.sizeBytes || rv6Entry?.sizeBytes || 1765950304;
+        next.push({
+          id: 'realistic-vision-v6-q8-imagegen',
+          suite: 'imagegen',
+          name: 'Realistic Vision V6 Q8',
+          company: 'SG161222',
+          params: 'Q8_0',
+          sizeLabel: formatBytes(sizeBytes),
+          sizeBytes,
+          logo: HF_LOGO,
+          active: true,
+          selectable: false,
+        });
+      } else if (imagegenIds.length > 0 || imagegenFiles['sd-1.5-q4-imagegen']) {
         const file = imagegenFiles['sd-1.5-q4-imagegen'];
         const sizeBytes = file?.sizeBytes ?? 1494 * 1024 * 1024;
         next.push({
