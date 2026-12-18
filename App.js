@@ -16,13 +16,27 @@ import {
 } from './src/setup-pages/user-profile';
 
 ExpoSplashScreen.preventAutoHideAsync().catch(() => {});
+try {
+  ExpoSplashScreen.setOptions({ duration: 300, fade: true });
+} catch {
+}
+
+const MIN_SPLASH_MS = 1600;
 
 function RootNavigator() {
   const isDark = useColorScheme() === 'dark';
   const [initializing, setInitializing] = useState(true);
+  const [splashReady, setSplashReady] = useState(false);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [showAllSet, setShowAllSet] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSplashReady(true);
+    }, MIN_SPLASH_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -53,12 +67,12 @@ function RootNavigator() {
   }, []);
 
   useEffect(() => {
-    if (!initializing) {
+    if (!initializing && splashReady) {
       ExpoSplashScreen.hideAsync().catch(() => {});
     }
-  }, [initializing]);
+  }, [initializing, splashReady]);
 
-  if (initializing) {
+  if (initializing || !splashReady) {
     return null;
   }
 
