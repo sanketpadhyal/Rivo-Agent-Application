@@ -2000,11 +2000,11 @@ const styles = StyleSheet.create({
     },
     filterPillActive: {
         backgroundColor: '#FFF1F2',
-        borderColor: '#F43F5E',
+        borderColor: 'transparent',
     },
     filterPillActiveDark: {
         backgroundColor: '#3B1420',
-        borderColor: '#FB7185',
+        borderColor: 'transparent',
     },
     allLogoStack: {
         flexDirection: 'row',

@@ -2275,11 +2275,11 @@ const styles = StyleSheet.create({
     },
     filterPillActive: {
         backgroundColor: '#EAF3FF',
-        borderColor: '#007AFF',
+        borderColor: 'transparent',
     },
     filterPillActiveDark: {
         backgroundColor: '#132C47',
-        borderColor: '#0A84FF',
+        borderColor: 'transparent',
     },
     filterLogo: {
         width: 16,
