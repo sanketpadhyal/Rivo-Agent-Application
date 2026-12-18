@@ -129,11 +129,21 @@ function renderInlineMarkdown(
     isDark: boolean,
     keyPrefix: string,
 ) {
-    const tokens = line.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+    const tokens = line.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\*[^*]+\*)/g);
     return tokens.map((tok, i) => {
         if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
             return (
                 <Text key={`${keyPrefix}-b-${i}`} style={{ fontWeight: '600', color: textColor }}>
+                    {tok.slice(2, -2)}
+                </Text>
+            );
+        }
+        if (tok.startsWith('~~') && tok.endsWith('~~') && tok.length > 4) {
+            return (
+                <Text
+                    key={`${keyPrefix}-s-${i}`}
+                    style={{ textDecorationLine: 'line-through', opacity: 0.72, color: textColor }}
+                >
                     {tok.slice(2, -2)}
                 </Text>
             );
@@ -153,6 +163,17 @@ function renderInlineMarkdown(
                     ]}
                 >
                     {` ${tok.slice(1, -1)} `}
+                </Text>
+            );
+        }
+        const linkMatch = tok.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+        if (linkMatch) {
+            return (
+                <Text
+                    key={`${keyPrefix}-l-${i}`}
+                    style={{ color: '#0088FF', textDecorationLine: 'underline' }}
+                >
+                    {linkMatch[1]}
                 </Text>
             );
         }
@@ -280,7 +301,111 @@ function renderFormattedText(
                     if (!trimmed) {
                         return <View key={`sp-${idx}-${lIdx}`} style={styles.mdSpacer} />;
                     }
-                    const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+                    if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+                        return (
+                            <View
+                                key={`hr-${idx}-${lIdx}`}
+                                style={[
+                                    styles.mdRule,
+                                    {
+                                        backgroundColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.12)'
+                                            : 'rgba(15, 23, 42, 0.12)',
+                                    },
+                                ]}
+                            />
+                        );
+                    }
+                    const checkMatch = line.match(/^\s*[-*]\s+\[([ xX])\]\s+(.+)$/);
+                    if (checkMatch) {
+                        const checked = checkMatch[1].toLowerCase() === 'x';
+                        return (
+                            <View key={`ck-${idx}-${lIdx}`} style={styles.mdListRow}>
+                                <View
+                                    style={[
+                                        styles.mdCheckbox,
+                                        {
+                                            borderColor: checked
+                                                ? '#0088FF'
+                                                : isDark
+                                                    ? 'rgba(255, 255, 255, 0.35)'
+                                                    : 'rgba(15, 23, 42, 0.35)',
+                                            backgroundColor: checked ? '#0088FF' : 'transparent',
+                                        },
+                                    ]}
+                                >
+                                    {checked ? (
+                                        <Text style={styles.mdCheckboxTick}>✓</Text>
+                                    ) : null}
+                                </View>
+                                <Text
+                                    selectable
+                                    style={[
+                                        styles.assistantText,
+                                        styles.mdListText,
+                                        {
+                                            color: textColor,
+                                            textDecorationLine: checked ? 'line-through' : 'none',
+                                            opacity: checked ? 0.65 : 1,
+                                        },
+                                    ]}
+                                >
+                                    {renderInlineMarkdown(checkMatch[2], textColor, isDark, `ck-${idx}-${lIdx}`)}
+                                </Text>
+                            </View>
+                        );
+                    }
+                    if (/^\s*\|.+\|\s*$/.test(line)) {
+                        const cells = line
+                            .trim()
+                            .replace(/^\|/, '')
+                            .replace(/\|$/, '')
+                            .split('|')
+                            .map((c) => c.trim());
+                        if (cells.every((c) => /^:?-+:?$/.test(c))) {
+                            return null;
+                        }
+                        const isHeader = lIdx === 0 || (lIdx + 1 < lines.length && /^\s*\|[\s:-]+\|/.test(lines[lIdx + 1]));
+                        return (
+                            <ScrollView
+                                key={`tb-${idx}-${lIdx}`}
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                            >
+                                <View
+                                    style={[
+                                        styles.mdTableRow,
+                                        {
+                                            borderBottomColor: isDark
+                                                ? 'rgba(255, 255, 255, 0.1)'
+                                                : 'rgba(15, 23, 42, 0.1)',
+                                            backgroundColor: isHeader
+                                                ? isDark
+                                                    ? 'rgba(255, 255, 255, 0.06)'
+                                                    : 'rgba(15, 23, 42, 0.05)'
+                                                : 'transparent',
+                                        },
+                                    ]}
+                                >
+                                    {cells.map((cell, cIdx) => (
+                                        <Text
+                                            key={`tc-${idx}-${lIdx}-${cIdx}`}
+                                            style={[
+                                                styles.mdTableCell,
+                                                {
+                                                    color: textColor,
+                                                    fontWeight: isHeader ? '600' : '400',
+                                                },
+                                            ]}
+                                        >
+                                            {renderInlineMarkdown(cell, textColor, isDark, `tc-${idx}-${lIdx}-${cIdx}`)}
+                                        </Text>
+                                    ))}
+                                </View>
+                            </ScrollView>
+                        );
+                    }
+                    const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
                     if (headingMatch) {
                         const level = headingMatch[1].length;
                         return (
@@ -451,41 +576,8 @@ function AssistantMessageView({
             {!msg.streaming && msg.text ? (
                 <View style={styles.assistantActions}>
                     <Pressable
-                        onPress={() => onFeedback(msg.id, 'up')}
-                        hitSlop={8}
-                        accessibilityLabel="Good response"
-                        style={styles.assistantActionBtn}
-                    >
-                        <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-                            <Path
-                                d="M7 10v12M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"
-                                fill="none"
-                                stroke={msg.feedback === 'up' ? accentBlue : mutedColor}
-                                strokeWidth={1.7}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                        </Svg>
-                    </Pressable>
-                    <Pressable
-                        onPress={() => onFeedback(msg.id, 'down')}
-                        hitSlop={8}
-                        accessibilityLabel="Bad response"
-                        style={styles.assistantActionBtn}
-                    >
-                        <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-                            <Path
-                                d="M17 14V2M9 18.12L10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88z"
-                                fill="none"
-                                stroke={msg.feedback === 'down' ? '#EF4444' : mutedColor}
-                                strokeWidth={1.7}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                        </Svg>
-                    </Pressable>
-                    <Pressable
                         onPress={() => {
+                            triggerHaptic('tap');
                             Share.share({ message: msg.text }).catch(() => { });
                         }}
                         hitSlop={8}
@@ -531,8 +623,81 @@ interface SelectableChatModel {
 const CHAT_STORAGE_KEY = 'rivo_downloaded_chat_models_v2';
 const CHAT_ACTIVE_KEY = 'rivo_selected_chat_model';
 const CHAT_CUSTOM_KEY = '@rivo_imported_chat_models_v1';
+const SAVED_CHATS_KEY = '@rivo_saved_chats_v1';
 const HF_LOGO = require('../assets/hugging-face.png');
 const DROPDOWN_ROW_HEIGHT = 48;
+
+interface SavedChatSession {
+    id: string;
+    title: string;
+    updatedAt: number;
+    messages: ChatMessage[];
+}
+
+function deriveChatTitle(msgs: ChatMessage[]): string {
+    const cleanText = (s: string) =>
+        s
+            .replace(/```[\s\S]*?```/g, ' ')
+            .replace(/[#*_`~>|[\]()]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+    const joined = msgs
+        .slice(0, 4)
+        .map((m) => m.text)
+        .join(' ');
+    const lower = joined.toLowerCase();
+
+    if (/(who made|who created|sanket padhyal|@sanketpadhyal)/.test(lower)) return 'Rivo AI Creator';
+    if (/(palindrome|python|javascript|typescript|react native|sql|debounce|big-?o|recursion)/.test(lower)) {
+        if (/palindrome/.test(lower)) return 'Python Palindrome';
+        if (/react native/.test(lower)) return 'React Native Code';
+        if (/sql|salary/.test(lower)) return 'SQL Query Help';
+        if (/debounce/.test(lower)) return 'JS Debounce Guide';
+        if (/big-?o/.test(lower)) return 'Big-O Complexity';
+        if (/recursion/.test(lower)) return 'Recursion Explained';
+        if (/python/.test(lower)) return 'Python Coding';
+        return 'Coding Help';
+    }
+    if (/(newton|photosynthesis|tcp vs udp|ram and storage|exam|study|quiz|flashcard)/.test(lower)) {
+        if (/newton/.test(lower)) return "Newton's Laws Notes";
+        if (/photosynthesis/.test(lower)) return 'Photosynthesis Notes';
+        if (/tcp|udp/.test(lower)) return 'TCP vs UDP Study';
+        if (/ram|storage/.test(lower)) return 'RAM vs Storage';
+        if (/exam|stressed|study plan/.test(lower)) return 'Exam Study Plan';
+        return 'Study Session';
+    }
+    if (/(git |rest api|graphql|json )/.test(lower)) {
+        if (/git /.test(lower)) return 'Git Quick Guide';
+        if (/graphql|rest api/.test(lower)) return 'REST vs GraphQL';
+        return 'JSON Example';
+    }
+
+    const firstReply = msgs.find((m) => m.role === 'assistant' && !m.streaming && m.text.trim().length > 0);
+    if (firstReply) {
+        const heading = firstReply.text.match(/^#{1,3}\s+([^\n]+)/m)?.[1];
+        const source = cleanText(heading || firstReply.text.split(/[.!?\n]/)[0] || '');
+        const words = source
+            .split(' ')
+            .filter((w) => w.length > 1 && !/^(the|and|for|with|that|this|here|sure|yes|hello|hi|hey|i|am|is|are|a|an|to|of|in|on)$/i.test(w))
+            .slice(0, 3);
+        if (words.length >= 2) {
+            return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        }
+    }
+
+    const firstUser = msgs.find((m) => m.role === 'user');
+    if (firstUser) {
+        const words = cleanText(firstUser.text)
+            .split(' ')
+            .filter((w) => w.length > 1)
+            .slice(0, 3);
+        if (words.length > 0) {
+            return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        }
+    }
+    return 'New conversation';
+}
 
 function TactilePillButton({
     onPress,
@@ -632,6 +797,8 @@ export default function ChatPage({
     const [input, setInput] = useState('');
     const [mode, setMode] = useState<ChatMode>('Instant');
     const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [savedChats, setSavedChats] = useState<SavedChatSession[]>([]);
+    const [activeChatId, setActiveChatId] = useState<string | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [showScrollDown, setShowScrollDown] = useState(false);
     const scrollBtnAnim = useRef(new Animated.Value(0)).current;
@@ -1125,12 +1292,83 @@ export default function ChatPage({
         outputRange: [0, 0.14],
     });
 
-    const drawerChatTitles = messages.length > 0 ? [messages[0].text] : [];
-    const filteredDrawerChats = drawerSearch.trim()
-        ? drawerChatTitles.filter((t) =>
-            t.toLowerCase().includes(drawerSearch.trim().toLowerCase()),
+    useEffect(() => {
+        let mounted = true;
+        AsyncStorage.getItem(SAVED_CHATS_KEY)
+            .then((raw) => {
+                if (!mounted || !raw) return;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) {
+                    setSavedChats(parsed);
+                }
+            })
+            .catch(() => { });
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (messages.length === 0) return;
+        if (messages.some((m) => m.streaming)) return;
+        const sessionId = activeChatId || `chat-${Date.now()}`;
+        if (!activeChatId) {
+            setActiveChatId(sessionId);
+        }
+        const title = deriveChatTitle(messages);
+        const cleaned = messages.map((m) => ({
+            ...m,
+            streaming: false,
+            statusText: undefined,
+        }));
+        setSavedChats((prev) => {
+            const others = prev.filter((c) => c.id !== sessionId);
+            const next: SavedChatSession[] = [
+                { id: sessionId, title, updatedAt: Date.now(), messages: cleaned },
+                ...others,
+            ].slice(0, 40);
+            AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+            return next;
+        });
+    }, [messages, activeChatId]);
+
+    const handleNewChat = () => {
+        stopLocalGeneration();
+        setActiveChatId(null);
+        setMessages([]);
+        setInput('');
+        animateDrawer(false);
+    };
+
+    const handleOpenSavedChat = (session: SavedChatSession) => {
+        stopLocalGeneration();
+        triggerHaptic('select');
+        setActiveChatId(session.id);
+        setMessages(session.messages);
+        animateDrawer(false);
+    };
+
+    const handleDeleteSavedChat = (id: string) => {
+        triggerHaptic('tap');
+        setSavedChats((prev) => {
+            const next = prev.filter((c) => c.id !== id);
+            AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+            return next;
+        });
+        if (activeChatId === id) {
+            setActiveChatId(null);
+            setMessages([]);
+        }
+    };
+
+    const drawerSearchLower = drawerSearch.trim().toLowerCase();
+    const filteredSavedChats = drawerSearchLower
+        ? savedChats.filter(
+            (c) =>
+                c.title.toLowerCase().includes(drawerSearchLower) ||
+                c.messages.some((m) => m.text.toLowerCase().includes(drawerSearchLower)),
         )
-        : drawerChatTitles;
+        : savedChats;
 
     const bg = isDark ? '#0F1012' : '#FFFFFF';
     const drawerBg = isDark ? '#141518' : '#FFFFFF';
@@ -1482,61 +1720,17 @@ export default function ChatPage({
                             />
                         </Pressable>
 
-                    <View style={styles.composerActions}>
-                        <TactilePillButton
-                            onPress={() => { }}
-                            accessibilityLabel="Attach"
-                            isDark={isDark}
-                            radius={19}
-                            style={[styles.circleAction, { borderColor: actionBorder }]}
-                        >
-                            <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
-                                <Path
-                                    d="M12 5v14M5 12h14"
-                                    stroke={textPrimary}
-                                    strokeWidth={1.75}
-                                    strokeLinecap="round"
-                                />
-                            </Svg>
-                        </TactilePillButton>
-
-                        <View style={styles.composerRight}>
-                            <TactilePillButton
-                                onPress={() =>
-                                    setMode((prev) => (prev === 'Instant' ? 'Thinking' : 'Instant'))
-                                }
-                                accessibilityLabel={`Mode ${mode}`}
-                                isDark={isDark}
-                                radius={19}
-                                horizontalPadding={15}
-                                style={[styles.modePill, { borderColor: actionBorder }]}
-                            >
-                                <Text style={[styles.modePillText, { color: textPrimary }]}>
-                                    {mode}
-                                </Text>
-                            </TactilePillButton>
-
+                        <View style={styles.composerActions}>
                             <TactilePillButton
                                 onPress={() => { }}
-                                accessibilityLabel="Voice input"
+                                accessibilityLabel="Attach"
                                 isDark={isDark}
                                 radius={19}
                                 style={[styles.circleAction, { borderColor: actionBorder }]}
                             >
                                 <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
-                                    <Rect
-                                        x={9}
-                                        y={2.5}
-                                        width={6}
-                                        height={11.5}
-                                        rx={3}
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.75}
-                                    />
                                     <Path
-                                        d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"
-                                        fill="none"
+                                        d="M12 5v14M5 12h14"
                                         stroke={textPrimary}
                                         strokeWidth={1.75}
                                         strokeLinecap="round"
@@ -1544,82 +1738,126 @@ export default function ChatPage({
                                 </Svg>
                             </TactilePillButton>
 
-                            <TactilePillButton
-                                onPress={
-                                    isGenerating
-                                        ? () => {
-                                            triggerHaptic('stop');
-                                            stopLocalGeneration();
-                                        }
-                                        : hasText
-                                            ? handleSend
-                                            : () => { }
-                                }
-                                accessibilityLabel={
-                                    isGenerating
-                                        ? 'Stop generating'
-                                        : hasText
-                                            ? 'Send message'
-                                            : 'Start voice call'
-                                }
-                                isDark={isDark}
-                                radius={19}
-                                rippleColor="rgba(255, 255, 255, 0.24)"
-                                style={[styles.primaryAction, { backgroundColor: accentBlue }]}
-                            >
-                                {isGenerating ? (
-                                    <View style={styles.stopSquare} />
-                                ) : (
-                                    <View style={styles.primaryIconStack} pointerEvents="none">
-                                        <Animated.View
-                                            style={[
-                                                styles.primaryIconLayer,
-                                                {
-                                                    opacity: waveformOpacity,
-                                                    transform: [
-                                                        { scale: waveformScale },
-                                                        { rotate: waveformRotate },
-                                                    ],
-                                                },
-                                            ]}
-                                        >
-                                            <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
-                                                <Path
-                                                    d="M5 10v4M9.5 6v12M14.5 4v16M19 8.5v7"
-                                                    stroke="#FFFFFF"
-                                                    strokeWidth={2.1}
-                                                    strokeLinecap="round"
-                                                />
-                                            </Svg>
-                                        </Animated.View>
-                                        <Animated.View
-                                            style={[
-                                                styles.primaryIconLayer,
-                                                {
-                                                    opacity: sendOpacity,
-                                                    transform: [
-                                                        { scale: sendScale },
-                                                        { rotate: sendRotate },
-                                                    ],
-                                                },
-                                            ]}
-                                        >
-                                            <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                                <Path
-                                                    d="M12 19V5M6 11l6-6 6 6"
-                                                    fill="none"
-                                                    stroke="#FFFFFF"
-                                                    strokeWidth={2.4}
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                />
-                                            </Svg>
-                                        </Animated.View>
-                                    </View>
-                                )}
-                            </TactilePillButton>
+                            <View style={styles.composerRight}>
+                                <TactilePillButton
+                                    onPress={() =>
+                                        setMode((prev) => (prev === 'Instant' ? 'Thinking' : 'Instant'))
+                                    }
+                                    accessibilityLabel={`Mode ${mode}`}
+                                    isDark={isDark}
+                                    radius={19}
+                                    horizontalPadding={15}
+                                    style={[styles.modePill, { borderColor: actionBorder }]}
+                                >
+                                    <Text style={[styles.modePillText, { color: textPrimary }]}>
+                                        {mode}
+                                    </Text>
+                                </TactilePillButton>
+
+                                <TactilePillButton
+                                    onPress={() => { }}
+                                    accessibilityLabel="Voice input"
+                                    isDark={isDark}
+                                    radius={19}
+                                    style={[styles.circleAction, { borderColor: actionBorder }]}
+                                >
+                                    <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                        <Rect
+                                            x={9}
+                                            y={2.5}
+                                            width={6}
+                                            height={11.5}
+                                            rx={3}
+                                            fill="none"
+                                            stroke={textPrimary}
+                                            strokeWidth={1.75}
+                                        />
+                                        <Path
+                                            d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"
+                                            fill="none"
+                                            stroke={textPrimary}
+                                            strokeWidth={1.75}
+                                            strokeLinecap="round"
+                                        />
+                                    </Svg>
+                                </TactilePillButton>
+
+                                <TactilePillButton
+                                    onPress={
+                                        isGenerating
+                                            ? () => {
+                                                triggerHaptic('stop');
+                                                stopLocalGeneration();
+                                            }
+                                            : hasText
+                                                ? handleSend
+                                                : () => { }
+                                    }
+                                    accessibilityLabel={
+                                        isGenerating
+                                            ? 'Stop generating'
+                                            : hasText
+                                                ? 'Send message'
+                                                : 'Start voice call'
+                                    }
+                                    isDark={isDark}
+                                    radius={19}
+                                    rippleColor="rgba(255, 255, 255, 0.24)"
+                                    style={[styles.primaryAction, { backgroundColor: accentBlue }]}
+                                >
+                                    {isGenerating ? (
+                                        <View style={styles.stopSquare} />
+                                    ) : (
+                                        <View style={styles.primaryIconStack} pointerEvents="none">
+                                            <Animated.View
+                                                style={[
+                                                    styles.primaryIconLayer,
+                                                    {
+                                                        opacity: waveformOpacity,
+                                                        transform: [
+                                                            { scale: waveformScale },
+                                                            { rotate: waveformRotate },
+                                                        ],
+                                                    },
+                                                ]}
+                                            >
+                                                <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+                                                    <Path
+                                                        d="M5 10v4M9.5 6v12M14.5 4v16M19 8.5v7"
+                                                        stroke="#FFFFFF"
+                                                        strokeWidth={2.1}
+                                                        strokeLinecap="round"
+                                                    />
+                                                </Svg>
+                                            </Animated.View>
+                                            <Animated.View
+                                                style={[
+                                                    styles.primaryIconLayer,
+                                                    {
+                                                        opacity: sendOpacity,
+                                                        transform: [
+                                                            { scale: sendScale },
+                                                            { rotate: sendRotate },
+                                                        ],
+                                                    },
+                                                ]}
+                                            >
+                                                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                                    <Path
+                                                        d="M12 19V5M6 11l6-6 6 6"
+                                                        fill="none"
+                                                        stroke="#FFFFFF"
+                                                        strokeWidth={2.4}
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                    />
+                                                </Svg>
+                                            </Animated.View>
+                                        </View>
+                                    )}
+                                </TactilePillButton>
+                            </View>
                         </View>
-                    </View>
                     </View>
                 </View>
             </Animated.View>
@@ -1684,10 +1922,7 @@ export default function ChatPage({
 
                     <View style={!isDark ? styles.headerShadowWrap : undefined}>
                         <TactilePillButton
-                            onPress={() => {
-                                setMessages([]);
-                                animateDrawer(false);
-                            }}
+                            onPress={handleNewChat}
                             accessibilityLabel="Private chat"
                             isDark={isDark}
                             radius={22}
@@ -1717,10 +1952,7 @@ export default function ChatPage({
                     keyboardShouldPersistTaps="handled"
                 >
                     <Pressable
-                        onPress={() => {
-                            setMessages([]);
-                            animateDrawer(false);
-                        }}
+                        onPress={handleNewChat}
                         android_ripple={{
                             color: isDark
                                 ? 'rgba(255, 255, 255, 0.07)'
@@ -1871,32 +2103,49 @@ export default function ChatPage({
                         Chats
                     </Text>
 
-                    {filteredDrawerChats.length === 0 ? (
+                    {filteredSavedChats.length === 0 ? (
                         <View style={styles.drawerChatItem}>
                             <Text style={[styles.drawerChatText, { color: mutedColor }]}>
                                 {drawerSearch.trim() ? 'No matching chats' : 'No chats yet'}
                             </Text>
                         </View>
                     ) : (
-                        filteredDrawerChats.map((title, idx) => (
-                            <Pressable
-                                key={`${title}-${idx}`}
-                                onPress={() => animateDrawer(false)}
-                                android_ripple={{
-                                    color: isDark
-                                        ? 'rgba(255, 255, 255, 0.07)'
-                                        : 'rgba(15, 23, 42, 0.05)',
-                                }}
-                                style={styles.drawerChatItem}
-                            >
-                                <Text
-                                    numberOfLines={1}
-                                    style={[styles.drawerChatText, { color: textPrimary }]}
+                        filteredSavedChats.map((session) => {
+                            const isSelected = session.id === activeChatId;
+                            return (
+                                <Pressable
+                                    key={session.id}
+                                    onPress={() => handleOpenSavedChat(session)}
+                                    onLongPress={() => handleDeleteSavedChat(session.id)}
+                                    android_ripple={{
+                                        color: isDark
+                                            ? 'rgba(255, 255, 255, 0.07)'
+                                            : 'rgba(15, 23, 42, 0.05)',
+                                    }}
+                                    style={[
+                                        styles.drawerChatItem,
+                                        isSelected && {
+                                            backgroundColor: isDark
+                                                ? 'rgba(255, 255, 255, 0.06)'
+                                                : 'rgba(15, 23, 42, 0.05)',
+                                        },
+                                    ]}
                                 >
-                                    {title}
-                                </Text>
-                            </Pressable>
-                        ))
+                                    <Text
+                                        numberOfLines={1}
+                                        style={[
+                                            styles.drawerChatText,
+                                            {
+                                                color: textPrimary,
+                                                fontWeight: isSelected ? '600' : '400',
+                                            },
+                                        ]}
+                                    >
+                                        {session.title}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })
                     )}
                 </ScrollView>
 
@@ -2830,6 +3079,37 @@ const styles = StyleSheet.create({
         borderLeftWidth: 2.5,
         paddingLeft: 10,
         marginVertical: 2,
+    },
+    mdRule: {
+        height: StyleSheet.hairlineWidth,
+        marginVertical: 8,
+    },
+    mdCheckbox: {
+        width: 17,
+        height: 17,
+        borderRadius: 4,
+        borderWidth: 1.5,
+        marginTop: 4,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    mdCheckboxTick: {
+        color: '#FFFFFF',
+        fontSize: 11,
+        fontWeight: '700',
+        lineHeight: 13,
+    },
+    mdTableRow: {
+        flexDirection: 'row',
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        minWidth: '100%',
+    },
+    mdTableCell: {
+        fontSize: 14,
+        lineHeight: 20,
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        minWidth: 104,
     },
     assistantActions: {
         flexDirection: 'row',
