@@ -10,6 +10,7 @@ import {
     Image,
     type ImageSourcePropType,
     Keyboard,
+    LayoutAnimation,
     NativeModules,
     PanResponder,
     Platform,
@@ -1947,6 +1948,109 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
                 ) : null}
             </Pressable>
         </View>
+    );
+});
+
+const CollapsibleUserBubble = React.memo(function CollapsibleUserBubble({
+    text,
+    isDark,
+    textPrimary,
+    mutedColor,
+}: {
+    text: string;
+    isDark: boolean;
+    textPrimary: string;
+    mutedColor: string;
+}) {
+    const isLong = text.length > 125 || text.split('\n').length >= 4;
+    const [expanded, setExpanded] = useState(false);
+    const chevronAnim = useRef(new Animated.Value(0)).current;
+
+    const toggleExpand = () => {
+        if (!isLong) return;
+        triggerHaptic('tap');
+        const next = !expanded;
+        LayoutAnimation.configureNext({
+            duration: 240,
+            create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+            update: { type: LayoutAnimation.Types.easeInEaseOut },
+            delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+        });
+        setExpanded(next);
+        Animated.timing(chevronAnim, {
+            toValue: next ? 1 : 0,
+            duration: 220,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+        }).start();
+    };
+
+    const chevronRotate = chevronAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: ['0deg', '180deg'],
+    });
+
+    const bubbleBg = isDark ? '#2A2B2E' : '#F2F3F5';
+
+    if (!isLong) {
+        return (
+            <View
+                style={[
+                    styles.bubble,
+                    styles.userBubble,
+                    { backgroundColor: bubbleBg },
+                ]}
+            >
+                <Text
+                    selectable
+                    style={[styles.bubbleText, { color: textPrimary }]}
+                >
+                    {text}
+                </Text>
+            </View>
+        );
+    }
+
+    return (
+        <Pressable
+            onPress={toggleExpand}
+            style={[
+                styles.bubble,
+                styles.userBubble,
+                styles.userBubbleCollapsible,
+                { backgroundColor: bubbleBg },
+            ]}
+        >
+            <Text
+                selectable={expanded}
+                numberOfLines={expanded ? undefined : 3}
+                ellipsizeMode="tail"
+                style={[
+                    styles.bubbleText,
+                    styles.userBubbleCollapsibleText,
+                    { color: textPrimary },
+                ]}
+            >
+                {text}
+            </Text>
+            <Animated.View
+                style={[
+                    styles.userBubbleChevron,
+                    { transform: [{ rotate: chevronRotate }] },
+                ]}
+            >
+                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                    <Path
+                        d="M6 9l6 6 6-6"
+                        fill="none"
+                        stroke={mutedColor}
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    />
+                </Svg>
+            </Animated.View>
+        </Pressable>
     );
 });
 
@@ -4324,20 +4428,12 @@ export default function ChatPage({
                                                 ))}
                                             </View>
                                         ) : null}
-                                        <View
-                                            style={[
-                                                styles.bubble,
-                                                styles.userBubble,
-                                                { backgroundColor: isDark ? '#2A2B2E' : '#F2F3F5' },
-                                            ]}
-                                        >
-                                            <Text
-                                                selectable
-                                                style={[styles.bubbleText, { color: textPrimary }]}
-                                            >
-                                                {msg.text}
-                                            </Text>
-                                        </View>
+                                        <CollapsibleUserBubble
+                                            text={msg.text}
+                                            isDark={isDark}
+                                            textPrimary={textPrimary}
+                                            mutedColor={mutedColor}
+                                        />
                                         <View style={styles.userMetaRow}>
                                             {msg.finishedAt ? (
                                                 <Text style={[styles.userTimeText, { color: mutedColor }]}>
@@ -6236,6 +6332,17 @@ const styles = StyleSheet.create({
     userBubble: {
         alignSelf: 'flex-end',
         borderBottomRightRadius: 6,
+    },
+    userBubbleCollapsible: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 8,
+    },
+    userBubbleCollapsibleText: {
+        flexShrink: 1,
+    },
+    userBubbleChevron: {
+        paddingTop: 3,
     },
     assistantBubble: {
         alignSelf: 'flex-start',
