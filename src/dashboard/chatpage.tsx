@@ -2100,7 +2100,7 @@ export default function ChatPage({
         setIsGenerating(true);
         const scrollToUserPrompt = (y: number, height: number) => {
             const headerBottom = insets.top + 96;
-            const maxVisiblePromptHeight = Math.round(Dimensions.get('window').height * 0.16);
+            const maxVisiblePromptHeight = Math.round(Dimensions.get('window').height * 0.29);
             const targetY =
                 height > maxVisiblePromptHeight
                     ? y + height - maxVisiblePromptHeight - headerBottom
@@ -2738,7 +2738,7 @@ export default function ChatPage({
                                                     scrollAfterSendRef.current = false;
                                                     const headerBottom = insets.top + 96;
                                                     const maxVisiblePromptHeight = Math.round(
-                                                        Dimensions.get('window').height * 0.16,
+                                                        Dimensions.get('window').height * 0.29,
                                                     );
                                                     const targetY =
                                                         height > maxVisiblePromptHeight
