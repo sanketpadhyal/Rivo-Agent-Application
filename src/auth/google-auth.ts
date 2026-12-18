@@ -1,3 +1,4 @@
+import { NativeModules, Platform } from 'react-native';
 import {
   GoogleAuthProvider,
   getAuth,
@@ -28,6 +29,31 @@ function ensureConfigured() {
 }
 
 export async function signInWithGoogle(): Promise<User | null> {
+  if (Platform.OS === 'android' && NativeModules.RivoGoogleCredential?.signIn) {
+    try {
+      const credResult = await NativeModules.RivoGoogleCredential.signIn(
+        WEB_CLIENT_ID,
+        false,
+      );
+      if (credResult?.idToken) {
+        const credential = GoogleAuthProvider.credential(credResult.idToken);
+        const result = await signInWithCredential(getAuth(), credential);
+        return result.user;
+      }
+    } catch (error: unknown) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code ?? '')
+          : '';
+      if (code === 'SIGN_IN_CANCELLED') {
+        return null;
+      }
+      if (code !== 'NO_CREDENTIAL') {
+        throw error;
+      }
+    }
+  }
+
   ensureConfigured();
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   const response = await GoogleSignin.signIn();
@@ -51,6 +77,9 @@ export async function signOutGoogle(): Promise<void> {
   const auth = getAuth();
   if (auth.currentUser) {
     await signOut(auth);
+  }
+  if (Platform.OS === 'android' && NativeModules.RivoGoogleCredential?.signOut) {
+    await NativeModules.RivoGoogleCredential.signOut().catch(() => {});
   }
   await GoogleSignin.signOut().catch(() => {});
 }
