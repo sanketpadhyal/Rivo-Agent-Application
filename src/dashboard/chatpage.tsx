@@ -10,6 +10,7 @@ import {
     Image,
     type ImageSourcePropType,
     Keyboard,
+    NativeModules,
     PanResponder,
     Platform,
     Pressable,
@@ -63,6 +64,25 @@ interface ChatMessage {
 }
 
 const RIVO_LOGO = require('../assets/rivo.png');
+
+function copyToClipboard(text: string): void {
+    try {
+        const rnClipboard = require('react-native').Clipboard as
+            | { setString?: (val: string) => void }
+            | undefined;
+        if (rnClipboard?.setString) {
+            rnClipboard.setString(text);
+            return;
+        }
+        const nativeClip = NativeModules?.Clipboard as
+            | { setString?: (val: string) => void }
+            | undefined;
+        if (nativeClip?.setString) {
+            nativeClip.setString(text);
+        }
+    } catch {
+    }
+}
 
 function triggerHaptic(kind: 'tap' | 'select' | 'send' | 'stop' | 'done' = 'tap') {
     if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
@@ -372,7 +392,7 @@ function CodeBlockView({
     const handleCopy = () => {
         triggerHaptic('tap');
         setCopied(true);
-        Share.share({ message: code }).catch(() => { });
+        copyToClipboard(code);
         setTimeout(() => setCopied(false), 1600);
     };
 
@@ -988,7 +1008,7 @@ function AssistantMessageView({
                     <Pressable
                         onPress={() => {
                             triggerHaptic('tap');
-                            Share.share({ message: msg.text }).catch(() => { });
+                            copyToClipboard(msg.text);
                         }}
                         hitSlop={8}
                         accessibilityLabel="Copy response"
@@ -1619,6 +1639,39 @@ export default function ChatPage({
             name: 'Qwen 3.5 0.8B',
         };
 
+        let effectiveHistory = nextHistory;
+        const preSendStats = getContextStats(
+            targetModel.id,
+            targetModel.name,
+            mode,
+            nextHistory,
+        );
+        if (preSendStats.percent >= 80 && messages.length >= 4) {
+            setIsCompacting(true);
+            try {
+                const summary = await compactChatHistory(
+                    messages.map((m) => ({ role: m.role, text: m.text })),
+                );
+                if (summary) {
+                    const summaryTurn: ChatMessage = {
+                        id: `ctx-${now}`,
+                        role: 'assistant',
+                        text: `> [!NOTE] Context auto-compacted\n${summary}`,
+                    };
+                    const kept = messages.slice(-2);
+                    const compactedMessages = [summaryTurn, ...kept, userMsg, assistantPlaceholder];
+                    setMessages(compactedMessages);
+                    effectiveHistory = [
+                        { role: 'assistant', text: summary },
+                        ...kept.map((m) => ({ role: m.role, text: m.text })),
+                        { role: 'user', text: userMsg.text },
+                    ];
+                }
+            } finally {
+                setIsCompacting(false);
+            }
+        }
+
         const sessionId = activeChatId || `chat-${now}`;
         if (!activeChatId) {
             setActiveChatId(sessionId);
@@ -1629,7 +1682,7 @@ export default function ChatPage({
                 modelId: targetModel.id,
                 modelName: targetModel.name,
                 mode,
-                history: nextHistory,
+                history: effectiveHistory,
                 profile,
                 onUpdate: (update) => {
                     setMessages((prev) =>
@@ -2160,7 +2213,7 @@ export default function ChatPage({
                                         <Pressable
                                             onPress={() => {
                                                 triggerHaptic('tap');
-                                                Share.share({ message: msg.text }).catch(() => { });
+                                                copyToClipboard(msg.text);
                                             }}
                                             hitSlop={8}
                                             accessibilityLabel="Copy prompt"
@@ -3194,48 +3247,26 @@ export default function ChatPage({
                     </View>
 
                     <Text style={[styles.ctxHintText, { color: mutedColor }]}>
-                        {contextStats.usedTokens.toLocaleString()} / {contextStats.maxTokens.toLocaleString()} estimated tokens in active conversation memory. Compacting summarizes older messages so Rivo keeps key facts with a smaller context window.
+                        {contextStats.usedTokens.toLocaleString()} / {contextStats.maxTokens.toLocaleString()} estimated tokens in active conversation memory. Auto-compacting runs automatically when usage reaches 80% so Rivo keeps key facts without manual steps.
                     </Text>
 
-                    <TactilePillButton
-                        onPress={handleCompactContext}
-                        disabled={isCompacting || isGenerating || messages.length < 4}
-                        accessibilityLabel="Compact context"
-                        isDark={isDark}
-                        radius={22}
-                        fullWidth
+                    <View
                         style={[
-                            styles.ctxCompactBtn,
+                            styles.ctxAutoBadge,
                             {
-                                backgroundColor:
-                                    messages.length >= 4 && !isCompacting && !isGenerating
-                                        ? accentBlue
-                                        : isDark
-                                            ? '#242528'
-                                            : '#E5E7EB',
+                                backgroundColor: isDark
+                                    ? 'rgba(16, 185, 129, 0.14)'
+                                    : 'rgba(16, 185, 129, 0.1)',
                             },
                         ]}
                     >
-                        {isCompacting ? (
-                            <UniversalLoader size="mini" color="#FFFFFF" />
-                        ) : (
-                            <Text
-                                style={[
-                                    styles.ctxCompactText,
-                                    {
-                                        color:
-                                            messages.length >= 4 && !isGenerating
-                                                ? '#FFFFFF'
-                                                : mutedColor,
-                                    },
-                                ]}
-                            >
-                                {messages.length < 4
-                                    ? 'Context is fresh'
-                                    : 'Compact Context'}
-                            </Text>
-                        )}
-                    </TactilePillButton>
+                        <View style={styles.ctxAutoDot} />
+                        <Text style={styles.ctxAutoText}>
+                            {isCompacting
+                                ? 'Auto-compacting older messages...'
+                                : 'Auto-compacting enabled · Triggers at 80%'}
+                        </Text>
+                    </View>
                 </View>
             </BottomSheet>
 
@@ -4060,12 +4091,24 @@ const styles = StyleSheet.create({
         fontSize: 13.5,
         lineHeight: 19,
     },
-    ctxCompactBtn: {
-        height: 46,
-        marginTop: 4,
+    ctxAutoBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 14,
+        paddingVertical: 11,
+        borderRadius: 12,
+        marginTop: 2,
     },
-    ctxCompactText: {
-        fontSize: 15.5,
+    ctxAutoDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: '#10B981',
+    },
+    ctxAutoText: {
+        color: '#10B981',
+        fontSize: 13.5,
         fontWeight: '600',
     },
     sheetContent: {
