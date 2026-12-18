@@ -135,6 +135,8 @@ function buildSystemPrompt(
   const greeting = isSimpleGreeting(prompt);
   const askingCreator = isCreatorQuery(prompt);
   const userName = profile?.name?.trim();
+  const about = profile?.about?.trim();
+  const replyStyle = profile?.replyStyle;
   const interests = Array.isArray(profile?.interests)
     ? profile.interests.filter(Boolean).join(', ')
     : '';
@@ -151,10 +153,18 @@ function buildSystemPrompt(
   }
 
   if (userName && !greeting && !askingCreator) {
-    parts.push(`The person chatting with you is named ${userName}.`);
+    parts.push(`The user talking to you is ${userName}.`);
+  }
+  if (about && !greeting) {
+    parts.push(`About the user: ${about}.`);
   }
   if (interests && !greeting) {
-    parts.push(`Interests: ${interests}.`);
+    parts.push(`User interests: ${interests}. Use examples matching these when helpful.`);
+  }
+  if (replyStyle === 'concise' && !quiz && !greeting) {
+    parts.push('Keep answers brief and to the point.');
+  } else if (replyStyle === 'detailed' && !greeting) {
+    parts.push('Give thorough, well-structured explanations with clear examples.');
   }
 
   if (quiz) {
