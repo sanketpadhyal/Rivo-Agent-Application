@@ -1185,12 +1185,9 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     return (
         <View style={styles.assistantRow}>
             <View style={styles.assistantHeader}>
-                <Animated.Image
+                <Image
                     source={showShimmer ? RIVO_THINKING_LOGO : RIVO_LOGO}
-                    style={[
-                        showShimmer ? styles.assistantLogoThinking : styles.assistantLogo,
-                        showShimmer && { transform: [{ scale: thinkScale }] },
-                    ]}
+                    style={styles.assistantLogo}
                     resizeMode="contain"
                 />
                 {showShimmer ? (
@@ -1554,6 +1551,7 @@ export default function ChatPage({
     const latestUserBubbleYRef = useRef<number | null>(null);
     const scrollAfterSendRef = useRef(false);
     const userScrolledUpRef = useRef(false);
+    const isUserDraggingRef = useRef(false);
     const lastContentHeightRef = useRef(0);
     const wasInterruptedRef = useRef(false);
     const modalOpenRef = useRef(false);
@@ -1858,7 +1856,7 @@ export default function ChatPage({
         const distanceFromBottom =
             contentSize.height - (contentOffset.y + layoutMeasurement.height);
         const minScrollSpacer = Math.round(Dimensions.get('window').height * 0.56);
-        if (distanceFromBottom <= minScrollSpacer + 60) {
+        if (distanceFromBottom < 80 && !isUserDraggingRef.current) {
             userScrolledUpRef.current = false;
         }
         const shouldShow =
@@ -2510,7 +2508,14 @@ export default function ChatPage({
                         scrollEventThrottle={32}
                         onScroll={handleChatScroll}
                         onScrollBeginDrag={() => {
+                            isUserDraggingRef.current = true;
                             userScrolledUpRef.current = true;
+                        }}
+                        onScrollEndDrag={() => {
+                            isUserDraggingRef.current = false;
+                        }}
+                        onMomentumScrollEnd={() => {
+                            isUserDraggingRef.current = false;
                         }}
                         onContentSizeChange={(_w, h) => {
                             const prevH = lastContentHeightRef.current;
@@ -2519,6 +2524,7 @@ export default function ChatPage({
                                 isGenerating &&
                                 !scrollAfterSendRef.current &&
                                 !userScrolledUpRef.current &&
+                                !isUserDraggingRef.current &&
                                 prevH > 0 &&
                                 h > prevH + 4
                             ) {
