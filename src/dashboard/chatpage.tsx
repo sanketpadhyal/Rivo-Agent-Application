@@ -46,7 +46,9 @@ import {
     compactChatHistory,
     generateChatTitle,
     generateLocalReply,
+    generateVisionReply,
     getContextStats,
+    getVisionModelBundle,
     stopLocalGeneration,
     type GenerationPhase,
 } from './local-llm';
@@ -2817,48 +2819,99 @@ export default function ChatPage({
         if (hasImageAttachments && !wasInterruptedRef.current) {
             const genStart = Date.now();
             const imageItems = sentAttachments.filter((a) => a.kind === 'image');
-            let hasVisionModel = false;
-            try {
-                const visionRaw = await AsyncStorage.getItem('@rivo_downloaded_vision_model_files');
-                if (visionRaw) {
-                    const parsedVision = JSON.parse(visionRaw) as Record<string, { filePath?: string; mmprojPath?: string }>;
-                    hasVisionModel = Object.values(parsedVision || {}).some((v) => Boolean(v?.mmprojPath));
+            const imageUris = imageItems.map((a) => a.uri).filter((u): u is string => Boolean(u));
+            const visionBundle = await getVisionModelBundle();
+            if (visionBundle && imageUris.length > 0) {
+                try {
+                    const visionFinal = await generateVisionReply({
+                        imageUris,
+                        prompt: trimmed || 'Describe what is shown in these images.',
+                        profile,
+                        onUpdate: (update) => {
+                            setMessages((prev) =>
+                                prev.map((m) =>
+                                    m.id === assistantId
+                                        ? {
+                                            ...m,
+                                            phase: update.phase,
+                                            statusText: update.statusText,
+                                            text: update.content,
+                                        }
+                                        : m,
+                                ),
+                            );
+                        },
+                    });
+                    const totalMs = Date.now() - genStart;
+                    setMessages((prev) =>
+                        prev.map((m) =>
+                            m.id === assistantId
+                                ? {
+                                    ...m,
+                                    text: visionFinal.content,
+                                    elapsedMs: totalMs,
+                                    finishedAt: Date.now(),
+                                    interrupted: wasInterruptedRef.current,
+                                    streaming: false,
+                                }
+                                : m,
+                        ),
+                    );
+                } catch (err) {
+                    const errMsg =
+                        err instanceof Error
+                            ? err.message
+                            : 'Unable to analyze attached image(s) on this device.';
+                    setMessages((prev) =>
+                        prev.map((m) =>
+                            m.id === assistantId
+                                ? {
+                                    ...m,
+                                    text: `> [!WARNING] Image Reader failed — ${errMsg}`,
+                                    elapsedMs: Date.now() - genStart,
+                                    finishedAt: Date.now(),
+                                    streaming: false,
+                                }
+                                : m,
+                        ),
+                    );
+                } finally {
+                    setIsGenerating(false);
+                    triggerHaptic('done');
                 }
-            } catch {
-            }
-            if (!hasVisionModel) {
-                const listLines = imageItems
-                    .map((item, idx) => `- **Image ${idx + 1}:** \`${item.name}\`${item.sizeLabel ? ` (${item.sizeLabel})` : ''}`)
-                    .join('\n');
-                const otherItems = sentAttachments.filter((a) => a.kind !== 'image');
-                const otherLines = otherItems.length > 0
-                    ? `\n${otherItems.map((item, idx) => `- **File ${idx + 1}:** \`${item.name}\`${item.sizeLabel ? ` (${item.sizeLabel})` : ''}`).join('\n')}`
-                    : '';
-                const reply = [
-                    `I received **${sentAttachments.length}** attached ${sentAttachments.length === 1 ? 'file' : 'files'}:`,
-                    '',
-                    `${listLines}${otherLines}`,
-                    '',
-                    '> [!NOTE] **On-device Vision Not Active** — The current chat model is text-only, so I cannot inspect pixels inside photos yet. To analyze images offline, download a Vision model with its `mmproj` projector in **Models → Vision**.',
-                ].join('\n');
-                const totalMs = Date.now() - genStart;
-                setMessages((prev) =>
-                    prev.map((m) =>
-                        m.id === assistantId
-                            ? {
-                                ...m,
-                                text: reply,
-                                elapsedMs: totalMs,
-                                finishedAt: Date.now(),
-                                streaming: false,
-                            }
-                            : m,
-                    ),
-                );
-                setIsGenerating(false);
-                triggerHaptic('done');
                 return;
             }
+            const listLines = imageItems
+                .map((item, idx) => `- **Image ${idx + 1}:** \`${item.name}\`${item.sizeLabel ? ` (${item.sizeLabel})` : ''}`)
+                .join('\n');
+            const otherItems = sentAttachments.filter((a) => a.kind !== 'image');
+            const otherLines = otherItems.length > 0
+                ? `\n${otherItems.map((item, idx) => `- **File ${idx + 1}:** \`${item.name}\`${item.sizeLabel ? ` (${item.sizeLabel})` : ''}`).join('\n')}`
+                : '';
+            const reply = [
+                `I received **${sentAttachments.length}** attached ${sentAttachments.length === 1 ? 'file' : 'files'}:`,
+                '',
+                `${listLines}${otherLines}`,
+                '',
+                '> [!NOTE] **On-device Vision Not Active** — The current chat model is text-only, so I cannot inspect pixels inside photos yet. To analyze images offline, download **SmolVLM 256M Vision** (with its `mmproj` projector) in **Models → Vision**.',
+            ].join('\n');
+            const totalMs = Date.now() - genStart;
+            setMessages((prev) =>
+                prev.map((m) =>
+                    m.id === assistantId
+                        ? {
+                            ...m,
+                            text: reply,
+                            elapsedMs: totalMs,
+                            finishedAt: Date.now(),
+                            streaming: false,
+                        }
+                        : m,
+                ),
+            );
+            setIsGenerating(false);
+            triggerHaptic('done');
+            return;
         }
         const scrollToUserPrompt = (y: number, height: number) => {
             const headerBottom = insets.top + 108;

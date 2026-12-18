@@ -29,12 +29,15 @@ const ACTIVE_VISION_DOWNLOAD_KEY = '@rivo_active_vision_download_model';
 
 const VISION_MODEL = {
   id: 'smolvlm-256m-vision',
+  mmprojId: 'smolvlm-256m-vision-mmproj',
   name: 'SmolVLM 256M Vision',
   ownedBy: 'Hugging Face',
   repo: 'ggml-org/SmolVLM-256M-Instruct-GGUF',
   quant: 'Q8_0',
   sizeMb: 167,
+  mmprojSizeMb: 99,
   defaultFile: 'SmolVLM-256M-Instruct-Q8_0.gguf',
+  defaultMmprojFile: 'mmproj-SmolVLM-256M-Instruct-Q8_0.gguf',
   logo: require('../../assets/hugging-face.png'),
 };
 
@@ -123,6 +126,9 @@ export default function VisionModelDownloadingView({
   const abortRef = useRef<AbortController | null>(null);
   const cancelledRef = useRef(false);
   const resumeUrlRef = useRef('');
+  const mainFilePathRef = useRef('');
+  const mainSizeBytesRef = useRef(0);
+  const mmprojDownloadingRef = useRef(false);
   const onInstalledRef = useRef(onInstalledChange);
   onInstalledRef.current = onInstalledChange;
 
@@ -201,22 +207,47 @@ export default function VisionModelDownloadingView({
               setTotalMb(Math.max(1, total / (1024 * 1024)));
             }
             if (snap.status === 'done' && snap.filePath) {
+              mainFilePathRef.current = snap.filePath;
+              mainSizeBytesRef.current = written;
+              let mmprojPath = '';
+              if (RivoModelDownloader?.isDownloaded) {
+                try {
+                  const mmCheck = await RivoModelDownloader.isDownloaded(
+                    VISION_MODEL.defaultMmprojFile,
+                    0,
+                  );
+                  if (mmCheck.exists && mmCheck.filePath) {
+                    mmprojPath = mmCheck.filePath;
+                  }
+                } catch {
+                }
+              }
               try {
                 const raw = await AsyncStorage.getItem(VISION_FILES_STORAGE_KEY);
-                const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+                const existing = raw ? (JSON.parse(raw) as Record<string, Record<string, unknown>>) : {};
+                const prevEntry = existing[VISION_MODEL.id] || {};
                 existing[VISION_MODEL.id] = {
+                  ...prevEntry,
                   filePath: snap.filePath,
                   filename: snap.filename || resolvedFile,
                   sizeBytes: written,
                   repo: VISION_MODEL.repo,
+                  mmprojPath: mmprojPath || prevEntry.mmprojPath || '',
+                  mmprojFilename: VISION_MODEL.defaultMmprojFile,
                 };
                 await AsyncStorage.setItem(VISION_FILES_STORAGE_KEY, JSON.stringify(existing));
                 await AsyncStorage.setItem(VISION_STORAGE_KEY, JSON.stringify([VISION_MODEL.id]));
               } catch {
               }
-              setStage('done');
-              setProgress(100);
-              setSpeedMb('0.0 MB/s');
+              if (mmprojPath) {
+                setStage('done');
+                setProgress(100);
+                setSpeedMb('0.0 MB/s');
+              } else {
+                setTotalMb(VISION_MODEL.sizeMb + VISION_MODEL.mmprojSizeMb);
+                setProgress(62);
+                setStage('idle');
+              }
               return;
             }
             if (snap.status === 'downloading') {
@@ -258,12 +289,40 @@ export default function VisionModelDownloadingView({
         );
         if (!active) return;
         if (check.exists) {
+          mainFilePathRef.current = check.filePath;
+          mainSizeBytesRef.current = check.sizeBytes;
           setResolvedFile(entry.filename);
-          if (check.sizeBytes > 0) {
-            setTotalMb(Math.max(1, check.sizeBytes / (1024 * 1024)));
+          const mmCheck = await RivoModelDownloader.isDownloaded(
+            VISION_MODEL.defaultMmprojFile,
+            0,
+          );
+          if (!active) return;
+          if (mmCheck.exists && mmCheck.filePath) {
+            try {
+              const rawNext = await AsyncStorage.getItem(VISION_FILES_STORAGE_KEY);
+              const existingNext = rawNext
+                ? (JSON.parse(rawNext) as Record<string, Record<string, unknown>>)
+                : {};
+              existingNext[VISION_MODEL.id] = {
+                ...(existingNext[VISION_MODEL.id] || {}),
+                filePath: check.filePath,
+                filename: entry.filename,
+                sizeBytes: check.sizeBytes,
+                repo: VISION_MODEL.repo,
+                mmprojPath: mmCheck.filePath,
+                mmprojFilename: VISION_MODEL.defaultMmprojFile,
+              };
+              await AsyncStorage.setItem(VISION_FILES_STORAGE_KEY, JSON.stringify(existingNext));
+            } catch {
+            }
+            setTotalMb(VISION_MODEL.sizeMb + VISION_MODEL.mmprojSizeMb);
+            setStage('done');
+            setProgress(100);
+          } else {
+            setTotalMb(VISION_MODEL.sizeMb + VISION_MODEL.mmprojSizeMb);
+            setProgress(62);
+            setStage('idle');
           }
-          setStage('done');
-          setProgress(100);
         }
       } catch {
       }
@@ -282,17 +341,21 @@ export default function VisionModelDownloadingView({
     const sub = emitter.addListener(
       'RivoModelDownloadProgress',
       (event: NativeDownloadSnapshot) => {
-        if (event.modelId !== VISION_MODEL.id || cancelledRef.current) return;
+        if (cancelledRef.current) return;
+        const isMain = event.modelId === VISION_MODEL.id;
+        const isMmproj = event.modelId === VISION_MODEL.mmprojId;
+        if (!isMain && !isMmproj) return;
         const written = event.bytesWritten ?? 0;
         const total = event.totalBytes ?? 0;
         const speed = event.speedBps ?? 0;
-        if (total > 0) {
-          setTotalMb(Math.max(1, total / (1024 * 1024)));
-        }
+        setTotalMb(VISION_MODEL.sizeMb + VISION_MODEL.mmprojSizeMb);
 
         if (event.status === 'downloading') {
           if (total > 0) {
-            const pct = Math.min(99, Math.max(0, Math.round((written / total) * 100)));
+            const ratio = Math.min(1, Math.max(0, written / total));
+            const pct = isMain
+              ? Math.min(62, Math.round(ratio * 62))
+              : Math.min(99, 62 + Math.round(ratio * 37));
             setProgress(pct);
           }
           setStage('downloading');
@@ -302,7 +365,10 @@ export default function VisionModelDownloadingView({
 
         if (event.status === 'paused') {
           if (total > 0) {
-            const pct = Math.min(99, Math.max(0, Math.round((written / total) * 100)));
+            const ratio = Math.min(1, Math.max(0, written / total));
+            const pct = isMain
+              ? Math.min(62, Math.round(ratio * 62))
+              : Math.min(99, 62 + Math.round(ratio * 37));
             setProgress(pct);
           }
           setStage('paused');
@@ -310,15 +376,63 @@ export default function VisionModelDownloadingView({
           return;
         }
 
-        if (event.status === 'done') {
+        if (event.status === 'done' && isMain) {
+          mainFilePathRef.current = event.filePath || '';
+          mainSizeBytesRef.current = written;
           AsyncStorage.getItem(VISION_FILES_STORAGE_KEY)
             .then(async (raw) => {
-              const existing = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+              const existing = raw ? (JSON.parse(raw) as Record<string, Record<string, unknown>>) : {};
               existing[VISION_MODEL.id] = {
+                ...(existing[VISION_MODEL.id] || {}),
                 filePath: event.filePath || '',
                 filename: event.filename || resolvedFile,
                 sizeBytes: written,
                 repo: VISION_MODEL.repo,
+                mmprojFilename: VISION_MODEL.defaultMmprojFile,
+              };
+              await AsyncStorage.setItem(VISION_FILES_STORAGE_KEY, JSON.stringify(existing));
+              await AsyncStorage.setItem(VISION_STORAGE_KEY, JSON.stringify([VISION_MODEL.id]));
+            })
+            .catch(() => { });
+          if (RivoModelDownloader?.startDownload && !mmprojDownloadingRef.current) {
+            mmprojDownloadingRef.current = true;
+            setProgress(62);
+            setSpeedMb('0.0 MB/s');
+            setStage('downloading');
+            const mmprojUrl = `https://huggingface.co/${VISION_MODEL.repo}/resolve/main/${VISION_MODEL.defaultMmprojFile}`;
+            RivoModelDownloader.startDownload(
+              VISION_MODEL.mmprojId,
+              mmprojUrl,
+              VISION_MODEL.defaultMmprojFile,
+              `${VISION_MODEL.name} Projector`,
+              'vision',
+            ).catch(() => {
+              mmprojDownloadingRef.current = false;
+              setStage('paused');
+            });
+            return;
+          }
+          setProgress(100);
+          setSpeedMb('0.0 MB/s');
+          setCancelConfirmOpen(false);
+          setStage('done');
+          return;
+        }
+
+        if (event.status === 'done' && isMmproj) {
+          mmprojDownloadingRef.current = false;
+          AsyncStorage.getItem(VISION_FILES_STORAGE_KEY)
+            .then(async (raw) => {
+              const existing = raw ? (JSON.parse(raw) as Record<string, Record<string, unknown>>) : {};
+              const prevEntry = existing[VISION_MODEL.id] || {};
+              existing[VISION_MODEL.id] = {
+                ...prevEntry,
+                filePath: mainFilePathRef.current || prevEntry.filePath || '',
+                filename: prevEntry.filename || resolvedFile,
+                sizeBytes: mainSizeBytesRef.current || prevEntry.sizeBytes || 0,
+                repo: VISION_MODEL.repo,
+                mmprojPath: event.filePath || '',
+                mmprojFilename: event.filename || VISION_MODEL.defaultMmprojFile,
               };
               await AsyncStorage.setItem(VISION_FILES_STORAGE_KEY, JSON.stringify(existing));
               await AsyncStorage.setItem(VISION_STORAGE_KEY, JSON.stringify([VISION_MODEL.id]));
@@ -332,6 +446,7 @@ export default function VisionModelDownloadingView({
         }
 
         if (event.status === 'cancelled') {
+          mmprojDownloadingRef.current = false;
           AsyncStorage.removeItem(ACTIVE_VISION_DOWNLOAD_KEY).catch(() => { });
           resumeUrlRef.current = '';
           setStage('idle');
@@ -342,6 +457,7 @@ export default function VisionModelDownloadingView({
         }
 
         if (event.status === 'error') {
+          mmprojDownloadingRef.current = false;
           setSpeedMb('0.0 MB/s');
           setStatusError(
             toFriendlyNetworkError(event.errorMessage || 'Download failed. Tap Resume to continue.'),
@@ -405,8 +521,35 @@ export default function VisionModelDownloadingView({
     }
 
     setStage('resolving');
-    setProgress(0);
     setSpeedMb('0.0 MB/s');
+
+    if (mainFilePathRef.current && RivoModelDownloader?.startDownload) {
+      try {
+        await ensureNotificationPermission();
+        mmprojDownloadingRef.current = true;
+        setProgress(62);
+        setTotalMb(VISION_MODEL.sizeMb + VISION_MODEL.mmprojSizeMb);
+        setStage('downloading');
+        await AsyncStorage.setItem(ACTIVE_VISION_DOWNLOAD_KEY, '1').catch(() => { });
+        const mmprojUrl = `https://huggingface.co/${VISION_MODEL.repo}/resolve/main/${VISION_MODEL.defaultMmprojFile}`;
+        await RivoModelDownloader.startDownload(
+          VISION_MODEL.mmprojId,
+          mmprojUrl,
+          VISION_MODEL.defaultMmprojFile,
+          `${VISION_MODEL.name} Projector`,
+          'vision',
+        );
+      } catch (err: unknown) {
+        mmprojDownloadingRef.current = false;
+        setStatusError(
+          toFriendlyNetworkError(err instanceof Error ? err.message : 'Unable to download vision projector.'),
+        );
+        setStage('idle');
+      }
+      return;
+    }
+
+    setProgress(0);
     barAnim.setValue(0);
 
     const controller = new AbortController();

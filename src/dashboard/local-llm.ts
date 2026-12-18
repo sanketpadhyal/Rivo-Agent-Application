@@ -23,6 +23,7 @@ interface DownloadedFileMeta {
 }
 
 const CHAT_FILES_KEY = '@rivo_downloaded_model_files';
+const VISION_FILES_KEY = '@rivo_downloaded_vision_model_files';
 const STOP_TOKENS = [
   '</s>',
   '<|end|>',
@@ -794,6 +795,172 @@ export async function generateLocalReply(params: {
     content: sanitizeRepeatedOutput(accumulatedContent).trim(),
     thinking: accumulatedThinking.trim(),
   };
+}
+
+export interface VisionModelBundle {
+  modelId: string;
+  modelPath: string;
+  mmprojPath: string;
+}
+
+export async function getVisionModelBundle(): Promise<VisionModelBundle | null> {
+  try {
+    const raw = await AsyncStorage.getItem(VISION_FILES_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<
+      string,
+      { filePath?: string; mmprojPath?: string }
+    >;
+    for (const [modelId, entry] of Object.entries(map || {})) {
+      if (entry?.filePath && entry?.mmprojPath) {
+        return {
+          modelId,
+          modelPath: normalizeModelPath(entry.filePath),
+          mmprojPath: normalizeModelPath(entry.mmprojPath),
+        };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function generateVisionReply(params: {
+  imageUris: string[];
+  prompt: string;
+  profile?: LocalUserProfile | null;
+  onUpdate: (update: StreamUpdate) => void;
+}): Promise<{ content: string; thinking: string }> {
+  const { imageUris, prompt, profile, onUpdate } = params;
+  const bundle = await getVisionModelBundle();
+  if (!bundle) {
+    throw new Error('No vision model with mmproj projector is downloaded.');
+  }
+
+  stopRequested = false;
+
+  if (cachedCtx) {
+    try {
+      await cachedCtx.release();
+    } catch {
+    }
+    cachedCtx = null;
+    cachedModelId = null;
+  }
+
+  onUpdate({
+    phase: 'loading',
+    statusText: 'Loading Vision model...',
+    content: '',
+    thinking: '',
+  });
+
+  const ctx = await initLlama({
+    model: bundle.modelPath,
+    n_ctx: 2048,
+    n_batch: 256,
+    n_threads: 4,
+    flash_attn_type: 'auto',
+    cache_type_k: 'q8_0',
+    cache_type_v: 'q8_0',
+  });
+
+  activeCtx = ctx;
+
+  try {
+    onUpdate({
+      phase: 'processing',
+      statusText: 'Loading Image Reader projector...',
+      content: '',
+      thinking: '',
+    });
+
+    const ok = await ctx.initMultimodal({
+      path: bundle.mmprojPath,
+      use_gpu: false,
+    });
+    if (!ok) {
+      throw new Error('Failed to initialize multimodal vision projector.');
+    }
+
+    onUpdate({
+      phase: 'processing',
+      statusText: `Analyzing ${imageUris.length} ${imageUris.length === 1 ? 'image' : 'images'}...`,
+      content: '',
+      thinking: '',
+    });
+
+    const systemPrompt = buildSystemPrompt(profile, 'Instant', prompt);
+    const parts = [
+      ...imageUris.slice(0, 3).map((url) => ({
+        type: 'image_url',
+        image_url: { url },
+      })),
+      {
+        type: 'text',
+        text: prompt.trim() || 'Describe what is shown in these images clearly and concisely.',
+      },
+    ];
+
+    let rawStream = '';
+    let latestContent = '';
+    let lastEmitAt = 0;
+
+    const handleToken = (data: TokenData) => {
+      if (typeof data.content === 'string' && data.content.length > 0) {
+        latestContent = stripControlTokens(data.content);
+      } else {
+        rawStream += data.token ?? '';
+        latestContent = stripControlTokens(rawStream);
+      }
+      const now = Date.now();
+      if (now - lastEmitAt < 42) return;
+      lastEmitAt = now;
+      onUpdate({
+        phase: 'generating',
+        statusText: 'Writing...',
+        content: latestContent,
+        thinking: '',
+      });
+    };
+
+    const result = await ctx.completion(
+      {
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: parts },
+        ],
+        n_predict: 640,
+        temperature: 0.35,
+        top_p: 0.9,
+        penalty_last_n: 128,
+        penalty_repeat: 1.12,
+        stop: STOP_TOKENS,
+        jinja: true,
+      },
+      handleToken,
+    );
+
+    const finalContent = stripControlTokens(
+      result.content || result.text || latestContent || rawStream,
+    ).trim();
+
+    return {
+      content: finalContent || 'I inspected the image(s), but could not extract a clear description.',
+      thinking: '',
+    };
+  } finally {
+    activeCtx = null;
+    try {
+      await ctx.releaseMultimodal();
+    } catch {
+    }
+    try {
+      await ctx.release();
+    } catch {
+    }
+  }
 }
 
 export async function generateChatTitle(
