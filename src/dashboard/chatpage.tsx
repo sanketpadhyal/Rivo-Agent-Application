@@ -2268,27 +2268,6 @@ const ImageGenCard = React.memo(function ImageGenCard({
                             {`${pct}%`}
                         </Text>
                     </View>
-
-                    <View
-                        style={[
-                            styles.imageGenBottomBarTrack,
-                            {
-                                backgroundColor: isDark
-                                    ? 'rgba(255, 255, 255, 0.08)'
-                                    : 'rgba(15, 23, 42, 0.08)',
-                            },
-                        ]}
-                    >
-                        <View
-                            style={[
-                                styles.imageGenBottomBarFill,
-                                {
-                                    width: `${Math.max(2, pct)}%`,
-                                    backgroundColor: isDark ? '#60A5FA' : '#2563EB',
-                                },
-                            ]}
-                        />
-                    </View>
                 </View>
                 <Text style={[styles.imageGenHint, { color: mutedColor }]}>
                     {`~${formatEta(imageGen.etaSec)} left`}
@@ -6424,7 +6403,7 @@ const styles = StyleSheet.create({
     imageGenPctPill: {
         position: 'absolute',
         right: 12,
-        bottom: 16,
+        bottom: 12,
         borderRadius: 999,
         borderWidth: StyleSheet.hairlineWidth,
         paddingHorizontal: 11,
@@ -6436,18 +6415,6 @@ const styles = StyleSheet.create({
     imageGenPctText: {
         fontSize: 13,
         fontWeight: '700',
-    },
-    imageGenBottomBarTrack: {
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        height: 3.5,
-    },
-    imageGenBottomBarFill: {
-        height: '100%',
-        borderTopRightRadius: 999,
-        borderBottomRightRadius: 999,
     },
     imageGenResultFrame: {
         width: '88%',
