@@ -180,29 +180,18 @@ export default function VoiceModelPage({
         outputRange: [0.96, 1],
     });
 
-    const headerTop = insets.top + 12;
-    const heroIconTop = headerTop + 40 + 22 + 22;
-    const targetLeft = 22 + 40 + 12;
-    const targetTop = headerTop + (40 - ICON_SIZE) / 2;
-    const initialLeft = (width - ICON_SIZE) / 2;
-    const deltaX = targetLeft - initialLeft - (ICON_SIZE * (1 - TARGET_SCALE)) / 2;
-    const deltaY = targetTop - heroIconTop;
-
+    const targetCenterX = 22 + 38 + 10 + (ICON_SIZE * TARGET_SCALE) / 2;
     const iconTranslateX = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
-        outputRange: [0, deltaX, deltaX - 54, deltaX],
+        outputRange: [0, targetCenterX - width / 2, -55.5, targetCenterX - width / 2],
     });
     const iconTranslateY = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
-        outputRange: [0, deltaY, deltaY, deltaY],
+        outputRange: [0, -100, 75.5, -100],
     });
     const iconDockScale = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
-        outputRange: [1, TARGET_SCALE, TARGET_SCALE, TARGET_SCALE],
-    });
-    const iconDockOpacity = stageAnim.interpolate({
-        inputRange: [0, 1, 1.45, 2, 2.55, 3],
-        outputRange: [1, 1, 0, 0, 0.4, 1],
+        outputRange: [1, TARGET_SCALE, 0.45, TARGET_SCALE],
     });
 
     const introOpacity = stageAnim.interpolate({
@@ -303,7 +292,6 @@ export default function VoiceModelPage({
                     {
                         top: insets.top + 12 + 40 + 22 + 22,
                         left: (width - ICON_SIZE) / 2,
-                        opacity: iconDockOpacity,
                         transform: [
                             { translateX: iconTranslateX },
                             { translateY: iconTranslateY },
