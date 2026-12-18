@@ -250,7 +250,7 @@ function delay(ms: number): Promise<void> {
 }
 
 function findRepetitionLoopStart(text: string): number {
-  if (text.length < 220) return -1;
+  if (text.length < 320) return -1;
   const tailOffset = Math.max(0, text.length - 2600);
   const sample = text.slice(tailOffset);
 
@@ -261,7 +261,7 @@ function findRepetitionLoopStart(text: string): number {
 
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
-    if (trimmed.length >= 28 && !/^[-|:\s]+$/.test(trimmed)) {
+    if (trimmed.length >= 34 && !/^[-|:\s]+$/.test(trimmed)) {
       const key = trimmed.replace(/\s+/g, ' ').toLowerCase();
       const count = (seenCounts.get(key) ?? 0) + 1;
       seenCounts.set(key, count);
@@ -276,10 +276,10 @@ function findRepetitionLoopStart(text: string): number {
     cursor += rawLine.length + 1;
   }
 
-  for (const blockLen of [240, 160, 110, 75]) {
-    if (sample.length < blockLen * 2 + 20) continue;
+  for (const blockLen of [260, 180, 130]) {
+    if (sample.length < blockLen * 2 + 24) continue;
     const endChunk = sample.slice(-blockLen).trim();
-    if (endChunk.length < 55) continue;
+    if (endChunk.length < 95) continue;
     const earlierSlice = sample.slice(0, -blockLen);
     const hitIdx = earlierSlice.lastIndexOf(endChunk);
     if (hitIdx !== -1) {
@@ -314,6 +314,7 @@ function looksCutOff(text: string): boolean {
   if (/^(?:\d+\.|[-*•])\s*\*{0,2}[A-Za-z0-9]/.test(lastLine) && !/[.!?:"'`)\]|%]$/.test(lastLine)) {
     return true;
   }
+  if (/^>\s/.test(lastLine) && !/[.!?:"'`)\]]$/.test(lastLine)) return true;
   return /[A-Za-z0-9,;:\-(\[{/*+]$/.test(lastLine);
 }
 
