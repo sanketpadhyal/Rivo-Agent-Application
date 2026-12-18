@@ -406,14 +406,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerLogoBox: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerLogoSize: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
   },
   backCircle: {
     width: 38,
