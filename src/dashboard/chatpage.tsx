@@ -1935,7 +1935,7 @@ export default function ChatPage({
             if (typeof settledY === 'number') {
                 scrollAfterSendRef.current = false;
                 scrollRef.current?.scrollTo({
-                    y: Math.max(0, settledY - (insets.top + 76)),
+                    y: Math.max(0, settledY - (insets.top + 96)),
                     animated: true,
                 });
                 return;
@@ -2318,7 +2318,7 @@ export default function ChatPage({
                     pointerEvents="none"
                     style={[
                         styles.headerFadeWrap,
-                        { height: insets.top + 108 },
+                        { height: insets.top + 74 },
                     ]}
                 >
                     <Svg
@@ -2331,9 +2331,8 @@ export default function ChatPage({
                         <Defs>
                             <LinearGradient id="header-top-fade" x1="0%" y1="0%" x2="0%" y2="100%">
                                 <Stop offset="0%" stopColor={bg} stopOpacity="1" />
-                                <Stop offset="42%" stopColor={bg} stopOpacity="0.96" />
-                                <Stop offset="66%" stopColor={bg} stopOpacity="0.72" />
-                                <Stop offset="85%" stopColor={bg} stopOpacity="0.32" />
+                                <Stop offset="58%" stopColor={bg} stopOpacity="0.94" />
+                                <Stop offset="82%" stopColor={bg} stopOpacity="0.52" />
                                 <Stop offset="100%" stopColor={bg} stopOpacity="0" />
                             </LinearGradient>
                         </Defs>
@@ -2499,7 +2498,7 @@ export default function ChatPage({
                         contentContainerStyle={[
                             styles.messageListContent,
                             {
-                                paddingTop: insets.top + 82,
+                                paddingTop: insets.top + 96,
                                 paddingBottom: insets.bottom + 206 + keyboardOverlap,
                             },
                         ]}
