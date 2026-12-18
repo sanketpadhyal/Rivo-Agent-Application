@@ -327,9 +327,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#334850',
   },
   header: {
+    minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 56,
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#E2E8F0',
@@ -340,8 +341,8 @@ const styles = StyleSheet.create({
   },
   closeButtonContainer: {
     position: 'absolute',
-    right: 20,
-    top: 2,
+    right: 18,
+    top: 0,
   },
   closeButton: {
     width: 34,
