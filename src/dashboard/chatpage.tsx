@@ -446,6 +446,48 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
             i += 1;
             continue;
         }
+        if (!inCode && !inMath && /^:::\s*$/.test(trimmedLine)) {
+            i += 1;
+            continue;
+        }
+        if (
+            !inCode &&
+            !inMath &&
+            /^(?:\*{0,2}(?:Q\d*|Question\s*\d*)\s*[:.]\*{0,2}\s+)\S/i.test(trimmedLine)
+        ) {
+            const lookahead = lines.slice(i + 1, i + 10);
+            const hasMcqOptions = lookahead.filter((l) =>
+                /^\s*(?:[-*]\s*)?\*{0,2}\(?[A-D]\)?[\).:\-]\*{0,2}\s+/.test(l),
+            ).length >= 2;
+            if (hasMcqOptions) {
+                flushText();
+                const quizChunk: string[] = [line];
+                i += 1;
+                while (i < lines.length) {
+                    const nextTrim = lines[i].trim();
+                    if (/^:::/.test(nextTrim)) {
+                        if (/^:::\s*$/.test(nextTrim)) i += 1;
+                        break;
+                    }
+                    if (
+                        quizChunk.length >= 3 &&
+                        /^(?:\*{0,2}(?:Q\d*|Question\s*\d*)\s*[:.]\*{0,2}\s+)\S/i.test(nextTrim)
+                    ) {
+                        break;
+                    }
+                    quizChunk.push(lines[i]);
+                    i += 1;
+                }
+                const parsedQuiz = parseQuizLines(quizChunk, quizCount + 1);
+                if (parsedQuiz) {
+                    quizCount += 1;
+                    blocks.push(parsedQuiz);
+                    continue;
+                }
+                buffer.push(...quizChunk);
+                continue;
+            }
+        }
         const fenceMatch = line.match(/^\s*(?:```|~~~)([a-zA-Z0-9_+-]*)\s*$/);
         if (fenceMatch && !inMath) {
             if (!inCode) {
@@ -896,11 +938,11 @@ const QuizDeckView = React.memo(function QuizDeckView({
     const answeredCount = Object.keys(answers).length;
     const progressPct = items.length > 0 ? ((safeIdx + 1) / items.length) * 100 : 0;
 
-    const textPrimary = isDark ? '#F3F4F6' : '#111827';
-    const muted = isDark ? '#9CA3AF' : '#6B7280';
-    const cardBg = isDark ? '#18191D' : '#F8FAFC';
-    const cardBorder = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.09)';
-    const trackBg = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.08)';
+    const textPrimary = isDark ? '#F9FAFB' : '#0F172A';
+    const muted = isDark ? '#9CA3AF' : '#64748B';
+    const cardBg = isDark ? '#16171A' : '#FFFFFF';
+    const cardBorder = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
+    const trackBg = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.09)';
 
     useEffect(() => {
         revealAnim.setValue(0);
@@ -973,35 +1015,43 @@ const QuizDeckView = React.memo(function QuizDeckView({
         <View style={[styles.quizCard, { backgroundColor: cardBg, borderColor: cardBorder }]}>
             <View style={styles.quizTopRow}>
                 <Text style={[styles.quizStepText, { color: muted }]}>
-                    {`${safeIdx + 1} / ${items.length}`}
+                    {`Question ${safeIdx + 1} of ${items.length}`}
                 </Text>
-                <View style={styles.quizStatsRow}>
-                    {answeredCount > 0 ? (
-                        <View
-                            style={[
-                                styles.quizBadge,
-                                {
-                                    backgroundColor: isDark
-                                        ? 'rgba(16, 185, 129, 0.16)'
-                                        : 'rgba(16, 185, 129, 0.12)',
-                                },
-                            ]}
-                        >
-                            <Text style={[styles.quizBadgeText, { color: '#10B981' }]}>
-                                {`✓ ${correctCount}`}
-                            </Text>
-                        </View>
-                    ) : null}
-                </View>
+                {answeredCount > 0 ? (
+                    <Text style={[styles.quizScoreInline, { color: '#10B981' }]}>
+                        {`${correctCount}/${answeredCount} right`}
+                    </Text>
+                ) : null}
             </View>
 
-            <View style={[styles.quizProgressTrack, { backgroundColor: trackBg }]}>
-                <View
-                    style={[
-                        styles.quizProgressFill,
-                        { width: `${progressPct}%` },
-                    ]}
-                />
+            <View style={styles.quizSegmentsRow}>
+                {items.map((q, segIdx) => {
+                    const segAns = answers[segIdx];
+                    const isCurrentSeg = segIdx === safeIdx;
+                    const segColor = segAns
+                        ? q.answer && segAns === q.answer
+                            ? '#10B981'
+                            : '#EF4444'
+                        : isCurrentSeg
+                            ? '#0088FF'
+                            : trackBg;
+                    return (
+                        <Pressable
+                            key={`seg-${segIdx}`}
+                            onPress={() => {
+                                triggerHaptic('tap');
+                                setActiveIdx(segIdx);
+                            }}
+                            style={[
+                                styles.quizSegmentPill,
+                                {
+                                    backgroundColor: segColor,
+                                    opacity: isCurrentSeg || segAns ? 1 : 0.65,
+                                },
+                            ]}
+                        />
+                    );
+                })}
             </View>
 
             <Text style={[styles.quizQuestionText, { color: textPrimary }]}>
@@ -1147,7 +1197,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
                     style={styles.quizPrimaryBtn}
                 >
                     <Text style={styles.quizPrimaryBtnText}>
-                        {safeIdx < items.length - 1 ? 'Next' : 'See results'}
+                        {safeIdx < items.length - 1 ? 'Next' : 'Finish'}
                     </Text>
                 </Pressable>
             </View>
@@ -4992,11 +5042,11 @@ const styles = StyleSheet.create({
     },
     quizCard: {
         alignSelf: 'stretch',
-        borderRadius: 16,
+        borderRadius: 20,
         borderWidth: 1,
-        padding: 14,
-        marginVertical: 6,
-        gap: 11,
+        padding: 16,
+        marginVertical: 8,
+        gap: 13,
     },
     quizTopRow: {
         flexDirection: 'row',
@@ -5019,27 +5069,27 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     quizQuestionText: {
-        fontSize: 16,
-        lineHeight: 22.5,
+        fontSize: 16.5,
+        lineHeight: 23.5,
         fontWeight: '600',
     },
     quizOptionsWrap: {
-        gap: 8,
+        gap: 9,
     },
     quizOptionBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: 11,
         borderWidth: 1,
-        borderRadius: 12,
-        paddingHorizontal: 11,
-        paddingVertical: 10,
+        borderRadius: 14,
+        paddingHorizontal: 12,
+        paddingVertical: 11,
         overflow: 'hidden',
     },
     quizLetterCircle: {
-        width: 24,
-        height: 24,
-        borderRadius: 12,
+        width: 26,
+        height: 26,
+        borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -5067,24 +5117,23 @@ const styles = StyleSheet.create({
         lineHeight: 19,
     },
     quizStepText: {
-        fontSize: 13,
+        fontSize: 12.5,
         fontWeight: '600',
         letterSpacing: 0.2,
     },
-    quizStatsRow: {
+    quizScoreInline: {
+        fontSize: 12.5,
+        fontWeight: '600',
+    },
+    quizSegmentsRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
     },
-    quizProgressTrack: {
+    quizSegmentPill: {
+        flex: 1,
         height: 4,
         borderRadius: 2,
-        overflow: 'hidden',
-    },
-    quizProgressFill: {
-        height: '100%',
-        borderRadius: 2,
-        backgroundColor: '#0088FF',
     },
     quizNavRow: {
         flexDirection: 'row',
@@ -5094,9 +5143,9 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     quizSecondaryBtn: {
-        borderRadius: 10,
+        borderRadius: 999,
         borderWidth: 1,
-        paddingHorizontal: 14,
+        paddingHorizontal: 16,
         paddingVertical: 9,
     },
     quizSecondaryBtnText: {
@@ -5104,9 +5153,9 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     quizPrimaryBtn: {
-        borderRadius: 10,
+        borderRadius: 999,
         backgroundColor: '#0088FF',
-        paddingHorizontal: 18,
+        paddingHorizontal: 20,
         paddingVertical: 9,
         overflow: 'hidden',
     },
