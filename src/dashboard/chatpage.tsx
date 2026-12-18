@@ -43,6 +43,15 @@ import {
     type MediaAttachment,
 } from './media-library-sheet';
 import {
+    cancelLocalImageGeneration,
+    estimateImageGenSeconds,
+    extractImageSubject,
+    formatEta,
+    generateLocalImage,
+    IMAGEGEN_DEFAULT_STEPS,
+    isImageGenQuery,
+} from './local-imagegen';
+import {
     compactChatHistory,
     generateChatTitle,
     generateLocalReply,
@@ -76,7 +85,16 @@ interface ChatMessage {
     isCompactBanner?: boolean;
     feedback?: 'up' | 'down';
     attachments?: MediaAttachment[];
-    toolUsed?: { name: string; kind: 'image' | 'pdf' | 'file' };
+    toolUsed?: { name: string; kind: 'image' | 'pdf' | 'file' | 'imagegen' };
+    generatedImage?: string;
+    imageGen?: {
+        subject: string;
+        step: number;
+        totalSteps: number;
+        etaSec: number;
+        progress: number;
+        errorCode?: 'runtime_missing' | 'model_missing' | 'cancelled' | 'failed';
+    };
 }
 
 const RIVO_LOGO = require('../assets/rivo.png');
@@ -1925,6 +1943,147 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
     );
 });
 
+const ImageGenCard = React.memo(function ImageGenCard({
+    imageGen,
+    generatedImage,
+    streaming,
+    isDark,
+    textPrimary,
+    mutedColor,
+}: {
+    imageGen?: ChatMessage['imageGen'];
+    generatedImage?: string;
+    streaming?: boolean;
+    isDark: boolean;
+    textPrimary: string;
+    mutedColor: string;
+}) {
+    const shimmerAnim = useRef(new Animated.Value(0)).current;
+    const isWorking = Boolean(streaming) && !generatedImage;
+
+    useEffect(() => {
+        if (!isWorking) {
+            shimmerAnim.setValue(0);
+            return undefined;
+        }
+        const loop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(shimmerAnim, {
+                    toValue: 1,
+                    duration: 1100,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(shimmerAnim, {
+                    toValue: 0,
+                    duration: 1100,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+            ]),
+        );
+        loop.start();
+        return () => loop.stop();
+    }, [isWorking, shimmerAnim]);
+
+    const glowOpacity = shimmerAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.42, 0.92],
+    });
+
+    if (generatedImage) {
+        return (
+            <View style={styles.imageGenDoneWrap}>
+                <View
+                    style={[
+                        styles.imageGenResultFrame,
+                        {
+                            backgroundColor: isDark ? '#14191F' : '#E2E8F0',
+                            borderColor: isDark
+                                ? 'rgba(255, 255, 255, 0.1)'
+                                : 'rgba(15, 23, 42, 0.1)',
+                        },
+                    ]}
+                >
+                    <Image
+                        source={{ uri: generatedImage }}
+                        style={styles.imageGenResultImg}
+                        resizeMode="cover"
+                    />
+                </View>
+                <Text style={[styles.imageGenHint, { color: mutedColor }]}>
+                    {`${imageGen?.totalSteps ?? IMAGEGEN_DEFAULT_STEPS} steps · Local Stable Diffusion 1.5`}
+                </Text>
+            </View>
+        );
+    }
+
+    if (!imageGen) return null;
+
+    if (isWorking) {
+        const pct = Math.max(4, Math.min(100, imageGen.progress || Math.round((imageGen.step / Math.max(1, imageGen.totalSteps)) * 100)));
+        return (
+            <View style={styles.imageGenProgressWrap}>
+                <View
+                    style={[
+                        styles.imageGenAccentLine,
+                        { backgroundColor: '#A855F7' },
+                    ]}
+                />
+                <View style={styles.imageGenProgressBody}>
+                    <Animated.View
+                        style={[
+                            styles.imageGenShimmerBox,
+                            {
+                                opacity: glowOpacity,
+                                backgroundColor: isDark ? '#151D24' : '#CBD5E1',
+                                borderColor: isDark
+                                    ? 'rgba(168, 85, 247, 0.32)'
+                                    : 'rgba(124, 58, 237, 0.25)',
+                            },
+                        ]}
+                    >
+                        <Svg width={28} height={28} viewBox="0 0 24 24" accessible={false}>
+                            <Path
+                                d="M12 3l1.8 4.9L19 9.7l-4.2 2.9 1.3 5-4.1-2.8L7.9 17.6l1.3-5L5 9.7l5.2-1.8L12 3z"
+                                fill="#A855F7"
+                                opacity={0.85}
+                            />
+                        </Svg>
+                    </Animated.View>
+                    <View style={styles.imageGenProgressMeta}>
+                        <Text style={[styles.imageGenStepLabel, { color: textPrimary }]}>
+                            {`Step ${imageGen.step}/${imageGen.totalSteps}`}
+                        </Text>
+                        <Text style={[styles.imageGenEtaLabel, { color: mutedColor }]}>
+                            {`~${formatEta(imageGen.etaSec)} left`}
+                        </Text>
+                        <View
+                            style={[
+                                styles.imageGenTrack,
+                                {
+                                    backgroundColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.08)'
+                                        : 'rgba(15, 23, 42, 0.08)',
+                                },
+                            ]}
+                        >
+                            <View
+                                style={[
+                                    styles.imageGenTrackFill,
+                                    { width: `${pct}%` },
+                                ]}
+                            />
+                        </View>
+                    </View>
+                </View>
+            </View>
+        );
+    }
+
+    return null;
+});
+
 const AssistantMessageView = React.memo(function AssistantMessageView({
     msg,
     isDark,
@@ -2019,6 +2178,13 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                                 style={styles.toolUsedIcon}
                                 resizeMode="contain"
                             />
+                        ) : msg.toolUsed.kind === 'imagegen' ? (
+                            <Svg width={13} height={13} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M12 2l1.9 5.1L19 9l-5.1 1.9L12 16l-1.9-5.1L5 9l5.1-1.9L12 2zM18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"
+                                    fill="#A855F7"
+                                />
+                            </Svg>
                         ) : (
                             <Svg width={13} height={13} viewBox="0 0 24 24" accessible={false}>
                                 <Path
@@ -2156,6 +2322,17 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                         </View>
                     ) : null}
                 </View>
+            ) : null}
+
+            {(msg.imageGen || msg.generatedImage) ? (
+                <ImageGenCard
+                    imageGen={msg.imageGen}
+                    generatedImage={msg.generatedImage}
+                    streaming={msg.streaming}
+                    isDark={isDark}
+                    textPrimary={textPrimary}
+                    mutedColor={mutedColor}
+                />
             ) : null}
 
             {msg.text ? (
@@ -2813,9 +2990,14 @@ export default function ChatPage({
         const trimmed = input.trim();
         const sentAttachments = pendingAttachments.slice(0, 3);
         if ((!trimmed && sentAttachments.length === 0) || isGenerating) return;
+        const wantImageGen = sentAttachments.length === 0 && isImageGenQuery(trimmed);
+        const imageSubject = wantImageGen ? extractImageSubject(trimmed) : '';
+        const initialEtaSec = wantImageGen ? estimateImageGenSeconds(IMAGEGEN_DEFAULT_STEPS) : 0;
         const toolMeta = sentAttachments.length > 0
             ? getToolLabelForAttachments(sentAttachments)
-            : null;
+            : wantImageGen
+                ? { toolName: 'Image Generator', kind: 'imagegen' as const }
+                : null;
         const now = Date.now();
         const userMsg: ChatMessage = {
             id: `${now}-u`,
@@ -2831,13 +3013,24 @@ export default function ChatPage({
             text: '',
             thinking: '',
             phase: 'processing',
-            statusText: toolMeta
-                ? `Loading ${toolMeta.toolName}...`
-                : mode === 'Thinking'
-                    ? 'Analyzing prompt...'
-                    : 'Reading prompt...',
+            statusText: wantImageGen
+                ? `Generating ${imageSubject} image`
+                : toolMeta
+                    ? `Loading ${toolMeta.toolName}...`
+                    : mode === 'Thinking'
+                        ? 'Analyzing prompt...'
+                        : 'Reading prompt...',
             streaming: true,
             toolUsed: toolMeta ? { name: toolMeta.toolName, kind: toolMeta.kind } : undefined,
+            imageGen: wantImageGen
+                ? {
+                      subject: imageSubject,
+                      step: 0,
+                      totalSteps: IMAGEGEN_DEFAULT_STEPS,
+                      etaSec: initialEtaSec,
+                      progress: 4,
+                  }
+                : undefined,
         };
         const attachmentNote = sentAttachments.length > 0
             ? `\n[Tool ${toolMeta?.toolName} scanned ${sentAttachments.length} attachment(s): ${sentAttachments.map((a, idx) => `#${idx + 1} ${a.name} (${a.kind}${a.sizeLabel ? `, ${a.sizeLabel}` : ''})`).join('; ')}. Note: only acknowledge file metadata/names unless a vision model is active; do not hallucinate unseen visual details.]`
@@ -2904,6 +3097,91 @@ export default function ChatPage({
             }
         } else {
             await yieldFrame(16);
+        }
+        if (wantImageGen && !wasInterruptedRef.current) {
+            const genStart = Date.now();
+            try {
+                const imgResult = await generateLocalImage({
+                    prompt: trimmed,
+                    steps: IMAGEGEN_DEFAULT_STEPS,
+                    isCancelled: () => wasInterruptedRef.current,
+                    onProgress: (ev) => {
+                        setMessages((prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? {
+                                          ...m,
+                                          statusText: `Generating ${imageSubject} image`,
+                                          imageGen: {
+                                              subject: imageSubject,
+                                              step: ev.step,
+                                              totalSteps: ev.totalSteps,
+                                              etaSec: ev.etaSec,
+                                              progress: ev.progress,
+                                          },
+                                      }
+                                    : m,
+                            ),
+                        );
+                    },
+                });
+                const finishedAt = Date.now();
+                if (imgResult.ok && imgResult.uri) {
+                    setMessages((prev) =>
+                        prev.map((m) =>
+                            m.id === assistantId
+                                ? {
+                                      ...m,
+                                      text: `Here is your image of **${imageSubject}**. Want to refine it further?`,
+                                      generatedImage: imgResult.uri,
+                                      statusText: '',
+                                      streaming: false,
+                                      elapsedMs: imgResult.elapsedMs,
+                                      finishedAt,
+                                      imageGen: {
+                                          subject: imageSubject,
+                                          step: imgResult.steps,
+                                          totalSteps: imgResult.steps,
+                                          etaSec: 0,
+                                          progress: 100,
+                                      },
+                                  }
+                                : m,
+                        ),
+                    );
+                } else {
+                    const interrupted = imgResult.errorCode === 'cancelled';
+                    setMessages((prev) =>
+                        prev.map((m) =>
+                            m.id === assistantId
+                                ? {
+                                      ...m,
+                                      text: interrupted
+                                          ? ''
+                                          : `> [!WARNING] ${imgResult.errorMessage || 'Image generation failed.'}`,
+                                      statusText: '',
+                                      streaming: false,
+                                      interrupted,
+                                      elapsedMs: finishedAt - genStart,
+                                      finishedAt,
+                                      imageGen: {
+                                          subject: imageSubject,
+                                          step: m.imageGen?.step ?? 0,
+                                          totalSteps: imgResult.steps,
+                                          etaSec: 0,
+                                          progress: 0,
+                                          errorCode: imgResult.errorCode,
+                                      },
+                                  }
+                                : m,
+                        ),
+                    );
+                }
+            } finally {
+                setIsGenerating(false);
+                triggerHaptic('done');
+            }
+            return;
         }
         const hasImageAttachments = sentAttachments.some((a) => a.kind === 'image');
         if (hasImageAttachments && !wasInterruptedRef.current) {
@@ -4111,6 +4389,7 @@ export default function ChatPage({
                                                 triggerHaptic('stop');
                                                 wasInterruptedRef.current = true;
                                                 stopLocalGeneration();
+                                                cancelLocalImageGeneration();
                                             }
                                             : hasText
                                                 ? handleSend
@@ -5851,6 +6130,74 @@ const styles = StyleSheet.create({
     toolUsedText: {
         fontSize: 12,
         fontWeight: '600',
+    },
+    imageGenProgressWrap: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        marginTop: 6,
+        marginBottom: 8,
+    },
+    imageGenAccentLine: {
+        width: 2,
+        height: 76,
+        borderRadius: 2,
+    },
+    imageGenProgressBody: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        flex: 1,
+    },
+    imageGenShimmerBox: {
+        width: 78,
+        height: 78,
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    imageGenProgressMeta: {
+        flex: 1,
+        gap: 4,
+    },
+    imageGenStepLabel: {
+        fontSize: 13.5,
+        fontWeight: '600',
+    },
+    imageGenEtaLabel: {
+        fontSize: 12,
+    },
+    imageGenTrack: {
+        height: 4,
+        borderRadius: 999,
+        overflow: 'hidden',
+        marginTop: 4,
+        maxWidth: 168,
+    },
+    imageGenTrackFill: {
+        height: '100%',
+        borderRadius: 999,
+        backgroundColor: '#A855F7',
+    },
+    imageGenDoneWrap: {
+        marginTop: 8,
+        marginBottom: 6,
+        gap: 6,
+    },
+    imageGenResultFrame: {
+        width: '86%',
+        aspectRatio: 1,
+        borderRadius: 18,
+        overflow: 'hidden',
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    imageGenResultImg: {
+        width: '100%',
+        height: '100%',
+    },
+    imageGenHint: {
+        fontSize: 12,
     },
     userAttachRow: {
         flexDirection: 'row',

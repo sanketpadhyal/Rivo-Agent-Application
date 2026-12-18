@@ -1,0 +1,298 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NativeEventEmitter, NativeModules } from 'react-native';
+
+export const IMAGEGEN_STORAGE_KEY = 'rivo_downloaded_imagegen_models_v1';
+export const IMAGEGEN_FILES_STORAGE_KEY = '@rivo_downloaded_imagegen_model_files';
+export const IMAGEGEN_DEFAULT_MODEL_ID = 'sd-1.5-q4-imagegen';
+export const IMAGEGEN_DEFAULT_FILE = 'stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf';
+export const IMAGEGEN_DEFAULT_STEPS = 20;
+
+export interface InstalledImageGenModel {
+    modelId: string;
+    filePath: string;
+    filename: string;
+    sizeBytes: number;
+}
+
+export interface ImageGenProgressEvent {
+    step: number;
+    totalSteps: number;
+    etaSec: number;
+    progress: number;
+}
+
+export interface ImageGenResult {
+    ok: boolean;
+    uri?: string;
+    steps: number;
+    elapsedMs: number;
+    errorCode?: 'runtime_missing' | 'model_missing' | 'cancelled' | 'failed';
+    errorMessage?: string;
+}
+
+const RivoModelDownloader = NativeModules.RivoModelDownloader as
+    | {
+          isDownloaded?: (
+              filename: string,
+              expectedBytes: number,
+          ) => Promise<{ exists: boolean; filePath: string; sizeBytes: number }>;
+      }
+    | undefined;
+
+const RivoImageGen = NativeModules.RivoImageGen as
+    | {
+          generateImage: (options: {
+              modelPath: string;
+              prompt: string;
+              negativePrompt?: string;
+              steps: number;
+              width: number;
+              height: number;
+              cfgScale: number;
+              seed: number;
+          }) => Promise<{ uri?: string; filePath?: string; elapsedMs?: number }>;
+          cancelGeneration?: () => Promise<boolean>;
+      }
+    | undefined;
+
+const NON_IMAGE_TARGET_RE =
+    /\b(code|script|function|class|app|website|html|css|json|sql|quiz|mcq|test|table|chart|graph|summary|notes|essay|poem|story|email|letter|resume|plan|schedule|roadmap|report|answer|explanation|formula|equation|markdown|prompt|caption|idea|ideas|list|outline|regex|query|api)\b/i;
+
+const EXPLICIT_IMAGE_VERB_RE =
+    /\b(generate|create|make|draw|paint|sketch|render|illustrate|design|imagine|produce|visualize|show me)\b/i;
+
+const IMAGE_NOUN_RE =
+    /\b(image|images|picture|pictures|pic|pics|photo|photos|illustration|artwork|art|drawing|painting|portrait|wallpaper|avatar|logo|icon|sketch|poster|scene|sticker|meme|diagram)\b/i;
+
+export function isImageGenQuery(prompt: string): boolean {
+    const clean = prompt.trim();
+    if (!clean) return false;
+    if (/^(how to|explain|what is|why|when|can you explain|describe)\b/i.test(clean)) {
+        return false;
+    }
+    const lower = clean.toLowerCase();
+    if (/^(draw|paint|sketch|imagine)\s+\S+/i.test(lower)) {
+        if (/\b(diagram|flowchart|circuit|graph|table)\b/i.test(lower)) return false;
+        return true;
+    }
+    if (EXPLICIT_IMAGE_VERB_RE.test(lower) && IMAGE_NOUN_RE.test(lower)) {
+        return true;
+    }
+    if (/^(generate|create|make|render)\s+(?:a |an |the |me a |me an )?\S+/i.test(lower)) {
+        if (NON_IMAGE_TARGET_RE.test(lower)) return false;
+        if (/^generate\s+(?:a |an |the )?/i.test(lower)) return true;
+    }
+    return false;
+}
+
+export function extractImageSubject(prompt: string): string {
+    let cleaned = prompt
+        .trim()
+        .replace(/^(please\s+|can you\s+|could you\s+|rivo\s+)/i, '')
+        .replace(
+            /^(generate|create|make|draw|paint|sketch|render|illustrate|design|imagine|produce|visualize|show me)\s+/i,
+            '',
+        )
+        .replace(
+            /^(?:me\s+)?(?:a|an|the|some)?\s*(?:realistic|cinematic|high[- ]quality|detailed|cute|anime|3d|hd|4k)?\s*(?:image|picture|pic|photo|illustration|artwork|drawing|painting|portrait|wallpaper|sketch|render)\s+(?:of\s+)?/i,
+            '',
+        )
+        .replace(/[.,!?]+$/, '')
+        .trim();
+    if (!cleaned) cleaned = prompt.trim();
+    if (cleaned.length > 34) {
+        cleaned = `${cleaned.slice(0, 31).trimEnd()}…`;
+    }
+    return cleaned;
+}
+
+export function estimateImageGenSeconds(steps: number = IMAGEGEN_DEFAULT_STEPS): number {
+    return Math.max(8, Math.round(steps * 2.4));
+}
+
+export function formatEta(seconds: number): string {
+    const s = Math.max(0, Math.round(seconds));
+    if (s >= 60) {
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return rem > 0 ? `${m}m ${rem}s` : `${m}m`;
+    }
+    return `${s}s`;
+}
+
+export async function getInstalledImageGenModel(): Promise<InstalledImageGenModel | null> {
+    try {
+        const raw = await AsyncStorage.getItem(IMAGEGEN_FILES_STORAGE_KEY);
+        const map = raw
+            ? (JSON.parse(raw) as Record<
+                  string,
+                  { filePath?: string; filename?: string; sizeBytes?: number }
+              >)
+            : {};
+        const entry = map[IMAGEGEN_DEFAULT_MODEL_ID];
+        const filename = entry?.filename || IMAGEGEN_DEFAULT_FILE;
+        if (RivoModelDownloader?.isDownloaded) {
+            const check = await RivoModelDownloader.isDownloaded(filename, 0);
+            if (check?.exists && check.filePath) {
+                return {
+                    modelId: IMAGEGEN_DEFAULT_MODEL_ID,
+                    filePath: check.filePath,
+                    filename,
+                    sizeBytes: check.sizeBytes || entry?.sizeBytes || 0,
+                };
+            }
+        }
+        if (entry?.filePath) {
+            return {
+                modelId: IMAGEGEN_DEFAULT_MODEL_ID,
+                filePath: entry.filePath,
+                filename,
+                sizeBytes: entry.sizeBytes || 0,
+            };
+        }
+    } catch {
+    }
+    return null;
+}
+
+export function isImageGenRuntimeAvailable(): boolean {
+    return typeof RivoImageGen?.generateImage === 'function';
+}
+
+export async function cancelLocalImageGeneration(): Promise<void> {
+    try {
+        await RivoImageGen?.cancelGeneration?.();
+    } catch {
+    }
+}
+
+export async function generateLocalImage(options: {
+    prompt: string;
+    steps?: number;
+    width?: number;
+    height?: number;
+    onProgress?: (event: ImageGenProgressEvent) => void;
+    isCancelled?: () => boolean;
+}): Promise<ImageGenResult> {
+    const steps = options.steps ?? IMAGEGEN_DEFAULT_STEPS;
+    const width = options.width ?? 512;
+    const height = options.height ?? 512;
+    const startedAt = Date.now();
+    const model = await getInstalledImageGenModel();
+
+    if (!model) {
+        return {
+            ok: false,
+            steps,
+            elapsedMs: Date.now() - startedAt,
+            errorCode: 'model_missing',
+            errorMessage:
+                'Stable Diffusion 1.5 Q4 is not downloaded yet. Open Models → Image Generator to download it.',
+        };
+    }
+
+    if (!isImageGenRuntimeAvailable() || !RivoImageGen) {
+        const totalEta = estimateImageGenSeconds(steps);
+        const warmupSteps = Math.min(3, steps);
+        for (let step = 1; step <= warmupSteps; step += 1) {
+            if (options.isCancelled?.()) {
+                return {
+                    ok: false,
+                    steps,
+                    elapsedMs: Date.now() - startedAt,
+                    errorCode: 'cancelled',
+                    errorMessage: 'Generation cancelled.',
+                };
+            }
+            const progress = Math.min(100, Math.round((step / steps) * 100));
+            const etaSec = Math.max(1, Math.round(((steps - step) / steps) * totalEta));
+            options.onProgress?.({ step, totalSteps: steps, etaSec, progress });
+            await new Promise<void>((resolve) => setTimeout(resolve, 260));
+        }
+        return {
+            ok: false,
+            steps,
+            elapsedMs: Date.now() - startedAt,
+            errorCode: 'runtime_missing',
+            errorMessage:
+                `Model \`${model.filename}\` is downloaded locally, but the native \`stable-diffusion.cpp\` engine (\`RivoImageGen\`) is not yet compiled into this Android build. Once linked, this card will render all ${steps} steps directly on-device.`,
+        };
+    }
+
+    let sub: { remove: () => void } | null = null;
+    try {
+        const emitter = new NativeEventEmitter(NativeModules.RivoImageGen);
+        sub = emitter.addListener(
+            'RivoImageGenProgress',
+            (ev: { step?: number; totalSteps?: number; etaSec?: number }) => {
+                const currentStep = Math.max(0, Math.min(steps, ev.step ?? 0));
+                const total = ev.totalSteps || steps;
+                const progress = total > 0 ? Math.min(100, Math.round((currentStep / total) * 100)) : 0;
+                const fallbackEta = Math.max(
+                    0,
+                    Math.round(((total - currentStep) / Math.max(1, total)) * estimateImageGenSeconds(total)),
+                );
+                options.onProgress?.({
+                    step: currentStep,
+                    totalSteps: total,
+                    etaSec: typeof ev.etaSec === 'number' ? ev.etaSec : fallbackEta,
+                    progress,
+                });
+            },
+        );
+    } catch {
+    }
+
+    try {
+        const res = await RivoImageGen.generateImage({
+            modelPath: model.filePath,
+            prompt: options.prompt,
+            negativePrompt: 'blurry, low quality, distorted, watermark, text',
+            steps,
+            width,
+            height,
+            cfgScale: 7,
+            seed: -1,
+        });
+        const rawUri = res?.uri || res?.filePath || '';
+        const normalizedUri = rawUri
+            ? rawUri.startsWith('file://') || rawUri.startsWith('content://') || rawUri.startsWith('http')
+                ? rawUri
+                : `file://${rawUri}`
+            : '';
+        if (!normalizedUri) {
+            return {
+                ok: false,
+                steps,
+                elapsedMs: Date.now() - startedAt,
+                errorCode: 'failed',
+                errorMessage: 'Image generator returned an empty output path.',
+            };
+        }
+        return {
+            ok: true,
+            uri: normalizedUri,
+            steps,
+            elapsedMs: res?.elapsedMs ?? Date.now() - startedAt,
+        };
+    } catch (err: unknown) {
+        if (options.isCancelled?.()) {
+            return {
+                ok: false,
+                steps,
+                elapsedMs: Date.now() - startedAt,
+                errorCode: 'cancelled',
+                errorMessage: 'Generation cancelled.',
+            };
+        }
+        return {
+            ok: false,
+            steps,
+            elapsedMs: Date.now() - startedAt,
+            errorCode: 'failed',
+            errorMessage: err instanceof Error ? err.message : 'Image generation failed.',
+        };
+    } finally {
+        sub?.remove();
+    }
+}
