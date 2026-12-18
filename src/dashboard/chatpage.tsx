@@ -5865,7 +5865,6 @@ export default function ChatPage({
                     const sinceDate = new Date(tokenUsage.firstUsedAt).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
-                        year: 'numeric',
                     });
                     const surfaceBg = isDark
                         ? 'rgba(255, 255, 255, 0.05)'
@@ -5924,7 +5923,7 @@ export default function ChatPage({
                                 <View style={[styles.usageStatChip, { backgroundColor: surfaceBg }]}>
                                     <Text
                                         numberOfLines={1}
-                                        style={[styles.usageStatValSm, { color: textPrimary }]}
+                                        style={[styles.usageStatVal, { color: textPrimary }]}
                                     >
                                         {sinceDate}
                                     </Text>
@@ -6380,20 +6379,19 @@ const styles = StyleSheet.create({
         flex: 1,
         borderRadius: 16,
         paddingHorizontal: 10,
-        paddingVertical: 10,
+        paddingVertical: 11,
         alignItems: 'center',
-        gap: 2,
+        justifyContent: 'center',
+        gap: 3,
     },
     usageStatVal: {
         fontSize: 16,
-        fontWeight: '700',
-    },
-    usageStatValSm: {
-        fontSize: 12,
+        lineHeight: 20,
         fontWeight: '700',
     },
     usageStatKey: {
         fontSize: 11.5,
+        lineHeight: 15,
         fontWeight: '500',
     },
     heatmapCard: {
