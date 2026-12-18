@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import AllSetScreen from './src/all-set';
 import AuthScreen from './src/auth/auth';
 import { signOutGoogle, subscribeToAuthState } from './src/auth/google-auth';
 import PageTransition from './src/navigation/page-transition';
@@ -77,6 +78,7 @@ function RootNavigator() {
   const [initializing, setInitializing] = useState(true);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [showAllSet, setShowAllSet] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -85,6 +87,7 @@ function RootNavigator() {
       if (!nextUser) {
         setUser(null);
         setProfile(null);
+        setShowAllSet(false);
         setInitializing(false);
         return;
       }
@@ -123,13 +126,15 @@ function RootNavigator() {
   }
 
   const backgroundColor = isDark ? '#131F22' : '#FFFFFF';
-  const mainScreens = ['auth', 'setup', 'home'];
+  const mainScreens = ['auth', 'setup', 'allset', 'home'];
   const activeScreenIndex =
     !user || !profile
       ? 0
       : getNextPendingSetupIndex(profile) !== -1
         ? 1
-        : 2;
+        : showAllSet
+          ? 2
+          : 3;
 
   return (
     <PageTransition
@@ -138,14 +143,34 @@ function RootNavigator() {
       backgroundColor={backgroundColor}
       renderPage={(screen) => {
         if (screen === 'setup' && profile) {
-          return <SetupFlow profile={profile} onComplete={setProfile} />;
+          return (
+            <SetupFlow
+              profile={profile}
+              onComplete={(nextProfile) => {
+                setShowAllSet(true);
+                setProfile(nextProfile);
+              }}
+            />
+          );
+        }
+        if (screen === 'allset' && profile) {
+          return (
+            <AllSetScreen
+              profile={profile}
+              isActive={activeScreenIndex === 2}
+              onContinue={() => setShowAllSet(false)}
+            />
+          );
         }
         if (screen === 'home' && user && profile) {
           return (
             <SignedInView
               user={user}
               profile={profile}
-              onSignedOut={() => setProfile(null)}
+              onSignedOut={() => {
+                setShowAllSet(false);
+                setProfile(null);
+              }}
             />
           );
         }
