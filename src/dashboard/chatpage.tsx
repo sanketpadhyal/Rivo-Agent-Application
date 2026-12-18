@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  AppState,
   Easing,
   Image,
   Keyboard,
@@ -25,6 +26,7 @@ import UniversalLoader from '../universal-loader';
 export interface ChatPageProps {
   user?: User | null;
   profile?: LocalUserProfile | null;
+  isActive?: boolean;
   onSignOut?: () => void | Promise<void>;
 }
 
@@ -117,7 +119,12 @@ function TactilePillButton({
   );
 }
 
-export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
+export default function ChatPage({
+  user,
+  profile,
+  isActive = true,
+  onSignOut,
+}: ChatPageProps) {
   const insets = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
 
@@ -130,7 +137,32 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
 
   const containerRef = useRef<View>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const inputRef = useRef<TextInput>(null);
+  const menuOpenRef = useRef(menuOpen);
   const logoFloat = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    menuOpenRef.current = menuOpen;
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!isActive || menuOpen) return undefined;
+    const timer = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [isActive, menuOpen]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && isActive && !menuOpenRef.current) {
+        setTimeout(() => {
+          inputRef.current?.focus();
+        }, 180);
+      }
+    });
+    return () => sub.remove();
+  }, [isActive]);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -346,6 +378,7 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
         ]}
       >
         <TextInput
+          ref={inputRef}
           value={input}
           onChangeText={setInput}
           placeholder="Ask Rivo AI..."

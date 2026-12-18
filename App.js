@@ -111,6 +111,7 @@ function RootNavigator() {
             <ChatPage
               user={user}
               profile={profile}
+              isActive={activeScreenIndex === 3}
               onSignOut={async () => {
                 await clearUserProfile();
                 await signOutGoogle();
