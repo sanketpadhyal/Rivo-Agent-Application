@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as ExpoSplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AllSetScreen from './src/all-set';
 import AuthScreen from './src/auth/auth';
@@ -13,7 +14,8 @@ import {
   getNextPendingSetupIndex,
   syncUserProfileFromAuth,
 } from './src/setup-pages/user-profile';
-import SplashScreen from './src/splash-screen';
+
+ExpoSplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
   const isDark = useColorScheme() === 'dark';
@@ -50,8 +52,14 @@ function RootNavigator() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!initializing) {
+      ExpoSplashScreen.hideAsync().catch(() => {});
+    }
+  }, [initializing]);
+
   if (initializing) {
-    return <SplashScreen />;
+    return null;
   }
 
   const mainScreens = ['auth', 'setup', 'allset', 'home'];
