@@ -1691,7 +1691,7 @@ export default function ChatModelDownload({
                                         </Text>
                                     </View>
                                 ) : (
-                                    <AppleCard>
+                                    <View>
                                         {filteredModels.map(({ item, compat }, index) => {
                                             const isDownloaded = downloadedIds.includes(item.id);
                                             const isDownloading = downloadingId === item.id;
@@ -1875,7 +1875,7 @@ export default function ChatModelDownload({
                                                 </View>
                                             );
                                         })}
-                                    </AppleCard>
+                                    </View>
                                 )}
                             </Animated.View>
                         </ScrollView>

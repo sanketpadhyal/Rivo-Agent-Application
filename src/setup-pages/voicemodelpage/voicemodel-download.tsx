@@ -1453,7 +1453,7 @@ export default function VoiceModelDownload({
                                         </Text>
                                     </View>
                                 ) : (
-                                    <AppleCard>
+                                    <View>
                                         {filteredModels.map(({ item, compat }, index) => {
                                             const isDownloaded = downloadedIds.includes(item.id);
                                             const isDownloading = downloadingId === item.id;
@@ -1610,7 +1610,7 @@ export default function VoiceModelDownload({
                                                 </View>
                                             );
                                         })}
-                                    </AppleCard>
+                                    </View>
                                 )}
                             </Animated.View>
                         </ScrollView>
@@ -1979,10 +1979,11 @@ const styles = StyleSheet.create({
     filterRow: {
         flexGrow: 0,
         marginBottom: 12,
+        marginHorizontal: -20,
     },
     filterContent: {
         gap: 8,
-        paddingRight: 8,
+        paddingHorizontal: 20,
     },
     filterPill: {
         height: 36,
