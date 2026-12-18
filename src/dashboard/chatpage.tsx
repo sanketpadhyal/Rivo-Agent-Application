@@ -283,11 +283,11 @@ export default function ChatPage({
                                     { backgroundColor: headerSurface },
                                 ]}
                             >
-                                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
                                     <Path
-                                        d="M5 9.5h14M5 14.5h14"
+                                        d="M4.5 9h15M4.5 15h15"
                                         stroke={textPrimary}
-                                        strokeWidth={2}
+                                        strokeWidth={1.85}
                                         strokeLinecap="round"
                                     />
                                 </Svg>
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 19,
-    fontWeight: '500',
+    fontWeight: '400',
     letterSpacing: -0.3,
   },
   modelsPill: {
