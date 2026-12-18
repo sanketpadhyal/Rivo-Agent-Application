@@ -777,7 +777,7 @@ function AssistantMessageView({
                             Share.share({ message: msg.text }).catch(() => { });
                         }}
                         hitSlop={8}
-                        accessibilityLabel="Share or copy response"
+                        accessibilityLabel="Copy response"
                         style={styles.assistantActionBtn}
                     >
                         <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
@@ -793,6 +793,26 @@ function AssistantMessageView({
                             />
                             <Path
                                 d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                                fill="none"
+                                stroke={mutedColor}
+                                strokeWidth={1.7}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                    </Pressable>
+                    <Pressable
+                        onPress={() => {
+                            triggerHaptic('tap');
+                            Share.share({ message: msg.text }).catch(() => { });
+                        }}
+                        hitSlop={8}
+                        accessibilityLabel="Share response"
+                        style={styles.assistantActionBtn}
+                    >
+                        <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                            <Path
+                                d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"
                                 fill="none"
                                 stroke={mutedColor}
                                 strokeWidth={1.7}
@@ -1018,6 +1038,8 @@ export default function ChatPage({
     const containerRef = useRef<View>(null);
     const scrollRef = useRef<ScrollView>(null);
     const inputRef = useRef<TextInput>(null);
+    const lastSentUserMsgIdRef = useRef<string | null>(null);
+    const scrollAfterSendRef = useRef(false);
     const modalOpenRef = useRef(false);
     const closeModelRef = useRef<(() => void) | null>(null);
     const closeDownloadingRef = useRef<(() => void) | null>(null);
@@ -1357,14 +1379,13 @@ export default function ChatPage({
             text: m.text,
         }));
 
+        lastSentUserMsgIdRef.current = userMsg.id;
+        scrollAfterSendRef.current = true;
         setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
         setInput('');
         triggerHaptic('send');
         Keyboard.dismiss();
         setIsGenerating(true);
-        setTimeout(() => {
-            scrollRef.current?.scrollToEnd({ animated: true });
-        }, 120);
 
         const targetModel = activeChatModel ?? {
             id: 'qwen-3.5-0.8b',
@@ -1452,9 +1473,6 @@ export default function ChatPage({
             );
         } finally {
             setIsGenerating(false);
-            setTimeout(() => {
-                scrollRef.current?.scrollToEnd({ animated: true });
-            }, 60);
         }
     };
 
@@ -1568,9 +1586,13 @@ export default function ChatPage({
     const handleOpenSavedChat = (session: SavedChatSession) => {
         stopLocalGeneration();
         triggerHaptic('select');
+        scrollAfterSendRef.current = false;
         setActiveChatId(session.id);
         setMessages(session.messages);
         animateDrawer(false);
+        setTimeout(() => {
+            scrollRef.current?.scrollToEnd({ animated: false });
+        }, 90);
     };
 
     const handleDeleteSavedChat = (id: string) => {
@@ -1811,36 +1833,99 @@ export default function ChatPage({
                         scrollEventThrottle={32}
                         onScroll={handleChatScroll}
                     >
-                        {messages.map((msg) => {
+                        {messages.map((msg, msgIdx) => {
+                            const isLastMsg = msgIdx === messages.length - 1;
                             if (msg.role === 'user') {
                                 return (
                                     <View
                                         key={msg.id}
-                                        style={[
-                                            styles.bubble,
-                                            styles.userBubble,
-                                            { backgroundColor: isDark ? '#2A2B2E' : '#F2F3F5' },
-                                        ]}
+                                        style={styles.userBubbleGroup}
+                                        onLayout={(e) => {
+                                            if (
+                                                scrollAfterSendRef.current &&
+                                                msg.id === lastSentUserMsgIdRef.current
+                                            ) {
+                                                scrollAfterSendRef.current = false;
+                                                const targetY = Math.max(
+                                                    0,
+                                                    e.nativeEvent.layout.y - (insets.top + 68),
+                                                );
+                                                scrollRef.current?.scrollTo({
+                                                    y: targetY,
+                                                    animated: true,
+                                                });
+                                            }
+                                        }}
                                     >
-                                        <Text
-                                            selectable
-                                            style={[styles.bubbleText, { color: textPrimary }]}
+                                        <View
+                                            style={[
+                                                styles.bubble,
+                                                styles.userBubble,
+                                                { backgroundColor: isDark ? '#2A2B2E' : '#F2F3F5' },
+                                            ]}
                                         >
-                                            {msg.text}
-                                        </Text>
+                                            <Text
+                                                selectable
+                                                style={[styles.bubbleText, { color: textPrimary }]}
+                                            >
+                                                {msg.text}
+                                            </Text>
+                                        </View>
+                                        <Pressable
+                                            onPress={() => {
+                                                triggerHaptic('tap');
+                                                Share.share({ message: msg.text }).catch(() => { });
+                                            }}
+                                            hitSlop={8}
+                                            accessibilityLabel="Copy prompt"
+                                            style={styles.userCopyBtn}
+                                        >
+                                            <Svg width={14} height={14} viewBox="0 0 24 24" accessible={false}>
+                                                <Rect
+                                                    x={9}
+                                                    y={9}
+                                                    width={13}
+                                                    height={13}
+                                                    rx={2}
+                                                    fill="none"
+                                                    stroke={mutedColor}
+                                                    strokeWidth={1.7}
+                                                />
+                                                <Path
+                                                    d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                                                    fill="none"
+                                                    stroke={mutedColor}
+                                                    strokeWidth={1.7}
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                />
+                                            </Svg>
+                                        </Pressable>
                                     </View>
                                 );
                             }
                             return (
-                                <AssistantMessageView
+                                <View
                                     key={msg.id}
-                                    msg={msg}
-                                    isDark={isDark}
-                                    textPrimary={textPrimary}
-                                    mutedColor={mutedColor}
-                                    accentBlue={accentBlue}
-                                    onFeedback={handleMessageFeedback}
-                                />
+                                    style={
+                                        isLastMsg && msg.streaming
+                                            ? {
+                                                minHeight: Math.round(
+                                                    Dimensions.get('window').height * 0.6,
+                                                ),
+                                            }
+                                            : undefined
+                                    }
+                                >
+                                    <AssistantMessageView
+                                        msg={msg}
+                                        isDark={isDark}
+                                        textPrimary={textPrimary}
+                                        mutedColor={mutedColor}
+                                        accentBlue={accentBlue}
+                                        onFeedback={handleMessageFeedback}
+                                    />
+                                </View>
                             );
                         })}
                     </ScrollView>
@@ -3193,6 +3278,16 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         paddingVertical: 10,
         borderRadius: 18,
+    },
+    userBubbleGroup: {
+        alignSelf: 'flex-end',
+        alignItems: 'flex-end',
+        maxWidth: '84%',
+        gap: 5,
+    },
+    userCopyBtn: {
+        paddingHorizontal: 4,
+        paddingVertical: 2,
     },
     userBubble: {
         alignSelf: 'flex-end',
