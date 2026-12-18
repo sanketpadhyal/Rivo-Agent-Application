@@ -93,16 +93,25 @@ export function getToolLabelForAttachments(attachments: MediaAttachment[]): {
     };
 }
 
-async function requestMediaPermissions(): Promise<void> {
-    if (Platform.OS !== 'android') return;
+async function requestMediaPermissions(): Promise<boolean> {
+    if (Platform.OS !== 'android') return true;
     try {
         const apiLevel = typeof Platform.Version === 'number' ? Platform.Version : 33;
         const perms =
-            apiLevel >= 33
-                ? [PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES]
-                : [PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE];
-        await PermissionsAndroid.requestMultiple(perms);
+            apiLevel >= 34
+                ? [
+                    PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
+                    PermissionsAndroid.PERMISSIONS.READ_MEDIA_VISUAL_USER_SELECTED,
+                ]
+                : apiLevel >= 33
+                    ? [PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES]
+                    : [PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE];
+        const result = await PermissionsAndroid.requestMultiple(perms);
+        return Object.values(result).some(
+            (status) => status === PermissionsAndroid.RESULTS.GRANTED,
+        );
     } catch {
+        return false;
     }
 }
 
@@ -245,19 +254,9 @@ export function MediaLibrarySheet({
                 visible={visible && !gridOpen}
                 onClose={onClose}
                 header={
-                    <View style={styles.sheetHeader}>
-                        <Text style={[styles.sheetTitle, { color: muted }]}>Library</Text>
-                        <Pressable
-                            onPress={() => {
-                                requestMediaPermissions().catch(() => { });
-                                setActiveFilter('photo');
-                                setGridOpen(true);
-                            }}
-                            hitSlop={10}
-                        >
-                            <Text style={[styles.seeAllText, { color: accent }]}>See all</Text>
-                        </Pressable>
-                    </View>
+                    <Text style={[styles.sheetHeaderTitle, { color: textPrimary }]}>
+                        Library
+                    </Text>
                 }
                 footer={
                     addCount > 0 ? (
@@ -274,6 +273,19 @@ export function MediaLibrarySheet({
                 }
             >
                 <View style={styles.sheetBody}>
+                    <View style={styles.stripHeaderRow}>
+                        <Text style={[styles.stripLabel, { color: muted }]}>Recent</Text>
+                        <Pressable
+                            onPress={() => {
+                                requestMediaPermissions().catch(() => { });
+                                setActiveFilter('photo');
+                                setGridOpen(true);
+                            }}
+                            hitSlop={10}
+                        >
+                            <Text style={[styles.seeAllText, { color: accent }]}>See all</Text>
+                        </Pressable>
+                    </View>
                     <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
@@ -535,15 +547,23 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         gap: 14,
     },
-    sheetHeader: {
+    sheetHeaderTitle: {
+        fontSize: 18,
+        fontWeight: '600',
+    },
+    stripHeaderRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 2,
     },
+    stripLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+    },
     sheetBody: {
-        gap: 14,
-        paddingTop: 6,
+        gap: 12,
+        paddingTop: 2,
     },
     sheetTitle: {
         fontSize: 15,
