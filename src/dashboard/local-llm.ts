@@ -929,60 +929,93 @@ export async function generateVisionReply(params: {
       }
     }
 
-    const systemPrompt = buildSystemPrompt(profile, 'Instant', prompt);
-    const parts = [
-      ...resolvedUris.map((url) => ({
-        type: 'image_url',
-        image_url: { url },
-      })),
-      {
-        type: 'text',
-        text: prompt.trim() || 'Describe what is shown in these images clearly and concisely.',
-      },
-    ];
+    const userQuestion =
+      prompt.trim() || 'Describe what is shown in this image in clear detail, including any visible text.';
+    const total = resolvedUris.length;
+    const sections: string[] = [];
 
-    let rawStream = '';
-    let latestContent = '';
-    let lastEmitAt = 0;
+    for (let i = 0; i < total; i += 1) {
+      if (stopRequested) break;
+      const url = resolvedUris[i];
+      const prefix = total > 1 ? `### Image ${i + 1}\n` : '';
+      const earlier = sections.length > 0 ? `${sections.join('\n\n')}\n\n` : '';
+      const itemPrompt =
+        total === 1
+          ? `${userQuestion} Include the main object, colors, and any readable text.`
+          : `Describe this single image in detail (what it is, colors, people/objects, and any readable text). User asked: ${userQuestion}`;
 
-    const handleToken = (data: TokenData) => {
-      if (typeof data.content === 'string' && data.content.length > 0) {
-        latestContent = stripControlTokens(data.content);
-      } else {
-        rawStream += data.token ?? '';
-        latestContent = stripControlTokens(rawStream);
-      }
-      const now = Date.now();
-      if (now - lastEmitAt < 42) return;
-      lastEmitAt = now;
       onUpdate({
         phase: 'generating',
-        statusText: 'Writing...',
-        content: latestContent,
+        statusText: total > 1 ? `Reading image ${i + 1} of ${total}...` : 'Reading image...',
+        content: `${earlier}${prefix}`,
         thinking: '',
       });
-    };
 
-    const result = await ctx.completion(
-      {
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: parts },
-        ],
-        n_predict: 640,
-        temperature: 0.35,
-        top_p: 0.9,
-        penalty_last_n: 128,
-        penalty_repeat: 1.12,
-        stop: STOP_TOKENS,
-        jinja: true,
-      },
-      handleToken,
-    );
+      let rawStream = '';
+      let latestChunk = '';
+      let lastEmitAt = 0;
 
-    const finalContent = stripControlTokens(
-      result.content || result.text || latestContent || rawStream,
-    ).trim();
+      const handleToken = (data: TokenData) => {
+        if (typeof data.content === 'string' && data.content.length > 0) {
+          latestChunk = stripControlTokens(data.content);
+        } else {
+          rawStream += data.token ?? '';
+          latestChunk = stripControlTokens(rawStream);
+        }
+        const now = Date.now();
+        if (now - lastEmitAt < 42) return;
+        lastEmitAt = now;
+        onUpdate({
+          phase: 'generating',
+          statusText: total > 1 ? `Reading image ${i + 1} of ${total}...` : 'Reading image...',
+          content: `${earlier}${prefix}${latestChunk.trimStart()}`,
+          thinking: '',
+        });
+      };
+
+      const result = await ctx.completion(
+        {
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a careful visual assistant. Describe only what is actually visible in the image clearly in 2 to 4 concise sentences, mentioning any readable text.',
+            },
+            {
+              role: 'user',
+              content: [
+                { type: 'image_url', image_url: { url } },
+                { type: 'text', text: itemPrompt },
+              ],
+            },
+          ],
+          n_predict: 220,
+          temperature: 0.2,
+          top_p: 0.9,
+          penalty_last_n: 96,
+          penalty_repeat: 1.05,
+          stop: STOP_TOKENS,
+          jinja: true,
+        },
+        handleToken,
+      );
+
+      const finalChunk = stripControlTokens(
+        result.content || result.text || latestChunk || rawStream,
+      ).trim();
+      sections.push(`${prefix}${finalChunk || 'Could not extract a clear description for this image.'}`);
+      onUpdate({
+        phase: 'generating',
+        statusText:
+          i + 1 < total
+            ? `Read image ${i + 1} of ${total} — moving to next...`
+            : 'Finishing...',
+        content: sections.join('\n\n'),
+        thinking: '',
+      });
+    }
+
+    const finalContent = sections.join('\n\n').trim();
 
     return {
       content: finalContent || 'I inspected the image(s), but could not extract a clear description.',
