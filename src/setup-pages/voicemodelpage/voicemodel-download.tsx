@@ -17,6 +17,7 @@ import {
     useColorScheme,
     useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
@@ -514,6 +515,7 @@ export default function VoiceModelDownload({
     closeDownloadingRef,
 }: VoiceModelDownloadProps) {
     const isDark = useColorScheme() === 'dark';
+    const insets = useSafeAreaInsets();
     const { width, height } = useWindowDimensions();
     const [query, setQuery] = useState('');
     const [searchFocused, setSearchFocused] = useState(false);
@@ -1243,6 +1245,8 @@ export default function VoiceModelDownload({
                 {
                     width,
                     height,
+                    paddingTop: insets.top + 68,
+                    paddingBottom: Math.max(24, insets.bottom + 16),
                     opacity: enterAnim,
                     transform: [{ translateY }],
                 },
@@ -1289,7 +1293,10 @@ export default function VoiceModelDownload({
                         <ScrollView
                             ref={listRef}
                             style={styles.scroll}
-                            contentContainerStyle={styles.scrollContent}
+                            contentContainerStyle={[
+                                styles.scrollContent,
+                                { paddingBottom: Math.max(108, insets.bottom + 96) },
+                            ]}
                             showsVerticalScrollIndicator={false}
                             keyboardShouldPersistTaps="always"
                             stickyHeaderIndices={[1]}
@@ -1513,22 +1520,7 @@ export default function VoiceModelDownload({
                                                                             Imported
                                                                         </Text>
                                                                     </View>
-                                                                ) : null}
-                                                                {item.streaming ? (
-                                                                    <View style={[styles.reasoningBadge, isDark && styles.reasoningBadgeDark]}>
-                                                                        <Text style={[styles.reasoningBadgeText, isDark && styles.reasoningBadgeTextDark]}>
-                                                                            Live STT
-                                                                        </Text>
-                                                                    </View>
-                                                                ) : null}
-                                                                {item.tts ? (
-                                                                    <View style={[styles.reasoningBadge, isDark && styles.reasoningBadgeDark]}>
-                                                                        <Text style={[styles.reasoningBadgeText, isDark && styles.reasoningBadgeTextDark]}>
-                                                                            TTS
-                                                                        </Text>
-                                                                    </View>
-                                                                ) : null}
-                                                                {compat.tier === 'incompatible' ? (
+                                                                ) : compat.tier === 'incompatible' ? (
                                                                     <View style={[styles.heavyBadge, isDark && styles.heavyBadgeDark]}>
                                                                         <Text style={[styles.heavyBadgeText, isDark && styles.heavyBadgeTextDark]}>
                                                                             {compat.pillLabel}
@@ -1546,13 +1538,28 @@ export default function VoiceModelDownload({
                                                                             Recommended
                                                                         </Text>
                                                                     </View>
+                                                                ) : item.streaming ? (
+                                                                    <View style={[styles.reasoningBadge, isDark && styles.reasoningBadgeDark]}>
+                                                                        <Text style={[styles.reasoningBadgeText, isDark && styles.reasoningBadgeTextDark]}>
+                                                                            Live STT
+                                                                        </Text>
+                                                                    </View>
+                                                                ) : item.tts ? (
+                                                                    <View style={[styles.reasoningBadge, isDark && styles.reasoningBadgeDark]}>
+                                                                        <Text style={[styles.reasoningBadgeText, isDark && styles.reasoningBadgeTextDark]}>
+                                                                            TTS
+                                                                        </Text>
+                                                                    </View>
                                                                 ) : null}
                                                             </View>
                                                             <Text
                                                                 numberOfLines={1}
                                                                 style={[styles.modelMeta, isDark && styles.mutedDark]}
                                                             >
-                                                                {item.company} · {item.params} · {item.size} · ↓ {item.downloads}
+                                                                {item.company} · {item.params} · {item.size}
+                                                                {item.streaming ? ' · Live STT' : item.tts ? ' · TTS' : ''}
+                                                                {' · ↓ '}
+                                                                {item.downloads}
                                                             </Text>
                                                             <Text
                                                                 numberOfLines={1}
@@ -1639,7 +1646,7 @@ export default function VoiceModelDownload({
                             </Animated.View>
                         </ScrollView>
 
-                        <View style={styles.floatingDock}>
+                        <View style={[styles.floatingDock, { bottom: Math.max(20, insets.bottom + 14) }]}>
                             <UniversalButton
                                 onPress={() => {
                                     setImportError('');
@@ -1927,9 +1934,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: 0,
         left: 0,
-        paddingTop: 108,
         paddingHorizontal: 20,
-        paddingBottom: 24,
     },
     innerBlurWrap: {
         flex: 1,
@@ -2025,12 +2030,12 @@ const styles = StyleSheet.create({
         backgroundColor: '#19282D',
     },
     filterPillActive: {
-        backgroundColor: '#EAF3FF',
-        borderColor: '#007AFF',
+        backgroundColor: '#FFF1F2',
+        borderColor: '#F43F5E',
     },
     filterPillActiveDark: {
-        backgroundColor: '#132C47',
-        borderColor: '#0A84FF',
+        backgroundColor: '#3B1420',
+        borderColor: '#FB7185',
     },
     allLogoStack: {
         flexDirection: 'row',
@@ -2061,10 +2066,10 @@ const styles = StyleSheet.create({
         color: '#CBD5E1',
     },
     filterTextActive: {
-        color: '#007AFF',
+        color: '#F43F5E',
     },
     filterTextActiveDark: {
-        color: '#60A5FA',
+        color: '#FB7185',
     },
     scroll: {
         flex: 1,
@@ -2075,7 +2080,6 @@ const styles = StyleSheet.create({
     floatingDock: {
         position: 'absolute',
         right: 20,
-        bottom: 18,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
@@ -2417,10 +2421,10 @@ const styles = StyleSheet.create({
     actionText: {
         fontSize: 13,
         fontWeight: '700',
-        color: '#007AFF',
+        color: '#F43F5E',
     },
     actionTextDark: {
-        color: '#60A5FA',
+        color: '#FB7185',
     },
     actionTextSelected: {
         color: '#FFFFFF',

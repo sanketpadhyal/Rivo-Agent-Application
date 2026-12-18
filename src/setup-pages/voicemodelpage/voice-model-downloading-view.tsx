@@ -659,7 +659,7 @@ export default function VoiceModelDownloadingView({
                         ? '#16A34A'
                         : stage === 'paused'
                           ? '#F59E0B'
-                          : (isDark ? '#0A84FF' : '#007AFF'),
+                          : (isDark ? '#FB5A47' : '#F43F5E'),
                   },
                 ]}
               />
@@ -720,7 +720,7 @@ export default function VoiceModelDownloadingView({
                         : stage === 'paused'
                           ? '#F59E0B'
                           : stage === 'downloading' || stage === 'resolving'
-                            ? (isDark ? '#60A5FA' : '#007AFF')
+                            ? (isDark ? '#FB7185' : '#F43F5E')
                             : (isDark ? '#F8FAFC' : '#000000'),
                   },
                 ]}
@@ -771,7 +771,7 @@ export default function VoiceModelDownloadingView({
                   <View style={[styles.loadingPill, isDark && styles.loadingPillDark]}>
                     <UniversalLoader
                       size="mini"
-                      color={isDark ? '#60A5FA' : '#007AFF'}
+                      color={isDark ? '#FB7185' : '#F43F5E'}
                       label="Downloading voice model"
                     />
                     <Text style={[styles.loadingPillText, isDark && styles.titleDark]}>
@@ -1073,10 +1073,10 @@ const styles = StyleSheet.create({
   percentText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#007AFF',
+    color: '#F43F5E',
   },
   percentTextDark: {
-    color: '#60A5FA',
+    color: '#FB7185',
   },
   track: {
     height: 8,
@@ -1138,12 +1138,12 @@ const styles = StyleSheet.create({
   primaryBtn: {
     height: 52,
     borderRadius: 999,
-    backgroundColor: '#007AFF',
+    backgroundColor: '#F43F5E',
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryBtnDark: {
-    backgroundColor: '#0A84FF',
+    backgroundColor: '#FB5A47',
   },
   primaryBtnText: {
     fontSize: 16,
