@@ -2105,7 +2105,7 @@ export default function ChatPage({
         Keyboard.dismiss();
         setIsGenerating(true);
         const scrollToUserPrompt = (y: number, height: number) => {
-            const headerBottom = insets.top + 92;
+            const headerBottom = insets.top + 108;
             const maxVisiblePromptHeight = Math.min(
                 280,
                 Math.round(Dimensions.get('window').height * 0.32),
@@ -2125,19 +2125,6 @@ export default function ChatPage({
             if (settled) {
                 scrollAfterSendRef.current = false;
                 scrollToUserPrompt(settled.y, settled.height);
-                setTimeout(() => {
-                    if (
-                        !isUserDraggingRef.current &&
-                        !userScrolledUpRef.current &&
-                        lastSentUserMsgIdRef.current === userMsg.id &&
-                        latestUserBubbleLayoutRef.current
-                    ) {
-                        scrollToUserPrompt(
-                            latestUserBubbleLayoutRef.current.y,
-                            latestUserBubbleLayoutRef.current.height,
-                        );
-                    }
-                }, 260);
                 return;
             }
             if (attempt < 8) {
@@ -2758,7 +2745,7 @@ export default function ChatPage({
                                                 latestUserBubbleLayoutRef.current = { y, height };
                                                 if (scrollAfterSendRef.current) {
                                                     scrollAfterSendRef.current = false;
-                                                    const headerBottom = insets.top + 92;
+                                                    const headerBottom = insets.top + 108;
                                                     const maxVisiblePromptHeight = Math.min(
                                                         280,
                                                         Math.round(Dimensions.get('window').height * 0.32),
@@ -2771,24 +2758,6 @@ export default function ChatPage({
                                                         y: Math.max(0, targetY),
                                                         animated: true,
                                                     });
-                                                    setTimeout(() => {
-                                                        if (
-                                                            !isUserDraggingRef.current &&
-                                                            !userScrolledUpRef.current &&
-                                                            lastSentUserMsgIdRef.current === msg.id &&
-                                                            latestUserBubbleLayoutRef.current
-                                                        ) {
-                                                            const curr = latestUserBubbleLayoutRef.current;
-                                                            const nextY =
-                                                                curr.height > maxVisiblePromptHeight
-                                                                    ? curr.y + curr.height - maxVisiblePromptHeight - headerBottom
-                                                                    : curr.y - headerBottom;
-                                                            scrollRef.current?.scrollTo({
-                                                                y: Math.max(0, nextY),
-                                                                animated: true,
-                                                            });
-                                                        }
-                                                    }, 260);
                                                 }
                                             }
                                         }}
