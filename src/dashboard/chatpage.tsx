@@ -3010,6 +3010,13 @@ export default function ChatPage({
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [savedChats, setSavedChats] = useState<SavedChatSession[]>([]);
     const [activeChatId, setActiveChatId] = useState<string | null>(null);
+    const activeChatIdRef = useRef<string | null>(null);
+    activeChatIdRef.current = activeChatId;
+    const [ongoingTasks, setOngoingTasks] = useState<
+        Record<string, { label: string; kind: 'chat' | 'vision' | 'imagegen' }>
+    >({});
+    const ongoingTasksRef = useRef(ongoingTasks);
+    ongoingTasksRef.current = ongoingTasks;
     const [isGenerating, setIsGenerating] = useState(false);
     const [lastReplyHeight, setLastReplyHeight] = useState(0);
     const [showScrollDown, setShowScrollDown] = useState(false);
@@ -3481,6 +3488,12 @@ export default function ChatPage({
             attachments: sentAttachments.length > 0 ? sentAttachments : undefined,
         };
         const assistantId = `${now}-a`;
+        const targetChatId = activeChatId || `chat-${now}`;
+        const isStartingNewChat = !activeChatId;
+        activeChatIdRef.current = targetChatId;
+        if (isStartingNewChat) {
+            setActiveChatId(targetChatId);
+        }
         const assistantPlaceholder: ChatMessage = {
             id: assistantId,
             role: 'assistant',
@@ -3505,6 +3518,74 @@ export default function ChatPage({
                       progress: 4,
                   }
                 : undefined,
+        };
+        const seedMessages = [...messages, userMsg, assistantPlaceholder];
+        const taskKind: 'chat' | 'vision' | 'imagegen' = wantImageGen
+            ? 'imagegen'
+            : toolMeta?.kind === 'image'
+                ? 'vision'
+                : 'chat';
+        const initialTaskLabel = wantImageGen
+            ? `0/${IMAGEGEN_DEFAULT_STEPS}`
+            : taskKind === 'vision'
+                ? 'Reading'
+                : 'Running';
+        setOngoingTasks((prev) => ({
+            ...prev,
+            [targetChatId]: { label: initialTaskLabel, kind: taskKind },
+        }));
+        setSavedChats((prev) => {
+            const existing = prev.find((c) => c.id === targetChatId);
+            const title = existing?.title || deriveChatTitle(seedMessages);
+            const others = prev.filter((c) => c.id !== targetChatId);
+            const next = [
+                {
+                    id: targetChatId,
+                    title,
+                    updatedAt: now,
+                    messages: seedMessages,
+                    pinned: existing?.pinned,
+                },
+                ...others,
+            ].slice(0, 40);
+            AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+            return next;
+        });
+
+        const applyChatUpdate = (
+            updater: (prev: ChatMessage[]) => ChatMessage[],
+            persist = false,
+        ) => {
+            setSavedChats((prev) => {
+                const idx = prev.findIndex((c) => c.id === targetChatId);
+                if (idx === -1) return prev;
+                const target = prev[idx];
+                const updatedMessages = updater(target.messages);
+                const next = [...prev];
+                next[idx] = {
+                    ...target,
+                    updatedAt: Date.now(),
+                    messages: updatedMessages,
+                };
+                if (persist) {
+                    AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+                }
+                return next;
+            });
+            if (activeChatIdRef.current === targetChatId) {
+                setMessages(updater);
+            }
+        };
+
+        const finishTask = () => {
+            setOngoingTasks((prev) => {
+                const next = { ...prev };
+                delete next[targetChatId];
+                return next;
+            });
+            if (activeChatIdRef.current === targetChatId) {
+                setIsGenerating(false);
+            }
         };
         const attachmentNote = sentAttachments.length > 0
             ? `\n[Tool ${toolMeta?.toolName} scanned ${sentAttachments.length} attachment(s): ${sentAttachments.map((a, idx) => `#${idx + 1} ${a.name} (${a.kind}${a.sizeLabel ? `, ${a.sizeLabel}` : ''})`).join('; ')}. Note: only acknowledge file metadata/names unless a vision model is active; do not hallucinate unseen visual details.]`
@@ -3539,7 +3620,7 @@ export default function ChatPage({
         setIsGenerating(true);
 
         const updateAssistantStatus = (statusText: string) => {
-            setMessages((prev) =>
+            applyChatUpdate((prev) =>
                 prev.map((m) => (m.id === assistantId ? { ...m, statusText } : m)),
             );
         };
@@ -3580,7 +3661,14 @@ export default function ChatPage({
                     steps: IMAGEGEN_DEFAULT_STEPS,
                     isCancelled: () => wasInterruptedRef.current,
                     onProgress: (ev) => {
-                        setMessages((prev) =>
+                        setOngoingTasks((prev) => ({
+                            ...prev,
+                            [targetChatId]: {
+                                label: `${ev.step}/${ev.totalSteps}`,
+                                kind: 'imagegen',
+                            },
+                        }));
+                        applyChatUpdate((prev) =>
                             prev.map((m) =>
                                 m.id === assistantId
                                     ? {
@@ -3603,58 +3691,62 @@ export default function ChatPage({
                 const finishedAt = Date.now();
                 if (imgResult.ok && imgResult.uri) {
                     trackTokens('imagegen', estimateTokens(trimmed) + imgResult.steps * 16);
-                    setMessages((prev) =>
-                        prev.map((m) =>
-                            m.id === assistantId
-                                ? {
-                                      ...m,
-                                      text: `Here is your image of **${imageSubject}**. Want to refine it further?`,
-                                      generatedImage: imgResult.uri,
-                                      statusText: '',
-                                      streaming: false,
-                                      elapsedMs: imgResult.elapsedMs,
-                                      finishedAt,
-                                      imageGen: {
-                                          subject: imageSubject,
-                                          step: imgResult.steps,
-                                          totalSteps: imgResult.steps,
-                                          etaSec: 0,
-                                          progress: 100,
-                                      },
-                                  }
-                                : m,
-                        ),
+                    applyChatUpdate(
+                        (prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? {
+                                          ...m,
+                                          text: `Here is your image of **${imageSubject}**. Want to refine it further?`,
+                                          generatedImage: imgResult.uri,
+                                          statusText: '',
+                                          streaming: false,
+                                          elapsedMs: imgResult.elapsedMs,
+                                          finishedAt,
+                                          imageGen: {
+                                              subject: imageSubject,
+                                              step: imgResult.steps,
+                                              totalSteps: imgResult.steps,
+                                              etaSec: 0,
+                                              progress: 100,
+                                          },
+                                      }
+                                    : m,
+                            ),
+                        true,
                     );
                 } else {
                     const interrupted = imgResult.errorCode === 'cancelled';
-                    setMessages((prev) =>
-                        prev.map((m) =>
-                            m.id === assistantId
-                                ? {
-                                      ...m,
-                                      text: interrupted
-                                          ? ''
-                                          : `> [!WARNING] ${imgResult.errorMessage || 'Image generation failed.'}`,
-                                      statusText: '',
-                                      streaming: false,
-                                      interrupted,
-                                      elapsedMs: finishedAt - genStart,
-                                      finishedAt,
-                                      imageGen: {
-                                          subject: imageSubject,
-                                          step: m.imageGen?.step ?? 0,
-                                          totalSteps: imgResult.steps,
-                                          etaSec: 0,
-                                          progress: 0,
-                                          errorCode: imgResult.errorCode,
-                                      },
-                                  }
-                                : m,
-                        ),
+                    applyChatUpdate(
+                        (prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? {
+                                          ...m,
+                                          text: interrupted
+                                              ? ''
+                                              : `> [!WARNING] ${imgResult.errorMessage || 'Image generation failed.'}`,
+                                          statusText: '',
+                                          streaming: false,
+                                          interrupted,
+                                          elapsedMs: finishedAt - genStart,
+                                          finishedAt,
+                                          imageGen: {
+                                              subject: imageSubject,
+                                              step: m.imageGen?.step ?? 0,
+                                              totalSteps: imgResult.steps,
+                                              etaSec: 0,
+                                              progress: 0,
+                                              errorCode: imgResult.errorCode,
+                                          },
+                                      }
+                                    : m,
+                            ),
+                        true,
                     );
                 }
             } finally {
-                setIsGenerating(false);
+                finishTask();
                 triggerHaptic('done');
             }
             return;
@@ -3724,7 +3816,7 @@ export default function ChatPage({
                         ),
                     );
                 } finally {
-                    setIsGenerating(false);
+                    finishTask();
                     triggerHaptic('done');
                 }
                 return;
@@ -3757,7 +3849,7 @@ export default function ChatPage({
                         : m,
                 ),
             );
-            setIsGenerating(false);
+            finishTask();
             triggerHaptic('done');
             return;
         }
@@ -3878,23 +3970,25 @@ export default function ChatPage({
                     estimateTokens(finalReplyText) +
                     estimateTokens(final.thinking || ''),
             );
-            setMessages((prev) =>
-                prev.map((m) =>
-                    m.id === assistantId
-                        ? {
-                            ...m,
-                            text: finalReplyText,
-                            thinking: final.thinking || m.thinking,
-                            thoughtMs: thoughtDurationMs > 0 ? thoughtDurationMs : undefined,
-                            elapsedMs: totalMs,
-                            finishedAt: Date.now(),
-                            interrupted,
-                            streaming: false,
-                        }
-                        : m,
-                ),
+            applyChatUpdate(
+                (prev) =>
+                    prev.map((m) =>
+                        m.id === assistantId
+                            ? {
+                                ...m,
+                                text: finalReplyText,
+                                thinking: final.thinking || m.thinking,
+                                thoughtMs: thoughtDurationMs > 0 ? thoughtDurationMs : undefined,
+                                elapsedMs: totalMs,
+                                finishedAt: Date.now(),
+                                interrupted,
+                                streaming: false,
+                            }
+                            : m,
+                    ),
+                true,
             );
-            setIsGenerating(false);
+            finishTask();
             triggerHaptic('done');
             if (!userScrolledUpRef.current && finalReplyText.length > 260) {
                 setTimeout(() => {
@@ -3939,7 +4033,7 @@ export default function ChatPage({
                 ),
             );
         } finally {
-            setIsGenerating(false);
+            finishTask();
             triggerHaptic('done');
         }
     };
@@ -4090,7 +4184,7 @@ export default function ChatPage({
     }, [messages, activeChatId]);
 
     const handleNewChat = () => {
-        stopLocalGeneration();
+        activeChatIdRef.current = null;
         setIsGenerating(false);
         setActiveChatId(null);
         setMessages([]);
@@ -4102,11 +4196,12 @@ export default function ChatPage({
     };
 
     const handleOpenSavedChat = (session: SavedChatSession) => {
-        stopLocalGeneration();
         triggerHaptic('select');
         scrollAfterSendRef.current = false;
+        activeChatIdRef.current = session.id;
         setActiveChatId(session.id);
         setMessages(session.messages);
+        setIsGenerating(Boolean(ongoingTasksRef.current[session.id]));
         animateDrawer(false);
         setTimeout(() => {
             scrollRef.current?.scrollToEnd({ animated: false });
@@ -5226,6 +5321,7 @@ export default function ChatPage({
                         filteredSavedChats.map((session) => {
                             const isSelected = session.id === activeChatId;
                             const isMenuOpen = chatMenuId === session.id;
+                            const activeTask = ongoingTasks[session.id];
                             const dangerRed = isDark ? '#F87171' : '#DC2626';
                             return (
                                 <View
@@ -5278,6 +5374,32 @@ export default function ChatPage({
                                         >
                                             {session.title}
                                         </Text>
+                                        {activeTask ? (
+                                            <View
+                                                style={[
+                                                    styles.drawerTaskPill,
+                                                    {
+                                                        backgroundColor: isDark
+                                                            ? 'rgba(255, 255, 255, 0.09)'
+                                                            : 'rgba(15, 23, 42, 0.07)',
+                                                    },
+                                                ]}
+                                            >
+                                                <UniversalLoader
+                                                    size="mini"
+                                                    color={accentBlue}
+                                                    label={activeTask.label}
+                                                />
+                                                <Text
+                                                    style={[
+                                                        styles.drawerTaskPillText,
+                                                        { color: accentBlue },
+                                                    ]}
+                                                >
+                                                    {activeTask.label}
+                                                </Text>
+                                            </View>
+                                        ) : null}
                                         {session.pinned ? (
                                             <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
                                                 <Path
@@ -6307,6 +6429,18 @@ const styles = StyleSheet.create({
     },
     drawerUsagePillText: {
         fontSize: 12.5,
+        fontWeight: '700',
+    },
+    drawerTaskPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        borderRadius: 999,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+    },
+    drawerTaskPillText: {
+        fontSize: 11,
         fontWeight: '700',
     },
     usageHeroCard: {
