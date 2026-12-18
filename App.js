@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, View, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AllSetScreen from './src/all-set';
 import AuthScreen from './src/auth/auth';
 import { signOutGoogle, subscribeToAuthState } from './src/auth/google-auth';
+import ChatPage from './src/dashboard/chatpage';
 import PageTransition from './src/navigation/page-transition';
 import SetupFlow from './src/setup-pages/setup';
 import {
@@ -12,66 +13,7 @@ import {
   getNextPendingSetupIndex,
   syncUserProfileFromAuth,
 } from './src/setup-pages/user-profile';
-import UniversalButton from './src/universalbutton';
 import UniversalLoader from './src/universal-loader';
-
-function SignedInView({ user, profile, onSignedOut }) {
-  const insets = useSafeAreaInsets();
-  const isDark = useColorScheme() === 'dark';
-  const [signingOut, setSigningOut] = useState(false);
-
-  const displayName = profile?.name || user.displayName || 'Rivo User';
-  const photoUrl = profile?.['profile-photo'] || user.photoURL || '';
-
-  const handleSignOut = async () => {
-    if (signingOut) return;
-    setSigningOut(true);
-    try {
-      await clearUserProfile();
-      await signOutGoogle();
-      onSignedOut();
-    } finally {
-      setSigningOut(false);
-    }
-  };
-
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: isDark ? '#131F22' : '#FFFFFF',
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom,
-          paddingHorizontal: 24,
-        },
-      ]}
-    >
-      {photoUrl ? <Image source={{ uri: photoUrl }} style={styles.avatar} /> : null}
-      <Text style={[styles.name, isDark && styles.textLight]}>{displayName}</Text>
-      {user.email ? (
-        <Text style={[styles.email, isDark && styles.textMutedDark]}>
-          {user.email}
-        </Text>
-      ) : null}
-      <UniversalButton
-        onPress={handleSignOut}
-        disabled={signingOut}
-        pressedScale={0.96}
-        pressedOpacity={0.85}
-        style={[styles.signOutButton, isDark && styles.signOutButtonDark]}
-      >
-        {signingOut ? (
-          <UniversalLoader size="mini" color={isDark ? '#FFFFFF' : '#0F172A'} />
-        ) : (
-          <Text style={[styles.signOutText, isDark && styles.textLight]}>
-            Sign out
-          </Text>
-        )}
-      </UniversalButton>
-    </View>
-  );
-}
 
 function RootNavigator() {
   const isDark = useColorScheme() === 'dark';
@@ -164,10 +106,12 @@ function RootNavigator() {
         }
         if (screen === 'home' && user && profile) {
           return (
-            <SignedInView
+            <ChatPage
               user={user}
               profile={profile}
-              onSignedOut={() => {
+              onSignOut={async () => {
+                await clearUserProfile();
+                await signOutGoogle();
                 setShowAllSet(false);
                 setProfile(null);
               }}
@@ -194,45 +138,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  avatar: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    marginBottom: 16,
-  },
-  name: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  email: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#64748B',
-    marginBottom: 28,
-  },
-  textLight: {
-    color: '#F8FAFC',
-  },
-  textMutedDark: {
-    color: '#94A3B8',
-  },
-  signOutButton: {
-    height: 46,
-    paddingHorizontal: 28,
-    borderRadius: 999,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  signOutButtonDark: {
-    backgroundColor: '#1B2B30',
-  },
-  signOutText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#0F172A',
   },
 });
