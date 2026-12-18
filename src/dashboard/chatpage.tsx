@@ -152,6 +152,7 @@ export default function ChatPage({
     const closeModelRef = useRef<(() => void) | null>(null);
     const closeDownloadingRef = useRef<(() => void) | null>(null);
     const logoFloat = useRef(new Animated.Value(0)).current;
+    const sendMorph = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         modalOpenRef.current = menuOpen || modelsOpen || activeDownloader !== null;
@@ -247,6 +248,40 @@ export default function ChatPage({
     const hasText = input.trim().length > 0;
     const displayName = profile?.name || user?.displayName || 'Rivo User';
     const photoUrl = profile?.['profile-photo'] || user?.photoURL || '';
+
+    useEffect(() => {
+        Animated.timing(sendMorph, {
+            toValue: hasText ? 1 : 0,
+            duration: 210,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+        }).start();
+    }, [hasText, sendMorph]);
+
+    const waveformOpacity = sendMorph.interpolate({
+        inputRange: [0, 0.6, 1],
+        outputRange: [1, 0.2, 0],
+    });
+    const waveformScale = sendMorph.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 0.65],
+    });
+    const waveformRotate = sendMorph.interpolate({
+        inputRange: [0, 1],
+        outputRange: ['0deg', '-18deg'],
+    });
+    const sendOpacity = sendMorph.interpolate({
+        inputRange: [0, 0.35, 1],
+        outputRange: [0, 0.35, 1],
+    });
+    const sendScale = sendMorph.interpolate({
+        inputRange: [0, 0.75, 1],
+        outputRange: [1.28, 0.97, 1],
+    });
+    const sendRotate = sendMorph.interpolate({
+        inputRange: [0, 1],
+        outputRange: ['18deg', '0deg'],
+    });
 
     const handleSend = () => {
         const trimmed = input.trim();
@@ -498,27 +533,52 @@ export default function ChatPage({
                                 rippleColor="rgba(255, 255, 255, 0.24)"
                                 style={[styles.primaryAction, { backgroundColor: accentBlue }]}
                             >
-                                {hasText ? (
-                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                        <Path
-                                            d="M12 19V5M6 11l6-6 6 6"
-                                            fill="none"
-                                            stroke="#FFFFFF"
-                                            strokeWidth={2.4}
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        />
-                                    </Svg>
-                                ) : (
-                                    <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
-                                        <Path
-                                            d="M5 10v4M9.5 6v12M14.5 4v16M19 8.5v7"
-                                            stroke="#FFFFFF"
-                                            strokeWidth={2.1}
-                                            strokeLinecap="round"
-                                        />
-                                    </Svg>
-                                )}
+                                <View style={styles.primaryIconStack} pointerEvents="none">
+                                    <Animated.View
+                                        style={[
+                                            styles.primaryIconLayer,
+                                            {
+                                                opacity: waveformOpacity,
+                                                transform: [
+                                                    { scale: waveformScale },
+                                                    { rotate: waveformRotate },
+                                                ],
+                                            },
+                                        ]}
+                                    >
+                                        <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M5 10v4M9.5 6v12M14.5 4v16M19 8.5v7"
+                                                stroke="#FFFFFF"
+                                                strokeWidth={2.1}
+                                                strokeLinecap="round"
+                                            />
+                                        </Svg>
+                                    </Animated.View>
+                                    <Animated.View
+                                        style={[
+                                            styles.primaryIconLayer,
+                                            {
+                                                opacity: sendOpacity,
+                                                transform: [
+                                                    { scale: sendScale },
+                                                    { rotate: sendRotate },
+                                                ],
+                                            },
+                                        ]}
+                                    >
+                                        <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M12 19V5M6 11l6-6 6 6"
+                                                fill="none"
+                                                stroke="#FFFFFF"
+                                                strokeWidth={2.4}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </Svg>
+                                    </Animated.View>
+                                </View>
                             </TactilePillButton>
                         </View>
                     </View>
@@ -827,6 +887,21 @@ const styles = StyleSheet.create({
   primaryAction: {
     width: 38,
     height: 38,
+  },
+  primaryIconStack: {
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryIconLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sheetContent: {
     gap: 18,
