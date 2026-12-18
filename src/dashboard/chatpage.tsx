@@ -2743,7 +2743,7 @@ export default function ChatPage({
             thinking: '',
             phase: 'processing',
             statusText: toolMeta
-                ? toolMeta.loadingText
+                ? `${toolMeta.loadingText} (~${sentAttachments.length * 1 + 2}s)`
                 : mode === 'Thinking'
                     ? 'Analyzing prompt...'
                     : 'Reading prompt...',
@@ -2751,7 +2751,7 @@ export default function ChatPage({
             toolUsed: toolMeta ? { name: toolMeta.toolName, kind: toolMeta.kind } : undefined,
         };
         const attachmentNote = sentAttachments.length > 0
-            ? `\n[Tool ${toolMeta?.toolName} loaded with attached files: ${sentAttachments.map((a) => `${a.name} (${a.kind})`).join(', ')}. Answer based on the user's request without inventing unseen pixel details.]`
+            ? `\n[Tool ${toolMeta?.toolName} scanned ${sentAttachments.length} attachment(s): ${sentAttachments.map((a, idx) => `#${idx + 1} ${a.name} (${a.kind}${a.sizeLabel ? `, ${a.sizeLabel}` : ''})`).join('; ')}. Note: only acknowledge file metadata/names unless a vision model is active; do not hallucinate unseen visual details.]`
             : '';
         const nextHistory = [...messages, userMsg].map((m, idx, arr) => ({
             role: m.role,
@@ -2759,9 +2759,11 @@ export default function ChatPage({
         }));
 
         if (sentAttachments.length > 0) {
-            cacheMediaAttachments(sentAttachments)
-                .then((updated) => setRecentMedia(updated))
-                .catch(() => { });
+            setTimeout(() => {
+                cacheMediaAttachments(sentAttachments)
+                    .then((updated) => setRecentMedia(updated))
+                    .catch(() => { });
+            }, 0);
         }
 
         lastSentUserMsgIdRef.current = userMsg.id;
@@ -2779,6 +2781,38 @@ export default function ChatPage({
         triggerHaptic('send');
         Keyboard.dismiss();
         setIsGenerating(true);
+
+        const updateAssistantStatus = (statusText: string) => {
+            setMessages((prev) =>
+                prev.map((m) => (m.id === assistantId ? { ...m, statusText } : m)),
+            );
+        };
+        const yieldFrame = (ms: number) =>
+            new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+        if (sentAttachments.length > 0) {
+            await yieldFrame(220);
+            for (let i = 0; i < sentAttachments.length; i += 1) {
+                if (wasInterruptedRef.current) break;
+                const item = sentAttachments[i];
+                const leftSec = Math.max(1, sentAttachments.length - i);
+                const label = item.kind === 'image' ? 'image' : item.kind === 'pdf' ? 'PDF' : 'file';
+                updateAssistantStatus(
+                    `Scanning ${label} ${i + 1} of ${sentAttachments.length}... (~${leftSec}s left)`,
+                );
+                await yieldFrame(320);
+                if (wasInterruptedRef.current) break;
+                updateAssistantStatus(
+                    `Scanned ${label} ${i + 1} of ${sentAttachments.length}`,
+                );
+                await yieldFrame(140);
+            }
+            if (!wasInterruptedRef.current) {
+                updateAssistantStatus('Generating answer...');
+            }
+        } else {
+            await yieldFrame(16);
+        }
         const scrollToUserPrompt = (y: number, height: number) => {
             const headerBottom = insets.top + 108;
             const maxVisiblePromptHeight = Math.min(
@@ -5575,9 +5609,9 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     userAttachChip: {
-        width: 72,
-        height: 72,
-        borderRadius: 14,
+        width: 96,
+        height: 96,
+        borderRadius: 16,
         overflow: 'hidden',
     },
     userAttachImg: {
