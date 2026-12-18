@@ -293,6 +293,14 @@ export default function ModelInfoView({
                 resizeMode="contain"
               />
             </View>
+            <View style={[styles.leftHoleLogoWrap, isDark && styles.holeLogoWrapDark]}>
+              <Image
+                source={require('../../assets/setup-icons/chat-model.png')}
+                accessibilityLabel="Chat Model"
+                style={styles.holeLogo}
+                resizeMode="contain"
+              />
+            </View>
             <View style={[styles.rightHoleLogoWrap, isDark && styles.holeLogoWrapDark]}>
               <Image
                 source={model.logo}
@@ -551,6 +559,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  leftHoleLogoWrap: {
+    position: 'absolute',
+    left: BRIDGE_WIDTH / 2 - 53.7 - 19,
+    top: 122.0,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
   rightHoleLogoWrap: {
     position: 'absolute',
