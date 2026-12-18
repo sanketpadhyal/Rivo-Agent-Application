@@ -3381,24 +3381,6 @@ export default function ChatPage({
                     <Text style={[styles.ctxHintText, { color: mutedColor }]}>
                         {contextStats.usedTokens.toLocaleString()} / {contextStats.maxTokens.toLocaleString()} estimated tokens in active conversation memory. Auto-compacting runs automatically when usage reaches 80% so Rivo keeps key facts without manual steps.
                     </Text>
-
-                    <View
-                        style={[
-                            styles.ctxAutoBadge,
-                            {
-                                backgroundColor: isDark
-                                    ? 'rgba(16, 185, 129, 0.14)'
-                                    : 'rgba(16, 185, 129, 0.1)',
-                            },
-                        ]}
-                    >
-                        <View style={styles.ctxAutoDot} />
-                        <Text style={styles.ctxAutoText}>
-                            {isCompacting
-                                ? 'Auto-compacting older messages...'
-                                : 'Auto-compacting enabled · Triggers at 80%'}
-                        </Text>
-                    </View>
                 </View>
             </BottomSheet>
 
@@ -4232,26 +4214,6 @@ const styles = StyleSheet.create({
     ctxHintText: {
         fontSize: 13.5,
         lineHeight: 19,
-    },
-    ctxAutoBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        paddingHorizontal: 14,
-        paddingVertical: 11,
-        borderRadius: 12,
-        marginTop: 2,
-    },
-    ctxAutoDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: '#10B981',
-    },
-    ctxAutoText: {
-        color: '#10B981',
-        fontSize: 13.5,
-        fontWeight: '600',
     },
     sheetContent: {
         gap: 18,
