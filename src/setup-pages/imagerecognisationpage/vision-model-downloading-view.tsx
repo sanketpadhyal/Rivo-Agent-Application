@@ -391,7 +391,7 @@ export default function VisionModelDownloadingView({
           resumeUrlRef.current,
           resolvedFile,
           VISION_MODEL.name,
-          'huggingface',
+          'vision',
         );
       } catch (err: unknown) {
         setStatusError(
@@ -460,7 +460,7 @@ export default function VisionModelDownloadingView({
         downloadUrl,
         fileLabel,
         VISION_MODEL.name,
-        'huggingface',
+        'vision',
       );
     } catch (err: unknown) {
       if (controller.signal.aborted || cancelledRef.current) {

@@ -58,15 +58,8 @@ const RivoModelDownloader = NativeModules.RivoModelDownloader as
     }
   | undefined;
 
-function resolveVoiceIconKey(ownedBy: string, name: string): string {
-  const hay = `${ownedBy} ${name}`.toLowerCase();
-  if (hay.includes('google')) return 'google';
-  if (hay.includes('meta')) return 'meta';
-  if (hay.includes('mistral')) return 'mistral';
-  if (hay.includes('qwen')) return 'qwen';
-  if (hay.includes('deepseek')) return 'deepseek';
-  if (hay.includes('microsoft')) return 'microsoft';
-  return 'huggingface';
+function resolveVoiceIconKey(_ownedBy: string, _name: string): string {
+  return 'voice';
 }
 
 function toFriendlyNetworkError(rawMsg: string): string {
