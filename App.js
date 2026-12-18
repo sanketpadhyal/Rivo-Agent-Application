@@ -67,7 +67,6 @@ function RootNavigator() {
     );
   }
 
-  const backgroundColor = isDark ? '#131F22' : '#FFFFFF';
   const mainScreens = ['auth', 'setup', 'allset', 'home'];
   const activeScreenIndex =
     !user || !profile
@@ -77,6 +76,12 @@ function RootNavigator() {
         : showAllSet
           ? 2
           : 3;
+  const backgroundColor =
+    isDark
+      ? activeScreenIndex === 3
+        ? '#0F1012'
+        : '#131F22'
+      : '#FFFFFF';
 
   return (
     <PageTransition

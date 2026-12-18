@@ -206,13 +206,12 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
     }
   };
 
-  const bg = isDark ? '#101113' : '#FFFFFF';
-  const headerSurface = isDark ? '#202124' : '#F4F5F7';
-  const composerBg = isDark ? '#1E1F22' : '#FFFFFF';
-  const composerBorder = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.07)';
-  const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.13)';
-  const textPrimary = isDark ? '#F5F5F7' : '#111827';
-  const mutedColor = isDark ? '#8E9299' : '#8E8E93';
+  const bg = isDark ? '#0F1012' : '#FFFFFF';
+  const headerSurface = isDark ? '#1F2023' : '#FFFFFF';
+  const composerBg = isDark ? '#1F2023' : '#FFFFFF';
+  const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.12)';
+  const textPrimary = isDark ? '#F2F3F5' : '#111827';
+  const mutedColor = isDark ? '#8E9299' : '#71767B';
   const accentBlue = '#007AFF';
 
   return (
@@ -236,15 +235,10 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
               onPress={() => setMenuOpen(true)}
               accessibilityLabel="Menu"
               isDark={isDark}
-              radius={21}
+              radius={22}
               style={[
                 styles.menuBtn,
-                {
-                  backgroundColor: isDark ? headerSurface : '#FFFFFF',
-                  borderColor: isDark
-                    ? 'rgba(255, 255, 255, 0.06)'
-                    : 'rgba(15, 23, 42, 0.06)',
-                },
+                { backgroundColor: headerSurface },
               ]}
             >
               <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
@@ -268,15 +262,10 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
             onPress={() => {}}
             accessibilityLabel="Models"
             isDark={isDark}
-            radius={21}
+            radius={22}
             style={[
               styles.modelsPill,
-              {
-                backgroundColor: isDark ? headerSurface : '#FFFFFF',
-                borderColor: isDark
-                  ? 'rgba(255, 255, 255, 0.06)'
-                  : 'rgba(15, 23, 42, 0.06)',
-              },
+              { backgroundColor: headerSurface },
             ]}
           >
             <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
@@ -344,10 +333,7 @@ export default function ChatPage({ user, profile, onSignOut }: ChatPageProps) {
       <View
         style={[
           styles.composerCard,
-          {
-            backgroundColor: composerBg,
-            borderColor: composerBorder,
-          },
+          { backgroundColor: composerBg },
           !isDark && styles.composerShadow,
         ]}
       >
@@ -535,30 +521,28 @@ const styles = StyleSheet.create({
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
   headerShadowWrap: {
-    borderRadius: 21,
+    borderRadius: 22,
     shadowColor: '#000000',
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    shadowOpacity: 0.09,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
   menuBtn: {
-    width: 42,
-    height: 42,
-    borderWidth: 1,
+    width: 44,
+    height: 44,
   },
   headerTitle: {
-    fontSize: 18.5,
+    fontSize: 19,
     fontWeight: '600',
     letterSpacing: -0.3,
   },
   modelsPill: {
-    height: 42,
-    paddingHorizontal: 15,
-    borderWidth: 1,
+    height: 44,
+    paddingHorizontal: 16,
   },
   modelsPillText: {
     fontSize: 15,
@@ -571,8 +555,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   centerLogo: {
-    width: 118,
-    height: 118,
+    width: 144,
+    height: 144,
   },
   messageList: {
     flex: 1,
@@ -601,16 +585,15 @@ const styles = StyleSheet.create({
   },
   composerCard: {
     borderRadius: 26,
-    borderWidth: 1,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 12,
   },
   composerShadow: {
     shadowColor: '#000000',
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.09,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 },
     elevation: 4,
   },
   composerInput: {
