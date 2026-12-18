@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import * as ExpoSplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AllSetScreen from './src/all-set';
 import AuthScreen from './src/auth/auth';
@@ -14,12 +13,7 @@ import {
   getNextPendingSetupIndex,
   syncUserProfileFromAuth,
 } from './src/setup-pages/user-profile';
-
-ExpoSplashScreen.preventAutoHideAsync().catch(() => {});
-try {
-  ExpoSplashScreen.setOptions({ duration: 300, fade: true });
-} catch {
-}
+import SplashScreen from './src/splash-screen';
 
 const MIN_SPLASH_MS = 1600;
 
@@ -66,14 +60,8 @@ function RootNavigator() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!initializing && splashReady) {
-      ExpoSplashScreen.hideAsync().catch(() => {});
-    }
-  }, [initializing, splashReady]);
-
   if (initializing || !splashReady) {
-    return null;
+    return <SplashScreen />;
   }
 
   const mainScreens = ['auth', 'setup', 'allset', 'home'];
