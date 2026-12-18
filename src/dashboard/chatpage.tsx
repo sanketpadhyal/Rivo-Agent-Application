@@ -10,7 +10,6 @@ import {
     Image,
     type ImageSourcePropType,
     Keyboard,
-    LayoutAnimation,
     NativeModules,
     PanResponder,
     Platform,
@@ -1964,35 +1963,49 @@ const CollapsibleUserBubble = React.memo(function CollapsibleUserBubble({
 }) {
     const isLong = text.length > 125 || text.split('\n').length >= 4;
     const [expanded, setExpanded] = useState(false);
-    const chevronAnim = useRef(new Animated.Value(0)).current;
+    const [collapsedH, setCollapsedH] = useState(0);
+    const [fullH, setFullH] = useState(0);
+    const expandAnim = useRef(new Animated.Value(0)).current;
+    const hasMeasured = collapsedH > 0 && fullH > 0;
+    const canCollapse = isLong && (!hasMeasured || fullH > collapsedH + 2);
 
     const toggleExpand = () => {
-        if (!isLong) return;
+        if (!canCollapse) return;
         triggerHaptic('tap');
         const next = !expanded;
-        LayoutAnimation.configureNext({
-            duration: 240,
-            create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
-            update: { type: LayoutAnimation.Types.easeInEaseOut },
-            delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
-        });
         setExpanded(next);
-        Animated.timing(chevronAnim, {
+        Animated.timing(expandAnim, {
             toValue: next ? 1 : 0,
-            duration: 220,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
+            duration: 280,
+            easing: Easing.bezier(0.22, 1, 0.36, 1),
+            useNativeDriver: false,
         }).start();
     };
 
-    const chevronRotate = chevronAnim.interpolate({
+    const chevronRotate = expandAnim.interpolate({
         inputRange: [0, 1],
         outputRange: ['0deg', '180deg'],
     });
+    const collapsedOpacity = expandAnim.interpolate({
+        inputRange: [0, 0.32],
+        outputRange: [1, 0],
+        extrapolate: 'clamp',
+    });
+    const fullOpacity = expandAnim.interpolate({
+        inputRange: [0.18, 0.65],
+        outputRange: [0, 1],
+        extrapolate: 'clamp',
+    });
+    const animatedHeight = hasMeasured
+        ? expandAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [collapsedH, fullH],
+          })
+        : undefined;
 
     const bubbleBg = isDark ? '#2A2B2E' : '#F2F3F5';
 
-    if (!isLong) {
+    if (!canCollapse) {
         return (
             <View
                 style={[
@@ -2021,18 +2034,48 @@ const CollapsibleUserBubble = React.memo(function CollapsibleUserBubble({
                 { backgroundColor: bubbleBg },
             ]}
         >
-            <Text
-                selectable={expanded}
-                numberOfLines={expanded ? undefined : 3}
-                ellipsizeMode="tail"
-                style={[
-                    styles.bubbleText,
-                    styles.userBubbleCollapsibleText,
-                    { color: textPrimary },
-                ]}
-            >
-                {text}
-            </Text>
+            <View style={styles.userBubbleCollapsibleText}>
+                <Animated.View
+                    style={[
+                        hasMeasured ? { height: animatedHeight, overflow: 'hidden' } : undefined,
+                    ]}
+                >
+                    <Animated.Text
+                        selectable={expanded}
+                        onLayout={(e) => {
+                            const h = Math.ceil(e.nativeEvent.layout.height);
+                            if (h > 0 && Math.abs(h - fullH) > 1) setFullH(h);
+                        }}
+                        style={[
+                            styles.bubbleText,
+                            hasMeasured
+                                ? { opacity: fullOpacity }
+                                : { position: 'absolute', left: 0, right: 0, opacity: 0 },
+                            { color: textPrimary },
+                        ]}
+                    >
+                        {text}
+                    </Animated.Text>
+                    <Animated.Text
+                        numberOfLines={3}
+                        ellipsizeMode="tail"
+                        pointerEvents="none"
+                        onLayout={(e) => {
+                            const h = Math.ceil(e.nativeEvent.layout.height);
+                            if (h > 0 && Math.abs(h - collapsedH) > 1) setCollapsedH(h);
+                        }}
+                        style={[
+                            styles.bubbleText,
+                            hasMeasured
+                                ? { position: 'absolute', top: 0, left: 0, right: 0, opacity: collapsedOpacity }
+                                : { opacity: 1 },
+                            { color: textPrimary },
+                        ]}
+                    >
+                        {text}
+                    </Animated.Text>
+                </Animated.View>
+            </View>
             <Animated.View
                 style={[
                     styles.userBubbleChevron,
