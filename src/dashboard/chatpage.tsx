@@ -2099,9 +2099,9 @@ export default function ChatPage({
         Keyboard.dismiss();
         setIsGenerating(true);
         const scrollToUserPrompt = (y: number, height: number) => {
-            const headerBottom = insets.top + 96;
+            const headerBottom = insets.top + 108;
             const maxVisiblePromptHeight = Math.min(
-                290,
+                280,
                 Math.round(Dimensions.get('window').height * 0.32),
             );
             const targetY =
@@ -2752,9 +2752,9 @@ export default function ChatPage({
                                                 latestUserBubbleLayoutRef.current = { y, height };
                                                 if (scrollAfterSendRef.current) {
                                                     scrollAfterSendRef.current = false;
-                                                    const headerBottom = insets.top + 96;
+                                                    const headerBottom = insets.top + 108;
                                                     const maxVisiblePromptHeight = Math.min(
-                                                        290,
+                                                        280,
                                                         Math.round(Dimensions.get('window').height * 0.32),
                                                     );
                                                     const targetY =
@@ -2842,18 +2842,7 @@ export default function ChatPage({
                                 );
                             }
                             return (
-                                <View
-                                    key={msg.id}
-                                    style={
-                                        isLastMsg && messages.length >= 2
-                                            ? {
-                                                minHeight: Math.round(
-                                                    Dimensions.get('window').height * 0.62,
-                                                ),
-                                            }
-                                            : undefined
-                                    }
-                                >
+                                <View key={msg.id}>
                                     <AssistantMessageView
                                         msg={msg}
                                         isDark={isDark}
@@ -2865,6 +2854,13 @@ export default function ChatPage({
                                 </View>
                             );
                         })}
+                        {messages.length >= 2 ? (
+                            <View
+                                style={{
+                                    height: Math.round(Dimensions.get('window').height * 0.56),
+                                }}
+                            />
+                        ) : null}
                     </ScrollView>
                 )}
 
