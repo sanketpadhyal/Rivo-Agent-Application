@@ -12,6 +12,7 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import BottomSheet from '../components/bottom-sheet';
 import { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
 import { VOICE_MODELS } from '../setup-pages/voicemodelpage/voicemodel-download';
@@ -93,7 +94,7 @@ function parseJsonRecord(raw: string | null): Record<string, { sizeBytes?: numbe
   }
 }
 
-function parseCustomList(raw: string | null): Array<{ id: string; name?: string; company?: string; params?: string; sizeLabel?: string; sizeMb?: number }> {
+function parseCustomList(raw: string | null): Array<{ id: string; name?: string; company?: string; params?: string; sizeLabel?: string }> {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
@@ -103,11 +104,11 @@ function parseCustomList(raw: string | null): Array<{ id: string; name?: string;
   }
 }
 
-const SUITE_META: Record<ModelSuiteType, { label: string; accent: string }> = {
-  chat: { label: 'Chat', accent: '#7C3AED' },
-  vision: { label: 'Vision', accent: '#059669' },
-  voice: { label: 'Voice', accent: '#F43F5E' },
-  imagegen: { label: 'Image Gen', accent: '#6366F1' },
+const SUITE_LABEL: Record<ModelSuiteType, string> = {
+  chat: 'Chat',
+  vision: 'Vision',
+  voice: 'Voice',
+  imagegen: 'Image Gen',
 };
 
 const DOWNLOAD_OPTIONS: {
@@ -118,13 +119,13 @@ const DOWNLOAD_OPTIONS: {
 }[] = [
   {
     suite: 'chat',
-    title: 'Chat',
+    title: 'Chat Models',
     subtitle: 'LLMs & reasoning',
     icon: require('../assets/setup-icons/chat-model.png'),
   },
   {
     suite: 'voice',
-    title: 'Voice',
+    title: 'Voice Models',
     subtitle: 'Talk-back TTS',
     icon: require('../assets/setup-icons/voice-model.png'),
   },
@@ -154,11 +155,11 @@ function ModelSkeletonList({ isDark, cardBg }: { isDark: boolean; cardBg: string
     return () => loop.stop();
   }, [pulse]);
 
-  const boneBg = isDark ? '#27353A' : '#E5E7EB';
+  const boneBg = isDark ? '#2C2E33' : '#E5E7EB';
 
   return (
-    <Animated.View style={[styles.groupCard, { backgroundColor: cardBg, opacity: pulse }]}>
-      {[0, 1].map((row) => (
+    <Animated.View style={[styles.listCard, { backgroundColor: cardBg, opacity: pulse }]}>
+      {[0, 1, 2].map((row) => (
         <View key={row}>
           <View style={styles.modelRow}>
             <View style={[styles.logoTile, { backgroundColor: boneBg }]} />
@@ -168,13 +169,13 @@ function ModelSkeletonList({ isDark, cardBg }: { isDark: boolean; cardBg: string
             </View>
             <View style={[styles.skeletonPill, { backgroundColor: boneBg }]} />
           </View>
-          {row === 0 ? (
+          {row < 2 ? (
             <View
               style={[
                 styles.divider,
                 {
                   backgroundColor: isDark
-                    ? 'rgba(255,255,255,0.07)'
+                    ? 'rgba(255,255,255,0.06)'
                     : 'rgba(15,23,42,0.06)',
                 },
               ]}
@@ -266,7 +267,7 @@ export default function ModelsSheet({
           suite: 'vision',
           name: 'SmolVLM 256M Vision',
           company: 'Hugging Face',
-          params: '256M · Q8_0',
+          params: '256M',
           sizeLabel: formatBytes(sizeBytes),
           sizeBytes,
           logo: HF_LOGO,
@@ -360,17 +361,10 @@ export default function ModelsSheet({
   const totalBytes = entries.reduce((sum, item) => sum + item.sizeBytes, 0);
   const textPrimary = isDark ? '#FFFFFF' : '#000000';
   const mutedColor = isDark ? '#8E9299' : '#6E6E73';
-  const cardBg = isDark ? '#1B2528' : '#F4F5F7';
-  const tileBg = isDark ? '#131C1F' : '#FFFFFF';
-
-  const grouped: { suite: ModelSuiteType; items: InstalledEntry[] }[] = (
-    ['chat', 'vision', 'voice', 'imagegen'] as ModelSuiteType[]
-  )
-    .map((suite) => ({
-      suite,
-      items: entries.filter((item) => item.suite === suite),
-    }))
-    .filter((group) => group.items.length > 0);
+  const cardBg = isDark ? '#1E2024' : '#F4F5F7';
+  const tileBg = isDark ? '#141518' : '#FFFFFF';
+  const dividerColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+  const accentBlue = isDark ? '#0A84FF' : '#007AFF';
 
   return (
     <BottomSheet
@@ -385,182 +379,152 @@ export default function ModelsSheet({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {entries.length > 0 && !loading ? (
-          <View style={styles.summaryRow}>
-            <View
-              style={[
-                styles.summaryPill,
-                { backgroundColor: isDark ? '#1B2528' : '#F2F2F7' },
-              ]}
-            >
-              <Text style={[styles.summaryText, { color: mutedColor }]}>
-                {entries.length} installed · {formatBytes(totalBytes)} on device
-              </Text>
-            </View>
-          </View>
-        ) : null}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={[styles.sectionLabel, { color: mutedColor }]}>
+            ON DEVICE
+          </Text>
+          {entries.length > 0 && !loading ? (
+            <Text style={[styles.sectionMeta, { color: mutedColor }]}>
+              {entries.length} installed · {formatBytes(totalBytes)}
+            </Text>
+          ) : null}
+        </View>
+
         {loading && entries.length === 0 ? (
           <ModelSkeletonList isDark={isDark} cardBg={cardBg} />
         ) : entries.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: cardBg }]}>
             <Text style={[styles.emptyTitle, { color: textPrimary }]}>
-              No models downloaded yet
+              No models installed yet
             </Text>
             <Text style={[styles.emptySubtitle, { color: mutedColor }]}>
-              Download an on-device model below to run private AI offline.
+              Download a model below to run Rivo offline on your device.
             </Text>
           </View>
         ) : (
-          <View style={styles.groupsWrap}>
-            {grouped.map((group) => {
-              const meta = SUITE_META[group.suite];
-              return (
-                <View key={group.suite} style={styles.groupBlock}>
-                  <View style={styles.groupHeader}>
-                    <View style={[styles.groupDot, { backgroundColor: meta.accent }]} />
-                    <Text style={[styles.groupLabel, { color: mutedColor }]}>
-                      {meta.label}
+          <View style={[styles.listCard, { backgroundColor: cardBg }]}>
+            {entries.map((item, idx) => (
+              <View key={`${item.suite}-${item.id}`}>
+                <Pressable
+                  onPress={() => handleSelectModel(item)}
+                  disabled={!item.selectable}
+                  android_ripple={
+                    item.selectable
+                      ? {
+                          color: isDark
+                            ? 'rgba(255,255,255,0.07)'
+                            : 'rgba(15,23,42,0.05)',
+                        }
+                      : undefined
+                  }
+                  style={styles.modelRow}
+                >
+                  <View style={[styles.logoTile, { backgroundColor: tileBg }]}>
+                    <Image
+                      source={item.logo}
+                      accessibilityLabel={item.company}
+                      style={styles.logo}
+                      resizeMode="contain"
+                    />
+                  </View>
+
+                  <View style={styles.modelInfo}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.modelName, { color: textPrimary }]}
+                    >
+                      {item.name}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.modelMeta, { color: mutedColor }]}
+                    >
+                      {[SUITE_LABEL[item.suite], item.params, item.sizeLabel]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </Text>
                   </View>
 
-                  <View style={[styles.groupCard, { backgroundColor: cardBg }]}>
-                    {group.items.map((item, idx) => (
-                      <View key={`${item.suite}-${item.id}`}>
-                        <Pressable
-                          onPress={() => handleSelectModel(item)}
-                          disabled={!item.selectable}
-                          android_ripple={
-                            item.selectable
-                              ? {
-                                  color: isDark
-                                    ? 'rgba(255,255,255,0.08)'
-                                    : 'rgba(15,23,42,0.06)',
-                                }
-                              : undefined
-                          }
-                          style={styles.modelRow}
-                        >
-                          <View style={[styles.logoTile, { backgroundColor: tileBg }]}>
-                            <Image
-                              source={item.logo}
-                              accessibilityLabel={item.company}
-                              style={styles.logo}
-                              resizeMode="contain"
-                            />
-                          </View>
+                  {item.active ? (
+                    <View style={styles.activeCheckWrap}>
+                      <View
+                        style={[
+                          styles.activeDot,
+                          { backgroundColor: isDark ? '#30D158' : '#34C759' },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.activeLabel,
+                          { color: isDark ? '#30D158' : '#248A3D' },
+                        ]}
+                      >
+                        {item.selectable ? 'Active' : 'Ready'}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={[styles.useLabel, { color: accentBlue }]}>
+                      Use
+                    </Text>
+                  )}
+                </Pressable>
 
-                          <View style={styles.modelInfo}>
-                            <Text
-                              numberOfLines={1}
-                              style={[styles.modelName, { color: textPrimary }]}
-                            >
-                              {item.name}
-                            </Text>
-                            <Text
-                              numberOfLines={1}
-                              style={[styles.modelMeta, { color: mutedColor }]}
-                            >
-                              {[item.company, item.params, item.sizeLabel]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </Text>
-                          </View>
-
-                          <View
-                            style={[
-                              styles.statusPill,
-                              item.active
-                                ? {
-                                    backgroundColor: isDark
-                                      ? 'rgba(16, 185, 129, 0.18)'
-                                      : 'rgba(5, 150, 105, 0.12)',
-                                  }
-                                : {
-                                    backgroundColor: isDark
-                                      ? 'rgba(255, 255, 255, 0.08)'
-                                      : 'rgba(15, 23, 42, 0.06)',
-                                  },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.statusText,
-                                {
-                                  color: item.active
-                                    ? isDark
-                                      ? '#34D399'
-                                      : '#059669'
-                                    : mutedColor,
-                                },
-                              ]}
-                            >
-                              {item.selectable
-                                ? item.active
-                                  ? 'Active'
-                                  : 'Use'
-                                : 'Ready'}
-                            </Text>
-                          </View>
-                        </Pressable>
-
-                        {idx < group.items.length - 1 ? (
-                          <View
-                            style={[
-                              styles.divider,
-                              {
-                                backgroundColor: isDark
-                                  ? 'rgba(255,255,255,0.07)'
-                                  : 'rgba(15,23,42,0.06)',
-                              },
-                            ]}
-                          />
-                        ) : null}
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              );
-            })}
+                {idx < entries.length - 1 ? (
+                  <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+                ) : null}
+              </View>
+            ))}
           </View>
         )}
 
         <View style={styles.downloadSection}>
-          <Text style={[styles.downloadTitle, { color: textPrimary }]}>
-            Download New Model
+          <Text style={[styles.sectionLabel, { color: mutedColor }]}>
+            DOWNLOAD NEW MODEL
           </Text>
-          <View style={styles.downloadGrid}>
-            {DOWNLOAD_OPTIONS.map((opt) => (
-              <Pressable
-                key={opt.suite}
-                onPress={() => {
-                  onClose();
-                  onOpenDownloader(opt.suite);
-                }}
-                android_ripple={{
-                  color: isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(15,23,42,0.06)',
-                }}
-                style={[styles.downloadCard, { backgroundColor: cardBg }]}
-              >
-                <Image
-                  source={opt.icon}
-                  accessibilityElementsHidden
-                  style={styles.downloadIconImage}
-                  resizeMode="contain"
-                />
-                <View style={styles.downloadTextWrap}>
-                  <Text style={[styles.downloadCardTitle, { color: textPrimary }]}>
-                    {opt.title}
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.downloadCardSub, { color: mutedColor }]}
-                  >
-                    {opt.subtitle}
-                  </Text>
-                </View>
-              </Pressable>
+          <View style={[styles.listCard, { backgroundColor: cardBg }]}>
+            {DOWNLOAD_OPTIONS.map((opt, idx) => (
+              <View key={opt.suite}>
+                <Pressable
+                  onPress={() => {
+                    onClose();
+                    onOpenDownloader(opt.suite);
+                  }}
+                  android_ripple={{
+                    color: isDark
+                      ? 'rgba(255,255,255,0.07)'
+                      : 'rgba(15,23,42,0.05)',
+                  }}
+                  style={styles.downloadRow}
+                >
+                  <Image
+                    source={opt.icon}
+                    accessibilityElementsHidden
+                    style={styles.downloadIconImage}
+                    resizeMode="contain"
+                  />
+                  <View style={styles.modelInfo}>
+                    <Text style={[styles.modelName, { color: textPrimary }]}>
+                      {opt.title}
+                    </Text>
+                    <Text style={[styles.modelMeta, { color: mutedColor }]}>
+                      {opt.subtitle}
+                    </Text>
+                  </View>
+                  <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                    <Path
+                      d="M9 6l6 6-6 6"
+                      fill="none"
+                      stroke={mutedColor}
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
+                </Pressable>
+                {idx < DOWNLOAD_OPTIONS.length - 1 ? (
+                  <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+                ) : null}
+              </View>
             ))}
           </View>
         </View>
@@ -575,41 +539,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: -0.3,
   },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  summaryPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  summaryText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
   scroll: {
-    maxHeight: 460,
+    maxHeight: 480,
   },
   scrollContent: {
-    paddingBottom: 12,
-    gap: 18,
+    paddingTop: 4,
+    paddingBottom: 14,
   },
-  skeletonLineLg: {
-    width: '58%',
-    height: 14,
-    borderRadius: 7,
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    paddingHorizontal: 4,
   },
-  skeletonLineSm: {
-    width: '40%',
-    height: 11,
-    borderRadius: 6,
-    marginTop: 7,
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.5,
   },
-  skeletonPill: {
-    width: 52,
-    height: 24,
-    borderRadius: 999,
+  sectionMeta: {
+    fontSize: 12,
+    fontWeight: '500',
   },
   emptyCard: {
     borderRadius: 16,
@@ -617,7 +568,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyTitle: {
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '600',
     marginBottom: 4,
   },
@@ -626,30 +577,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 19,
   },
-  groupsWrap: {
-    gap: 14,
-  },
-  groupBlock: {
-    gap: 6,
-  },
-  groupHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 4,
-  },
-  groupDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  groupLabel: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  groupCard: {
+  listCard: {
     borderRadius: 16,
     overflow: 'hidden',
   },
@@ -657,7 +585,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     paddingVertical: 11,
   },
   logoTile: {
@@ -683,56 +611,58 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     marginTop: 2,
   },
-  statusPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+  activeCheckWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '600',
+  activeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  activeLabel: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  useLabel: {
+    fontSize: 13.5,
+    fontWeight: '500',
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: 63,
+    marginLeft: 64,
   },
   downloadSection: {
-    gap: 10,
+    marginTop: 18,
+    gap: 8,
   },
-  downloadTitle: {
-    fontSize: 14.5,
-    fontWeight: '600',
-    paddingHorizontal: 2,
-  },
-  downloadGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  downloadCard: {
-    width: '48%',
-    flexGrow: 1,
-    borderRadius: 14,
-    padding: 12,
+  downloadRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    overflow: 'hidden',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
   },
   downloadIconImage: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: 9,
   },
-  downloadTextWrap: {
-    flex: 1,
+  skeletonLineLg: {
+    width: '58%',
+    height: 14,
+    borderRadius: 7,
   },
-  downloadCardTitle: {
-    fontSize: 14,
-    fontWeight: '500',
+  skeletonLineSm: {
+    width: '40%',
+    height: 11,
+    borderRadius: 6,
+    marginTop: 7,
   },
-  downloadCardSub: {
-    fontSize: 11.5,
-    marginTop: 1,
+  skeletonPill: {
+    width: 48,
+    height: 18,
+    borderRadius: 9,
   },
 });
