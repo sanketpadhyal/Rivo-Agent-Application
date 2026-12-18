@@ -55,7 +55,7 @@ type ProviderKey =
     | 'microsoft'
     | 'huggingface';
 
-type FilterKey = 'all' | 'reasoning' | ProviderKey;
+type FilterKey = 'all' | 'recommended' | 'reasoning' | ProviderKey;
 
 interface HfFetchedItem {
     id: string;
@@ -79,6 +79,7 @@ const PROVIDER_FILTERS: {
     logo?: ReturnType<typeof require>;
 }[] = [
         { key: 'all', label: 'All' },
+        { key: 'recommended', label: 'Recommended' },
         {
             key: 'reasoning',
             label: 'Reasoning',
@@ -1036,30 +1037,33 @@ export default function ChatModelDownload({
     const filteredModels = useMemo(() => {
         const q = query.trim().toLowerCase();
         const allModels = [...customModels, ...CHAT_MODELS];
-        const filtered = allModels.filter((item) => {
-            if (provider === 'reasoning') {
-                if (!item.reasoning) return false;
-            } else if (provider !== 'all' && item.providerKey !== provider) {
-                return false;
-            }
-            if (!q) return true;
-            return (
-                item.name.toLowerCase().includes(q) ||
-                item.company.toLowerCase().includes(q) ||
-                item.params.toLowerCase().includes(q) ||
-                item.summary.toLowerCase().includes(q)
-            );
-        });
-
         const tierRank: Record<CompatTier, number> = {
             perfect: 0,
             tight: 1,
             incompatible: 2,
         };
-
-        return filtered
+        return allModels
             .map((item) => ({ item, compat: getModelCompatibility(item, deviceSpecs) }))
+            .filter(({ item, compat }) => {
+                if (provider === 'recommended') {
+                    if (compat.tier !== 'perfect') return false;
+                } else if (provider === 'reasoning') {
+                    if (!item.reasoning) return false;
+                } else if (provider !== 'all' && item.providerKey !== provider) {
+                    return false;
+                }
+                if (!q) return true;
+                return (
+                    item.name.toLowerCase().includes(q) ||
+                    item.company.toLowerCase().includes(q) ||
+                    item.params.toLowerCase().includes(q) ||
+                    item.summary.toLowerCase().includes(q)
+                );
+            })
             .sort((a, b) => {
+                if (provider === 'recommended') {
+                    return a.compat.sizeGb - b.compat.sizeGb;
+                }
                 const aImported = Number(Boolean(a.item.imported || a.item.id.startsWith('hf-')));
                 const bImported = Number(Boolean(b.item.imported || b.item.id.startsWith('hf-')));
                 if (bImported !== aImported) return bImported - aImported;
@@ -1525,6 +1529,13 @@ export default function ChatModelDownload({
                                                             </View>
                                                         ))}
                                                     </View>
+                                                ) : item.key === 'recommended' ? (
+                                                    <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
+                                                        <Path
+                                                            d="M12 2.5l2.8 6.1 6.7.8-5 4.6 1.3 6.6L12 17.3l-5.8 3.3 1.3-6.6-5-4.6 6.7-.8z"
+                                                            fill={selected ? (isDark ? '#60A5FA' : '#007AFF') : '#007AFF'}
+                                                        />
+                                                    </Svg>
                                                 ) : (
                                                     <Image
                                                         source={item.logo}
