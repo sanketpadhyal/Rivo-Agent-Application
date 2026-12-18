@@ -694,7 +694,7 @@ export async function generateLocalReply(params: {
     const finalReasoning = stripControlTokens(result.reasoning_content?.trim() || passThinking);
     const finalRawContent = result.content || result.text || passContent || rawStream;
     const parsedFinal = splitReasoningTags(finalRawContent);
-    const finalPassContent = parsedFinal.content || stripControlTokens(finalRawContent);
+    const finalPassContent = parsedFinal.content;
 
     return {
       result,
