@@ -185,6 +185,7 @@ export default function AboutYouPage(props: SetupPageProps) {
   };
 
   const firstName = (name.trim() || props.profile.name || '').split(' ')[0];
+  const canContinue = name.trim().length > 0 && interests.length === MAX_INTERESTS;
 
   return (
     <SetupShell
@@ -194,6 +195,7 @@ export default function AboutYouPage(props: SetupPageProps) {
       totalSteps={7}
       showPlaceholder={false}
       ctaLabel="Get Started"
+      nextDisabled={!canContinue}
       title={firstName ? `About You, ${firstName}` : 'About You'}
       subtitle="Share a few details so Rivo tailors replies in your chats."
     >
@@ -229,7 +231,7 @@ export default function AboutYouPage(props: SetupPageProps) {
             </Text>
           </View>
           <Text style={[styles.sectionHint, isDark && styles.mutedDark]}>
-            Pick up to 4 topics you ask about most
+            Pick 4 topics you ask about most
           </Text>
           <View style={styles.chipsWrap}>
             {INTEREST_OPTIONS.map((topic) => {
