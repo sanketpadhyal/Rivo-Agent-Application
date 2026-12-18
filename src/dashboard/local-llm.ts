@@ -954,20 +954,34 @@ export async function generateVisionReply(params: {
       let rawStream = '';
       let latestChunk = '';
       let lastEmitAt = 0;
+      let wordLoopHit = false;
+
+      const collapseRepeats = (rawText: string): string => {
+        return rawText.replace(/\b([A-Za-z0-9]+)(?:\s+\1){2,}\b/gi, '$1');
+      };
 
       const handleToken = (data: TokenData) => {
-        if (typeof data.content === 'string' && data.content.length > 0) {
-          latestChunk = stripControlTokens(data.content);
+        if (wordLoopHit) return;
+        const nextRaw =
+          typeof data.content === 'string' && data.content.length > 0
+            ? stripControlTokens(data.content)
+            : stripControlTokens((rawStream += data.token ?? ''));
+        if (/\b([A-Za-z0-9]+)(?:\s+\1){3,}\b/i.test(nextRaw)) {
+          wordLoopHit = true;
+          latestChunk = collapseRepeats(nextRaw).trimEnd();
+          try {
+            Promise.resolve(ctx.stopCompletion()).catch(() => {});
+          } catch {
+          }
         } else {
-          rawStream += data.token ?? '';
-          latestChunk = stripControlTokens(rawStream);
+          latestChunk = collapseRepeats(nextRaw);
         }
         const now = Date.now();
-        if (now - lastEmitAt < 42) return;
+        if (!wordLoopHit && now - lastEmitAt < 42) return;
         lastEmitAt = now;
         onUpdate({
           phase: 'generating',
-          statusText: total > 1 ? `Reading image ${i + 1} of ${total}...` : 'Reading image...',
+          statusText: total > 1 ? `Reading ${i + 1}/${total}...` : 'Reading image...',
           content: `${earlier}${prefix}${latestChunk.trimStart()}`,
           thinking: '',
         });
@@ -979,7 +993,7 @@ export async function generateVisionReply(params: {
             {
               role: 'system',
               content:
-                'You are a careful visual assistant. Describe only what is actually visible in the image clearly in 2 to 4 concise sentences, mentioning any readable text.',
+                'You are a careful visual assistant. Describe only what is actually visible in the image clearly in 2 to 3 concise sentences, mentioning key readable text without repeating words.',
             },
             {
               role: 'user',
@@ -989,19 +1003,21 @@ export async function generateVisionReply(params: {
               ],
             },
           ],
-          n_predict: 220,
-          temperature: 0.2,
+          n_predict: 160,
+          temperature: 0.25,
           top_p: 0.9,
-          penalty_last_n: 96,
-          penalty_repeat: 1.05,
+          penalty_last_n: 128,
+          penalty_repeat: 1.22,
+          penalty_freq: 0.35,
+          penalty_present: 0.25,
           stop: STOP_TOKENS,
           jinja: true,
         },
         handleToken,
       );
 
-      const finalChunk = stripControlTokens(
-        result.content || result.text || latestChunk || rawStream,
+      const finalChunk = collapseRepeats(
+        stripControlTokens(result.content || result.text || latestChunk || rawStream),
       ).trim();
       sections.push(`${prefix}${finalChunk || 'Could not extract a clear description for this image.'}`);
       onUpdate({

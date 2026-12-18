@@ -1985,14 +1985,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                     style={msg.streaming ? styles.assistantLogoThinking : styles.assistantLogo}
                     resizeMode="contain"
                 />
-                {showShimmer ? (
-                    <ShimmerText
-                        text={msg.statusText || 'Thinking...'}
-                        color={mutedColor}
-                        highlightColor={textPrimary}
-                    />
-                ) : null}
-                {!msg.streaming && msg.toolUsed ? (
+                {msg.toolUsed ? (
                     <View
                         style={[
                             styles.toolUsedPill,
@@ -2028,6 +2021,13 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                             {msg.toolUsed.name}
                         </Text>
                     </View>
+                ) : null}
+                {(showShimmer || (msg.streaming && msg.toolUsed && Boolean(msg.statusText))) ? (
+                    <ShimmerText
+                        text={msg.statusText || 'Thinking...'}
+                        color={mutedColor}
+                        highlightColor={textPrimary}
+                    />
                 ) : null}
             </View>
 
