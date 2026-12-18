@@ -2567,10 +2567,11 @@ export default function ChatPage({
                 return true;
             }
             setActiveDownloader(null);
+            loadChatModels();
             return true;
         });
         return () => sub.remove();
-    }, [activeDownloader]);
+    }, [activeDownloader, loadChatModels]);
 
     useEffect(() => {
         const loop = Animated.loop(
@@ -4809,7 +4810,10 @@ export default function ChatPage({
                         visible={activeDownloader === 'chat'}
                         closeModelRef={closeModelRef}
                         closeDownloadingRef={closeDownloadingRef}
-                        onContinue={() => setActiveDownloader(null)}
+                        onContinue={() => {
+                            setActiveDownloader(null);
+                            loadChatModels();
+                        }}
                     />
                     <VoiceModelDownload
                         visible={activeDownloader === 'voice'}
@@ -4846,6 +4850,7 @@ export default function ChatPage({
                                     return;
                                 }
                                 setActiveDownloader(null);
+                                loadChatModels();
                             }}
                             accessibilityLabel="Back"
                             isDark={isDark}
@@ -4865,22 +4870,6 @@ export default function ChatPage({
                                     strokeLinejoin="round"
                                 />
                             </Svg>
-                        </TactilePillButton>
-
-                        <TactilePillButton
-                            onPress={() => setActiveDownloader(null)}
-                            accessibilityLabel="Done"
-                            isDark={isDark}
-                            radius={18}
-                            horizontalPadding={14}
-                            style={[
-                                styles.downloaderDoneBtn,
-                                { backgroundColor: isDark ? '#1B2B30' : '#F2F2F7' },
-                            ]}
-                        >
-                            <Text style={[styles.downloaderDoneText, { color: accentBlue }]}>
-                                Done
-                            </Text>
                         </TactilePillButton>
                     </View>
                 </View>
