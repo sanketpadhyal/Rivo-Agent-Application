@@ -1321,7 +1321,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
             <View style={styles.assistantHeader}>
                 <Image
                     source={msg.streaming ? RIVO_THINKING_LOGO : RIVO_LOGO}
-                    style={styles.assistantLogo}
+                    style={msg.streaming ? styles.assistantLogoThinking : styles.assistantLogo}
                     resizeMode="contain"
                 />
                 {showShimmer ? (
@@ -2445,6 +2445,8 @@ export default function ChatPage({
                         paddingBottom: 0,
                         paddingLeft: insets.left + 16,
                         paddingRight: insets.right + 16,
+                        shadowOpacity: menuOpen ? 0.18 : 0,
+                        elevation: menuOpen ? 14 : 0,
                         transform: [{ translateX: mainTranslateX }],
                     },
                 ]}
@@ -3884,10 +3886,8 @@ const styles = StyleSheet.create({
         flex: 1,
         zIndex: 10,
         shadowColor: '#000000',
-        shadowOpacity: 0.18,
         shadowRadius: 18,
         shadowOffset: { width: -4, height: 0 },
-        elevation: 14,
     },
     drawerDimOverlay: {
         position: 'absolute',
@@ -4250,17 +4250,17 @@ const styles = StyleSheet.create({
     assistantHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 9,
+        gap: 5,
     },
     assistantLogo: {
         width: 38,
         height: 38,
-        marginLeft: -5,
+        marginLeft: -9,
     },
     assistantLogoThinking: {
-        width: 52,
-        height: 52,
-        marginLeft: -10,
+        width: 40,
+        height: 40,
+        marginLeft: -8,
     },
     shimmerText: {
         fontSize: 14,
