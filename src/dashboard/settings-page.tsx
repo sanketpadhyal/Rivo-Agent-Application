@@ -6,6 +6,7 @@ import {
     Dimensions,
     Easing,
     Image,
+    Keyboard,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -121,6 +122,7 @@ export default function SettingsPage({
 
     useEffect(() => {
         if (visible) {
+            Keyboard.dismiss();
             setRoute('main');
             setClearedHint('');
             setMounted(true);
