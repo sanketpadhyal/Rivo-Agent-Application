@@ -100,6 +100,9 @@ interface ChatMessage {
 
 const RIVO_LOGO = require('../assets/rivo.png');
 const RIVO_THINKING_LOGO = require('../assets/rivo_thinking_split.gif');
+const ICON_CHAT_PIN = require('../assets/icon_chat_pin.png');
+const ICON_CHAT_RENAME = require('../assets/icon_chat_rename.png');
+const ICON_CHAT_DELETE = require('../assets/icon_chat_delete.png');
 
 function formatTime12h(timestamp: number): string {
     const d = new Date(timestamp);
@@ -5007,7 +5010,13 @@ export default function ChatPage({
                             const isMenuOpen = chatMenuId === session.id;
                             const dangerRed = isDark ? '#F87171' : '#DC2626';
                             return (
-                                <View key={session.id}>
+                                <View
+                                    key={session.id}
+                                    style={[
+                                        styles.drawerChatRowWrap,
+                                        isMenuOpen && { zIndex: 60, elevation: 12 },
+                                    ]}
+                                >
                                     <Pressable
                                         onPress={() => {
                                             if (chatMenuId) {
@@ -5052,16 +5061,15 @@ export default function ChatPage({
                                             {session.title}
                                         </Text>
                                         {session.pinned ? (
-                                            <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
-                                                <Path
-                                                    d="M16 3l5 5-3 3-1 5-4-4-6 6-1-1 6-6-4-4 5-1 3-3z"
-                                                    fill="none"
-                                                    stroke={mutedColor}
-                                                    strokeWidth={1.8}
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                />
-                                            </Svg>
+                                            <Image
+                                                source={ICON_CHAT_PIN}
+                                                style={{
+                                                    width: 15,
+                                                    height: 15,
+                                                    tintColor: mutedColor,
+                                                }}
+                                                resizeMode="contain"
+                                            />
                                         ) : null}
                                     </Pressable>
 
@@ -5117,16 +5125,15 @@ export default function ChatPage({
                                                 <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
                                                     {session.pinned ? 'Unpin' : 'Pin'}
                                                 </Text>
-                                                <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                                                    <Path
-                                                        d="M16 3l5 5-3 3-1 5-4-4-6 6-1-1 6-6-4-4 5-1 3-3z"
-                                                        fill="none"
-                                                        stroke={textPrimary}
-                                                        strokeWidth={1.8}
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                    />
-                                                </Svg>
+                                                <Image
+                                                    source={ICON_CHAT_PIN}
+                                                    style={{
+                                                        width: 17,
+                                                        height: 17,
+                                                        tintColor: textPrimary,
+                                                    }}
+                                                    resizeMode="contain"
+                                                />
                                             </Pressable>
                                             <View
                                                 style={[
@@ -5145,16 +5152,15 @@ export default function ChatPage({
                                                 <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
                                                     Rename
                                                 </Text>
-                                                <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                                                    <Path
-                                                        d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
-                                                        fill="none"
-                                                        stroke={textPrimary}
-                                                        strokeWidth={1.8}
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                    />
-                                                </Svg>
+                                                <Image
+                                                    source={ICON_CHAT_RENAME}
+                                                    style={{
+                                                        width: 17,
+                                                        height: 17,
+                                                        tintColor: textPrimary,
+                                                    }}
+                                                    resizeMode="contain"
+                                                />
                                             </Pressable>
                                             <View
                                                 style={[
@@ -5173,16 +5179,15 @@ export default function ChatPage({
                                                 <Text style={[styles.chatContextLabel, { color: dangerRed }]}>
                                                     Delete chat
                                                 </Text>
-                                                <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                                                    <Path
-                                                        d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"
-                                                        fill="none"
-                                                        stroke={dangerRed}
-                                                        strokeWidth={1.8}
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                    />
-                                                </Svg>
+                                                <Image
+                                                    source={ICON_CHAT_DELETE}
+                                                    style={{
+                                                        width: 17,
+                                                        height: 17,
+                                                        tintColor: dangerRed,
+                                                    }}
+                                                    resizeMode="contain"
+                                                />
                                             </Pressable>
                                         </Animated.View>
                                     ) : null}
@@ -5851,6 +5856,9 @@ const styles = StyleSheet.create({
         paddingTop: 20,
         paddingBottom: 10,
     },
+    drawerChatRowWrap: {
+        position: 'relative',
+    },
     drawerChatItem: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -5866,14 +5874,16 @@ const styles = StyleSheet.create({
         fontWeight: '400',
     },
     chatContextMenu: {
-        marginLeft: 12,
+        position: 'absolute',
+        left: 12,
+        top: '100%',
         marginTop: 4,
-        marginBottom: 8,
         width: 196,
         borderRadius: 18,
         borderWidth: StyleSheet.hairlineWidth,
         overflow: 'hidden',
-        elevation: 6,
+        elevation: 12,
+        zIndex: 60,
     },
     chatContextDate: {
         fontSize: 12.5,
@@ -5895,27 +5905,27 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     renameSheetBody: {
-        gap: 16,
-        paddingBottom: 6,
+        gap: 12,
+        paddingBottom: 16,
     },
     renameInputWrap: {
         flexDirection: 'row',
         alignItems: 'center',
         borderRadius: 999,
         paddingHorizontal: 18,
-        minHeight: 50,
+        minHeight: 46,
     },
     renameInput: {
         flex: 1,
-        fontSize: 16,
-        paddingVertical: 10,
+        fontSize: 15.5,
+        paddingVertical: 8,
     },
     renameClearBtn: {
         padding: 4,
     },
     renameSubmitBtn: {
         borderRadius: 999,
-        minHeight: 50,
+        minHeight: 46,
         alignItems: 'center',
         justifyContent: 'center',
     },
