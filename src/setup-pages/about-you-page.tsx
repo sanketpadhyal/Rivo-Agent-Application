@@ -15,6 +15,15 @@ import UniversalButton from '../universalbutton';
 import SetupShell, { type SetupPageProps } from './setup-shell';
 import { saveAboutYouDetails } from './user-profile';
 
+const MAX_NAME_LENGTH = 24;
+const MAX_INTERESTS = 4;
+
+function sanitizeName(value: string): string {
+  return value
+    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF\uFE0E\uFE0F\u200D]/g, '')
+    .slice(0, MAX_NAME_LENGTH);
+}
+
 const INTEREST_OPTIONS: readonly {
   label: string;
   icon?: ImageSourcePropType;
@@ -40,11 +49,13 @@ type InterestOption = (typeof INTEREST_OPTIONS)[number];
 function InterestChip({
   topic,
   selected,
+  disabled,
   isDark,
   onPress,
 }: {
   topic: InterestOption;
   selected: boolean;
+  disabled: boolean;
   isDark: boolean;
   onPress: () => void;
 }) {
@@ -90,13 +101,14 @@ function InterestChip({
   });
 
   return (
-    <Animated.View style={{ transform: [{ scale: popAnim }] }}>
+    <Animated.View style={{ transform: [{ scale: popAnim }], opacity: disabled ? 0.45 : 1 }}>
       <UniversalButton
         onPress={onPress}
+        disabled={disabled}
         pressedScale={0.93}
         pressedOpacity={0.85}
         accessibilityRole="button"
-        accessibilityState={{ selected }}
+        accessibilityState={{ selected, disabled }}
       >
         <Animated.View style={[styles.chip, { backgroundColor: bgColor }]}>
           {topic.icon ? (
@@ -137,13 +149,25 @@ function InterestChip({
 
 export default function AboutYouPage(props: SetupPageProps) {
   const isDark = useColorScheme() === 'dark';
-  const [name, setName] = useState(props.profile.name || '');
-  const [interests, setInterests] = useState<string[]>(props.profile.interests || []);
+  const [name, setName] = useState(() => sanitizeName(props.profile.name || ''));
+  const [interests, setInterests] = useState<string[]>(() =>
+    (props.profile.interests || []).slice(0, MAX_INTERESTS),
+  );
+
+  const handleNameChange = (text: string) => {
+    setName(sanitizeName(text));
+  };
 
   const toggleInterest = (topic: string) => {
-    setInterests((prev) =>
-      prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic],
-    );
+    setInterests((prev) => {
+      if (prev.includes(topic)) {
+        return prev.filter((t) => t !== topic);
+      }
+      if (prev.length >= MAX_INTERESTS) {
+        return prev;
+      }
+      return [...prev, topic];
+    });
   };
 
   const handleFinish = async () => {
@@ -175,37 +199,53 @@ export default function AboutYouPage(props: SetupPageProps) {
     >
       <View style={styles.sections}>
         <View style={styles.section}>
-          <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
-            What should Rivo call you?
-          </Text>
+          <View style={styles.labelRow}>
+            <Text style={[styles.fieldLabel, isDark && styles.mutedDark]}>
+              What should Rivo call you?
+            </Text>
+            <Text style={[styles.counterText, isDark && styles.mutedDark]}>
+              {name.length}/{MAX_NAME_LENGTH}
+            </Text>
+          </View>
           <TextInput
             value={name}
-            onChangeText={setName}
+            onChangeText={handleNameChange}
             placeholder="Your name"
             placeholderTextColor={isDark ? '#64748B' : '#9CA3AF'}
             selectionColor={isDark ? '#0A84FF' : '#007AFF'}
             returnKeyType="done"
+            maxLength={MAX_NAME_LENGTH}
             style={[styles.inputBox, styles.nameInput, isDark && styles.inputBoxDark, isDark && styles.textDark]}
           />
         </View>
 
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, isDark && styles.textDark]}>
-            Your Interests
-          </Text>
+          <View style={styles.labelRow}>
+            <Text style={[styles.sectionTitle, isDark && styles.textDark]}>
+              Your Interests
+            </Text>
+            <Text style={[styles.counterText, isDark && styles.mutedDark]}>
+              {interests.length}/{MAX_INTERESTS}
+            </Text>
+          </View>
           <Text style={[styles.sectionHint, isDark && styles.mutedDark]}>
-            Pick topics you ask about most
+            Pick up to 4 topics you ask about most
           </Text>
           <View style={styles.chipsWrap}>
-            {INTEREST_OPTIONS.map((topic) => (
-              <InterestChip
-                key={topic.label}
-                topic={topic}
-                selected={interests.includes(topic.label)}
-                isDark={isDark}
-                onPress={() => toggleInterest(topic.label)}
-              />
-            ))}
+            {INTEREST_OPTIONS.map((topic) => {
+              const selected = interests.includes(topic.label);
+              const limitReached = interests.length >= MAX_INTERESTS && !selected;
+              return (
+                <InterestChip
+                  key={topic.label}
+                  topic={topic}
+                  selected={selected}
+                  disabled={limitReached}
+                  isDark={isDark}
+                  onPress={() => toggleInterest(topic.label)}
+                />
+              );
+            })}
           </View>
         </View>
       </View>
@@ -220,11 +260,21 @@ const styles = StyleSheet.create({
   section: {
     gap: 2,
   },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
   fieldLabel: {
     fontSize: 13.5,
     fontWeight: '600',
     color: '#6E6E73',
-    marginBottom: 8,
+  },
+  counterText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#8E8E93',
   },
   inputBox: {
     backgroundColor: '#F2F2F7',
