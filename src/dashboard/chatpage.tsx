@@ -4200,8 +4200,10 @@ const styles = StyleSheet.create({
     },
     messageList: {
         flex: 1,
+        marginHorizontal: -16,
     },
     messageListContent: {
+        paddingHorizontal: 16,
         paddingTop: 22,
         paddingBottom: 220,
         gap: 14,
@@ -4261,7 +4263,7 @@ const styles = StyleSheet.create({
     assistantLogoThinking: {
         width: 40,
         height: 40,
-        marginLeft: -8,
+        marginLeft: -7,
     },
     shimmerText: {
         fontSize: 14,
