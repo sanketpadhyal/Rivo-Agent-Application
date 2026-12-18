@@ -5087,48 +5087,6 @@ export default function ChatPage({
                         style={styles.drawerNavItem}
                     >
                         <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
-                            <Path
-                                d="M7.2 3.8l3.1 3.1-3.1 3.1-3.1-3.1zM16.8 4l3.1 5.6h-6.2z"
-                                fill="none"
-                                stroke={textPrimary}
-                                strokeWidth={1.8}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                            <Circle
-                                cx={7.2}
-                                cy={16.8}
-                                r={3}
-                                fill="none"
-                                stroke={textPrimary}
-                                strokeWidth={1.8}
-                            />
-                            <Rect
-                                x={13.8}
-                                y={13.8}
-                                width={5.8}
-                                height={5.8}
-                                rx={1.3}
-                                fill="none"
-                                stroke={textPrimary}
-                                strokeWidth={1.8}
-                            />
-                        </Svg>
-                        <Text style={[styles.drawerNavText, { color: textPrimary }]}>
-                            Artifacts
-                        </Text>
-                    </Pressable>
-
-                    <Pressable
-                        onPress={() => animateDrawer(false)}
-                        android_ripple={{
-                            color: isDark
-                                ? 'rgba(255, 255, 255, 0.07)'
-                                : 'rgba(15, 23, 42, 0.05)',
-                        }}
-                        style={styles.drawerNavItem}
-                    >
-                        <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
                             <Rect
                                 x={3.5}
                                 y={4.5}
