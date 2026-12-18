@@ -13,9 +13,14 @@ export const SETUP_PAGE_KEYS = [
 
 export type SetupPageKey = (typeof SETUP_PAGE_KEYS)[number];
 
+export type ReplyStyle = 'balanced' | 'concise' | 'detailed';
+
 export interface LocalUserProfile {
   name: string;
   'profile-photo': string;
+  interests?: string[];
+  about?: string;
+  replyStyle?: ReplyStyle;
   'what-is-page': string;
   'permission-page': string;
   'chat-model-page': string;
@@ -31,6 +36,9 @@ export function createEmptyProfile(): LocalUserProfile {
   return {
     name: '',
     'profile-photo': '',
+    interests: [],
+    about: '',
+    replyStyle: 'balanced',
     'what-is-page': '',
     'permission-page': '',
     'chat-model-page': '',
@@ -84,6 +92,38 @@ export async function markSetupPageDone(
 
 export function getNextPendingSetupIndex(profile: LocalUserProfile): number {
   return SETUP_PAGE_KEYS.findIndex((key) => !profile[key]);
+}
+
+export async function saveAboutYouDetails(details: {
+  name: string;
+  interests: string[];
+  about: string;
+  replyStyle: ReplyStyle;
+}): Promise<LocalUserProfile> {
+  const existing = await loadUserProfile();
+  const next: LocalUserProfile = {
+    ...existing,
+    name: details.name.trim() || existing.name,
+    interests: details.interests,
+    about: details.about.trim(),
+    replyStyle: details.replyStyle,
+  };
+  return saveUserProfile(next);
+}
+
+export function buildChatContextPrompt(profile: LocalUserProfile): string {
+  const parts: string[] = [];
+  if (profile.name) parts.push(`User's name: ${profile.name}.`);
+  if (profile.interests && profile.interests.length > 0) {
+    parts.push(`Interests: ${profile.interests.join(', ')}.`);
+  }
+  if (profile.about) parts.push(`About user: ${profile.about}.`);
+  if (profile.replyStyle === 'concise') {
+    parts.push('Prefer short, direct answers.');
+  } else if (profile.replyStyle === 'detailed') {
+    parts.push('Prefer thorough, step-by-step explanations.');
+  }
+  return parts.join(' ');
 }
 
 export async function clearUserProfile(): Promise<void> {
