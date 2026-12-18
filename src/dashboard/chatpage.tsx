@@ -118,7 +118,6 @@ interface ChatMessage {
 
 const RIVO_LOGO = require('../assets/rivo.png');
 const RIVO_THINKING_LOGO = require('../assets/rivo_thinking_split.gif');
-const ICON_MENU = require('../assets/icon_menu.png');
 
 function formatTime12h(timestamp: number): string {
     const d = new Date(timestamp);
@@ -4361,15 +4360,14 @@ export default function ChatPage({
                                     { backgroundColor: headerSurface },
                                 ]}
                             >
-                                <Image
-                                    source={ICON_MENU}
-                                    style={{
-                                        width: 20,
-                                        height: 20,
-                                        tintColor: textPrimary,
-                                    }}
-                                    resizeMode="contain"
-                                />
+                                <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M4.5 9h15M4.5 15h15"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.85}
+                                        strokeLinecap="round"
+                                    />
+                                </Svg>
                             </TactilePillButton>
                         </View>
 
