@@ -281,7 +281,7 @@ export default function ChatPage({
     const actionBorder = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.12)';
     const textPrimary = isDark ? '#FFFFFF' : '#000000';
     const mutedColor = isDark ? '#8E9299' : '#71767B';
-    const accentBlue = '#007AFF';
+    const accentBlue = '#0068E8';
 
     return (
         <View
@@ -436,11 +436,11 @@ export default function ChatPage({
                             radius={19}
                             style={[styles.circleAction, { borderColor: actionBorder }]}
                         >
-                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                            <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
                                 <Path
                                     d="M12 5v14M5 12h14"
                                     stroke={textPrimary}
-                                    strokeWidth={2}
+                                    strokeWidth={1.75}
                                     strokeLinecap="round"
                                 />
                             </Svg>
@@ -469,22 +469,22 @@ export default function ChatPage({
                                 radius={19}
                                 style={[styles.circleAction, { borderColor: actionBorder }]}
                             >
-                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
                                     <Rect
                                         x={9}
-                                        y={3}
+                                        y={2.5}
                                         width={6}
-                                        height={11}
+                                        height={11.5}
                                         rx={3}
                                         fill="none"
                                         stroke={textPrimary}
-                                        strokeWidth={1.9}
+                                        strokeWidth={1.75}
                                     />
                                     <Path
-                                        d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"
+                                        d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"
                                         fill="none"
                                         stroke={textPrimary}
-                                        strokeWidth={1.9}
+                                        strokeWidth={1.75}
                                         strokeLinecap="round"
                                     />
                                 </Svg>
@@ -510,11 +510,11 @@ export default function ChatPage({
                                         />
                                     </Svg>
                                 ) : (
-                                    <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                    <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
                                         <Path
-                                            d="M5 10v4M9.5 6.5v11M14.5 4.5v15M19 9v6"
+                                            d="M5 10v4M9.5 6v12M14.5 4v16M19 8.5v7"
                                             stroke="#FFFFFF"
-                                            strokeWidth={2.2}
+                                            strokeWidth={2.1}
                                             strokeLinecap="round"
                                         />
                                     </Svg>
@@ -778,8 +778,8 @@ const styles = StyleSheet.create({
   composerCard: {
     borderRadius: 26,
     paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 12,
+    paddingTop: 12,
+    paddingBottom: 11,
   },
   composerShadow: {
     shadowColor: '#000000',
@@ -789,9 +789,9 @@ const styles = StyleSheet.create({
     elevation: 1.5,
   },
   composerInput: {
-    fontSize: 16,
+    fontSize: 16.5,
     lineHeight: 22,
-    minHeight: 34,
+    minHeight: 28,
     maxHeight: 112,
     paddingVertical: 0,
     paddingHorizontal: 2,
@@ -803,12 +803,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
+    marginTop: 8,
   },
   composerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
   circleAction: {
     width: 38,
@@ -820,8 +820,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   modePillText: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: 14.5,
+    fontWeight: '400',
     letterSpacing: -0.1,
   },
   primaryAction: {
