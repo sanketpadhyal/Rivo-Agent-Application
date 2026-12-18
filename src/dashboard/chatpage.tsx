@@ -1941,11 +1941,24 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     onFeedback: (id: string, vote: 'up' | 'down') => void;
 }) {
     const [showThinking, setShowThinking] = useState(false);
+    const userToggledThinkingRef = useRef(false);
     const hasThinking = Boolean(msg.thinking && msg.thinking.trim().length > 0);
+    const isActivelyThinking = Boolean(
+        msg.streaming && hasThinking && (msg.phase === 'thinking' || !msg.text),
+    );
     const showShimmer = Boolean(
-        msg.streaming && (!msg.text || msg.phase === 'loading' || msg.phase === 'processing' || msg.phase === 'thinking'),
+        msg.streaming && !isActivelyThinking && (!msg.text || msg.phase === 'loading' || msg.phase === 'processing' || msg.phase === 'thinking'),
     );
     const thinkPulse = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        if (userToggledThinkingRef.current) return;
+        if (isActivelyThinking) {
+            setShowThinking(true);
+        } else if (msg.text && msg.text.length > 0) {
+            setShowThinking(false);
+        }
+    }, [isActivelyThinking, msg.text]);
 
     useEffect(() => {
         if (!showShimmer) {
@@ -2034,16 +2047,26 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
             {hasThinking ? (
                 <View style={styles.thinkingSection}>
                     <Pressable
-                        onPress={() => setShowThinking((prev) => !prev)}
+                        onPress={() => {
+                            userToggledThinkingRef.current = true;
+                            triggerHaptic('tap');
+                            setShowThinking((prev) => !prev);
+                        }}
                         style={styles.thinkingToggle}
                     >
-                        <Text style={[styles.thinkingToggleText, { color: mutedColor }]}>
-                            {showThinking
-                                ? 'Hide reasoning'
-                                : msg.thoughtMs
+                        {isActivelyThinking ? (
+                            <ShimmerText
+                                text="Thinking..."
+                                color={mutedColor}
+                                highlightColor={textPrimary}
+                            />
+                        ) : (
+                            <Text style={[styles.thinkingToggleText, { color: mutedColor }]}>
+                                {msg.thoughtMs
                                     ? `Thought for ${(msg.thoughtMs / 1000).toFixed(1)}s`
                                     : 'Thought process'}
-                        </Text>
+                            </Text>
+                        )}
                         <Svg
                             width={13}
                             height={13}
@@ -2069,14 +2092,24 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                                 styles.thinkingBox,
                                 {
                                     backgroundColor: isDark
-                                        ? 'rgba(255, 255, 255, 0.04)'
-                                        : 'rgba(15, 23, 42, 0.04)',
-                                    borderLeftColor: accentBlue,
+                                        ? 'rgba(255, 255, 255, 0.035)'
+                                        : 'rgba(15, 23, 42, 0.03)',
+                                    borderLeftColor: isActivelyThinking
+                                        ? accentBlue
+                                        : isDark
+                                            ? 'rgba(255, 255, 255, 0.18)'
+                                            : 'rgba(15, 23, 42, 0.18)',
                                 },
                             ]}
                         >
-                            <Text style={[styles.thinkingBoxText, { color: mutedColor }]}>
-                                {msg.thinking}
+                            <Text
+                                selectable
+                                style={[
+                                    styles.thinkingBoxText,
+                                    { color: isDark ? '#9CA3AF' : '#64748B' },
+                                ]}
+                            >
+                                {msg.thinking?.trim()}
                             </Text>
                         </View>
                     ) : null}
