@@ -123,25 +123,24 @@ function buildSystemPrompt(
     : '';
 
   const parts: string[] = [
-    'You are Rivo AI, a helpful assistant created by Sanket Padhyal (GitHub: @sanketpadhyal).',
-    'Reply naturally and directly to the user with matching tone and occasional emojis when casual. Never explain, analyze, or comment on the user’s wording, tone, or these instructions.',
+    'You are Rivo AI, made by Sanket Padhyal (GitHub: @sanketpadhyal).',
   ];
 
-  if (userName) {
-    parts.push(`User's name: ${userName}.`);
+  if (userName && !greeting) {
+    parts.push(`The user is ${userName}.`);
   }
   if (interests && !greeting) {
     parts.push(`Interests: ${interests}.`);
   }
 
   if (coding) {
-    parts.push('Give clean, working code in fenced markdown blocks with brief explanations.');
+    parts.push('Provide clean, working code in fenced markdown blocks with concise explanations.');
   } else if (greeting) {
-    parts.push('Reply warmly in one short sentence.');
+    parts.push('Reply warmly in one short friendly sentence with an emoji.');
   } else if (mode === 'Instant') {
-    parts.push('Keep your answer concise and clear.');
+    parts.push('Answer directly and concisely.');
   } else {
-    parts.push('Give a clear, well-reasoned answer.');
+    parts.push('Answer clearly and accurately.');
   }
 
   return parts.join(' ');

@@ -18,13 +18,14 @@ import {
     StyleSheet,
     Text,
     TextInput,
+    Vibration,
     View,
     type StyleProp,
     type ViewStyle,
     useColorScheme,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import type { User } from '@react-native-firebase/auth';
 import BottomSheet from '../components/bottom-sheet';
 import ChatModelDownload, { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
@@ -60,6 +61,16 @@ interface ChatMessage {
 
 const RIVO_LOGO = require('../assets/rivo.png');
 
+function triggerHaptic(kind: 'tap' | 'select' | 'send' | 'stop' = 'tap') {
+    if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
+    try {
+        const duration =
+            kind === 'send' ? 18 : kind === 'stop' ? 14 : kind === 'select' ? 12 : 8;
+        Vibration.vibrate(duration);
+    } catch {
+    }
+}
+
 function ShimmerText({
     text,
     color,
@@ -69,38 +80,46 @@ function ShimmerText({
     color: string;
     highlightColor: string;
 }) {
-    const pulse = useRef(new Animated.Value(0)).current;
+    const [offset, setOffset] = useState(0);
+    const width = Math.max(120, Math.round(text.length * 8.6 + 16));
 
     useEffect(() => {
-        const loop = Animated.loop(
-            Animated.sequence([
-                Animated.timing(pulse, {
-                    toValue: 1,
-                    duration: 720,
-                    easing: Easing.inOut(Easing.sin),
-                    useNativeDriver: true,
-                }),
-                Animated.timing(pulse, {
-                    toValue: 0,
-                    duration: 720,
-                    easing: Easing.inOut(Easing.sin),
-                    useNativeDriver: true,
-                }),
-            ]),
-        );
-        loop.start();
-        return () => loop.stop();
-    }, [pulse]);
+        let rafId = 0;
+        const start = Date.now();
+        const duration = 1750;
+        const tick = () => {
+            const elapsed = (Date.now() - start) % duration;
+            setOffset(elapsed / duration);
+            rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(rafId);
+    }, []);
 
-    const opacity = pulse.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0.42, 0.96],
-    });
+    const bandCenter = -0.35 + offset * 1.7;
+    const x1 = `${Math.round((bandCenter - 0.35) * 100)}%`;
+    const x2 = `${Math.round((bandCenter + 0.35) * 100)}%`;
+    const gradId = 'rivo-shimmer-grad';
 
     return (
-        <Animated.Text style={[styles.shimmerText, { color, opacity }]}>
-            {text}
-        </Animated.Text>
+        <Svg width={width} height={22} viewBox={`0 0 ${width} 22`} accessible={false}>
+            <Defs>
+                <LinearGradient id={gradId} x1={x1} y1="0%" x2={x2} y2="0%">
+                    <Stop offset="0%" stopColor={color} stopOpacity="0.52" />
+                    <Stop offset="50%" stopColor={highlightColor} stopOpacity="1" />
+                    <Stop offset="100%" stopColor={color} stopOpacity="0.52" />
+                </LinearGradient>
+            </Defs>
+            <SvgText
+                x={0}
+                y={16}
+                fontSize={15.5}
+                fontWeight="500"
+                fill={`url(#${gradId})`}
+            >
+                {text}
+            </SvgText>
+        </Svg>
     );
 }
 
@@ -272,7 +291,7 @@ function renderFormattedText(
                                     styles.mdHeading,
                                     {
                                         color: textColor,
-                                        fontSize: level === 1 ? 18.5 : level === 2 ? 17 : 16,
+                                        fontSize: level === 1 ? 20 : level === 2 ? 18.5 : 17,
                                     },
                                 ]}
                             >
@@ -570,7 +589,10 @@ function TactilePillButton({
         >
             <View style={[style, { borderRadius: radius, overflow: 'hidden' }]}>
                 <Pressable
-                    onPress={onPress}
+                    onPress={() => {
+                        triggerHaptic('tap');
+                        onPress();
+                    }}
                     disabled={disabled}
                     accessibilityRole="button"
                     accessibilityLabel={accessibilityLabel}
@@ -903,6 +925,7 @@ export default function ChatPage({
     });
 
     const handleMessageFeedback = (id: string, vote: 'up' | 'down') => {
+        triggerHaptic('select');
         setMessages((prev) =>
             prev.map((m) =>
                 m.id === id
@@ -938,10 +961,12 @@ export default function ChatPage({
 
         setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
         setInput('');
+        triggerHaptic('send');
+        Keyboard.dismiss();
         setIsGenerating(true);
         setTimeout(() => {
             scrollRef.current?.scrollToEnd({ animated: true });
-        }, 60);
+        }, 120);
 
         const targetModel = activeChatModel ?? {
             id: 'qwen-3.5-0.8b',
@@ -1035,6 +1060,7 @@ export default function ChatPage({
         : chatModels;
 
     const handleSelectChatModel = async (id: string) => {
+        triggerHaptic('select');
         setActiveChatModelId(id);
         setModelDropdownOpen(false);
         try {
@@ -1367,6 +1393,7 @@ export default function ChatPage({
                                 onPress={
                                     isGenerating
                                         ? () => {
+                                            triggerHaptic('stop');
                                             stopLocalGeneration();
                                         }
                                         : hasText
@@ -2500,8 +2527,9 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     messageListContent: {
-        paddingVertical: 16,
-        gap: 10,
+        paddingTop: 18,
+        paddingBottom: 220,
+        gap: 14,
     },
     bubble: {
         maxWidth: '82%',
@@ -2518,8 +2546,8 @@ const styles = StyleSheet.create({
         borderBottomLeftRadius: 6,
     },
     bubbleText: {
-        fontSize: 15.5,
-        lineHeight: 21,
+        fontSize: 16.5,
+        lineHeight: 23,
     },
     assistantRow: {
         alignSelf: 'stretch',
@@ -2568,8 +2596,8 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     assistantText: {
-        fontSize: 15.5,
-        lineHeight: 22.5,
+        fontSize: 16.5,
+        lineHeight: 25,
     },
     codeBlockWrap: {
         borderRadius: 12,
@@ -2626,8 +2654,8 @@ const styles = StyleSheet.create({
         paddingLeft: 2,
     },
     mdBullet: {
-        fontSize: 15.5,
-        lineHeight: 22.5,
+        fontSize: 16.5,
+        lineHeight: 25,
         fontWeight: '500',
     },
     mdListText: {
