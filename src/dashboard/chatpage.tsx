@@ -1669,9 +1669,11 @@ function TactilePillButton({
                         style={[
                             StyleSheet.absoluteFill,
                             {
-                                backgroundColor: isDark
-                                    ? 'rgba(255, 255, 255, 0.07)'
-                                    : 'rgba(15, 23, 42, 0.05)',
+                                backgroundColor: Platform.OS === 'android'
+                                    ? 'transparent'
+                                    : isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
                                 opacity: pressOverlay,
                             },
                         ]}
@@ -4132,11 +4134,8 @@ const styles = StyleSheet.create({
     },
     headerShadowWrap: {
         borderRadius: 22,
-        shadowColor: '#000000',
-        shadowOpacity: 0.04,
-        shadowRadius: 6,
-        shadowOffset: { width: 0, height: 1 },
-        elevation: 1.5,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: 'rgba(15, 23, 42, 0.08)',
     },
     menuBtn: {
         width: 44,
