@@ -496,7 +496,10 @@ export async function generateLocalReply(params: {
       if (loopAt !== -1) {
         if (!loopDetected) {
           loopDetected = true;
-          ctx.stopCompletion().catch(() => {});
+          try {
+            Promise.resolve(ctx.stopCompletion()).catch(() => {});
+          } catch {
+          }
         }
         return candidate.slice(0, loopAt).trimEnd();
       }
