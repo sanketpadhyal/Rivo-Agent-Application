@@ -36,6 +36,13 @@ import type { LocalUserProfile } from '../setup-pages/user-profile';
 import VoiceModelDownload from '../setup-pages/voicemodelpage/voicemodel-download';
 import UniversalLoader from '../universal-loader';
 import {
+    cacheMediaAttachments,
+    getToolLabelForAttachments,
+    loadRecentMedia,
+    MediaLibrarySheet,
+    type MediaAttachment,
+} from './media-library-sheet';
+import {
     compactChatHistory,
     generateChatTitle,
     generateLocalReply,
@@ -66,6 +73,8 @@ interface ChatMessage {
     finishedAt?: number;
     isCompactBanner?: boolean;
     feedback?: 'up' | 'down';
+    attachments?: MediaAttachment[];
+    toolUsed?: { name: string; kind: 'image' | 'pdf' | 'file' };
 }
 
 const RIVO_LOGO = require('../assets/rivo.png');
@@ -1902,6 +1911,34 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                         highlightColor={textPrimary}
                     />
                 ) : null}
+                {!msg.streaming && msg.toolUsed ? (
+                    <View
+                        style={[
+                            styles.toolUsedPill,
+                            {
+                                backgroundColor: isDark
+                                    ? 'rgba(0, 136, 255, 0.14)'
+                                    : 'rgba(0, 136, 255, 0.1)',
+                            },
+                        ]}
+                    >
+                        <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
+                            <Path
+                                d={
+                                    msg.toolUsed.kind === 'image'
+                                        ? 'M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21'
+                                        : 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6'
+                                }
+                                fill="none"
+                                stroke="#0088FF"
+                                strokeWidth={2}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </Svg>
+                        <Text style={styles.toolUsedText}>{msg.toolUsed.name}</Text>
+                    </View>
+                ) : null}
             </View>
 
             {hasThinking ? (
@@ -2251,6 +2288,9 @@ export default function ChatPage({
     const [activeChatModelId, setActiveChatModelId] = useState<string | null>(null);
     const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
     const [modelSearch, setModelSearch] = useState('');
+    const [mediaSheetOpen, setMediaSheetOpen] = useState(false);
+    const [recentMedia, setRecentMedia] = useState<MediaAttachment[]>([]);
+    const [pendingAttachments, setPendingAttachments] = useState<MediaAttachment[]>([]);
 
     const containerRef = useRef<View>(null);
     const scrollRef = useRef<ScrollView>(null);
@@ -2603,13 +2643,18 @@ export default function ChatPage({
 
     const handleSend = async () => {
         const trimmed = input.trim();
-        if (!trimmed || isGenerating) return;
+        const sentAttachments = pendingAttachments;
+        if ((!trimmed && sentAttachments.length === 0) || isGenerating) return;
+        const toolMeta = sentAttachments.length > 0
+            ? getToolLabelForAttachments(sentAttachments)
+            : null;
         const now = Date.now();
         const userMsg: ChatMessage = {
             id: `${now}-u`,
             role: 'user',
-            text: trimmed,
+            text: trimmed || (sentAttachments.length === 1 ? `Attached ${sentAttachments[0].name}` : `Attached ${sentAttachments.length} files`),
             finishedAt: now,
+            attachments: sentAttachments.length > 0 ? sentAttachments : undefined,
         };
         const assistantId = `${now}-a`;
         const assistantPlaceholder: ChatMessage = {
@@ -2618,13 +2663,27 @@ export default function ChatPage({
             text: '',
             thinking: '',
             phase: 'processing',
-            statusText: mode === 'Thinking' ? 'Analyzing prompt...' : 'Reading prompt...',
+            statusText: toolMeta
+                ? toolMeta.loadingText
+                : mode === 'Thinking'
+                    ? 'Analyzing prompt...'
+                    : 'Reading prompt...',
             streaming: true,
+            toolUsed: toolMeta ? { name: toolMeta.toolName, kind: toolMeta.kind } : undefined,
         };
-        const nextHistory = [...messages, userMsg].map((m) => ({
+        const attachmentNote = sentAttachments.length > 0
+            ? `\n[Tool ${toolMeta?.toolName} loaded with attached files: ${sentAttachments.map((a) => `${a.name} (${a.kind})`).join(', ')}. Answer based on the user's request without inventing unseen pixel details.]`
+            : '';
+        const nextHistory = [...messages, userMsg].map((m, idx, arr) => ({
             role: m.role,
-            text: m.text,
+            text: idx === arr.length - 1 ? `${m.text}${attachmentNote}` : m.text,
         }));
+
+        if (sentAttachments.length > 0) {
+            cacheMediaAttachments(sentAttachments)
+                .then((updated) => setRecentMedia(updated))
+                .catch(() => { });
+        }
 
         lastSentUserMsgIdRef.current = userMsg.id;
         latestUserBubbleLayoutRef.current = null;
@@ -2636,6 +2695,7 @@ export default function ChatPage({
         scrollBtnAnim.setValue(0);
         setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
         setInput('');
+        setPendingAttachments([]);
         setLastReplyHeight(0);
         triggerHaptic('send');
         Keyboard.dismiss();
@@ -2924,6 +2984,11 @@ export default function ChatPage({
                 if (Array.isArray(parsed)) {
                     setSavedChats(parsed);
                 }
+            })
+            .catch(() => { });
+        loadRecentMedia()
+            .then((items) => {
+                if (mounted) setRecentMedia(items);
             })
             .catch(() => { });
         return () => {
@@ -3298,6 +3363,47 @@ export default function ChatPage({
                                             }
                                         }}
                                     >
+                                        {msg.attachments && msg.attachments.length > 0 ? (
+                                            <ScrollView
+                                                horizontal
+                                                showsHorizontalScrollIndicator={false}
+                                                contentContainerStyle={styles.userAttachRow}
+                                            >
+                                                {msg.attachments.map((att) => (
+                                                    <View
+                                                        key={att.id}
+                                                        style={[
+                                                            styles.userAttachChip,
+                                                            { backgroundColor: isDark ? '#2A2B2E' : '#F2F3F5' },
+                                                        ]}
+                                                    >
+                                                        {att.kind === 'image' && att.uri ? (
+                                                            <Image
+                                                                source={{ uri: att.uri }}
+                                                                style={styles.userAttachImg}
+                                                                resizeMode="cover"
+                                                            />
+                                                        ) : (
+                                                            <View style={styles.userAttachFileInner}>
+                                                                <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                                                    <Path
+                                                                        d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                                                                        fill={att.kind === 'pdf' ? '#EF4444' : '#3B82F6'}
+                                                                    />
+                                                                    <Path d="M14 2v6h6" fill="rgba(255,255,255,0.35)" />
+                                                                </Svg>
+                                                                <Text
+                                                                    numberOfLines={2}
+                                                                    style={[styles.userAttachFileName, { color: textPrimary }]}
+                                                                >
+                                                                    {att.name}
+                                                                </Text>
+                                                            </View>
+                                                        )}
+                                                    </View>
+                                                ))}
+                                            </ScrollView>
+                                        ) : null}
                                         <View
                                             style={[
                                                 styles.bubble,
@@ -3496,6 +3602,87 @@ export default function ChatPage({
                             !isDark && styles.composerShadow,
                         ]}
                     >
+                        {pendingAttachments.length > 0 ? (
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                contentContainerStyle={styles.composerAttachStrip}
+                            >
+                                {pendingAttachments.map((att) => (
+                                    <View
+                                        key={att.id}
+                                        style={[
+                                            styles.composerAttachTile,
+                                            { backgroundColor: isDark ? '#2F3136' : '#F1F2F4' },
+                                        ]}
+                                    >
+                                        {att.kind === 'image' && att.uri ? (
+                                            <Image
+                                                source={{ uri: att.uri }}
+                                                style={styles.composerAttachImg}
+                                                resizeMode="cover"
+                                            />
+                                        ) : (
+                                            <View style={styles.composerAttachFileInner}>
+                                                <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                                    <Path
+                                                        d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                                                        fill={att.kind === 'pdf' ? '#EF4444' : '#3B82F6'}
+                                                    />
+                                                    <Path d="M14 2v6h6" fill="rgba(255,255,255,0.35)" />
+                                                </Svg>
+                                                <Text
+                                                    numberOfLines={2}
+                                                    style={[styles.composerAttachFileName, { color: textPrimary }]}
+                                                >
+                                                    {att.name}
+                                                </Text>
+                                            </View>
+                                        )}
+                                        <Pressable
+                                            onPress={() => {
+                                                triggerHaptic('tap');
+                                                setPendingAttachments((prev) =>
+                                                    prev.filter((p) => p.id !== att.id),
+                                                );
+                                            }}
+                                            hitSlop={6}
+                                            style={styles.composerAttachRemove}
+                                        >
+                                            <Svg width={11} height={11} viewBox="0 0 24 24" accessible={false}>
+                                                <Path
+                                                    d="M18 6L6 18M6 6l12 12"
+                                                    stroke="#FFFFFF"
+                                                    strokeWidth={2.8}
+                                                    strokeLinecap="round"
+                                                />
+                                            </Svg>
+                                        </Pressable>
+                                    </View>
+                                ))}
+                                <Pressable
+                                    onPress={() => {
+                                        Keyboard.dismiss();
+                                        setMediaSheetOpen(true);
+                                    }}
+                                    style={[
+                                        styles.composerAttachAddTile,
+                                        { backgroundColor: isDark ? '#2F3136' : '#F1F2F4' },
+                                    ]}
+                                >
+                                    <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
+                                        <Path
+                                            d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7M16 5h6M19 2v6M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21"
+                                            fill="none"
+                                            stroke={mutedColor}
+                                            strokeWidth={1.7}
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </Svg>
+                                </Pressable>
+                            </ScrollView>
+                        ) : null}
                         <Pressable
                             onPress={() => inputRef.current?.focus()}
                             style={styles.inputTapArea}
@@ -3515,7 +3702,10 @@ export default function ChatPage({
 
                         <View style={styles.composerActions}>
                             <TactilePillButton
-                                onPress={() => { }}
+                                onPress={() => {
+                                    Keyboard.dismiss();
+                                    setMediaSheetOpen(true);
+                                }}
                                 accessibilityLabel="Attach"
                                 isDark={isDark}
                                 radius={19}
@@ -4485,6 +4675,20 @@ export default function ChatPage({
                     ]}
                 />
             ) : null}
+            <MediaLibrarySheet
+                visible={mediaSheetOpen}
+                isDark={isDark}
+                recentMedia={recentMedia}
+                initialSelectedIds={pendingAttachments.map((a) => a.id)}
+                onClose={() => setMediaSheetOpen(false)}
+                onConfirm={(items) => {
+                    triggerHaptic('select');
+                    setPendingAttachments(items);
+                    cacheMediaAttachments(items)
+                        .then((updated) => setRecentMedia(updated))
+                        .catch(() => { });
+                }}
+            />
         </View>
     );
 }
@@ -5269,6 +5473,87 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         lineHeight: 19,
         paddingHorizontal: 12,
+    },
+    toolUsedPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        borderRadius: 999,
+        paddingHorizontal: 9,
+        paddingVertical: 3,
+    },
+    toolUsedText: {
+        color: '#0088FF',
+        fontSize: 11.5,
+        fontWeight: '600',
+    },
+    userAttachRow: {
+        gap: 8,
+        paddingBottom: 6,
+        justifyContent: 'flex-end',
+    },
+    userAttachChip: {
+        width: 72,
+        height: 72,
+        borderRadius: 14,
+        overflow: 'hidden',
+    },
+    userAttachImg: {
+        width: '100%',
+        height: '100%',
+    },
+    userAttachFileInner: {
+        flex: 1,
+        padding: 7,
+        justifyContent: 'space-between',
+    },
+    userAttachFileName: {
+        fontSize: 10.5,
+        fontWeight: '500',
+    },
+    composerAttachStrip: {
+        gap: 8,
+        paddingHorizontal: 12,
+        paddingTop: 10,
+        paddingBottom: 4,
+    },
+    composerAttachTile: {
+        width: 74,
+        height: 74,
+        borderRadius: 16,
+        overflow: 'hidden',
+        position: 'relative',
+    },
+    composerAttachImg: {
+        width: '100%',
+        height: '100%',
+    },
+    composerAttachFileInner: {
+        flex: 1,
+        padding: 8,
+        justifyContent: 'space-between',
+    },
+    composerAttachFileName: {
+        fontSize: 10.5,
+        fontWeight: '500',
+    },
+    composerAttachRemove: {
+        position: 'absolute',
+        top: 5,
+        right: 5,
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        backgroundColor: 'rgba(0,0,0,0.62)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    composerAttachAddTile: {
+        width: 74,
+        height: 74,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     compactCard: {
         borderRadius: 12,
