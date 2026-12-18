@@ -594,10 +594,10 @@ const styles = StyleSheet.create({
   headerShadowWrap: {
     borderRadius: 22,
     shadowColor: '#000000',
-    shadowOpacity: 0.09,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1.5,
   },
   menuBtn: {
     width: 44,
@@ -658,10 +658,10 @@ const styles = StyleSheet.create({
   },
   composerShadow: {
     shadowColor: '#000000',
-    shadowOpacity: 0.09,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1.5,
   },
   composerInput: {
     fontSize: 16,
