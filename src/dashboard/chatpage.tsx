@@ -62,11 +62,19 @@ interface ChatMessage {
 
 const RIVO_LOGO = require('../assets/rivo.png');
 
-function triggerHaptic(kind: 'tap' | 'select' | 'send' | 'stop' = 'tap') {
+function triggerHaptic(kind: 'tap' | 'select' | 'send' | 'stop' | 'done' = 'tap') {
     if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
     try {
         const duration =
-            kind === 'send' ? 18 : kind === 'stop' ? 14 : kind === 'select' ? 12 : 8;
+            kind === 'send'
+                ? 22
+                : kind === 'stop'
+                    ? 16
+                    : kind === 'done'
+                        ? 14
+                        : kind === 'select'
+                            ? 12
+                            : 9;
         Vibration.vibrate(duration);
     } catch {
     }
@@ -1553,6 +1561,7 @@ export default function ChatPage({
                 ),
             );
             setIsGenerating(false);
+            triggerHaptic('done');
             const titleHistory = [
                 ...nextHistory,
                 { role: 'assistant' as const, text: finalReplyText },
@@ -1592,6 +1601,7 @@ export default function ChatPage({
             );
         } finally {
             setIsGenerating(false);
+            triggerHaptic('done');
         }
     };
 
@@ -2027,10 +2037,10 @@ export default function ChatPage({
                                 <View
                                     key={msg.id}
                                     style={
-                                        isLastMsg && msg.streaming
+                                        isLastMsg && messages.length >= 2
                                             ? {
                                                 minHeight: Math.round(
-                                                    Dimensions.get('window').height * 0.6,
+                                                    Dimensions.get('window').height * 0.62,
                                                 ),
                                             }
                                             : undefined
