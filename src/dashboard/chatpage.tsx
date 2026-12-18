@@ -1870,9 +1870,11 @@ export default function ChatPage({
                                 style={[
                                     styles.scrollDownBtn,
                                     {
-                                        backgroundColor: isDark ? '#2A2B2E' : '#FFFFFF',
+                                        backgroundColor: isDark
+                                            ? 'rgba(38, 39, 43, 0.82)'
+                                            : 'rgba(245, 246, 248, 0.86)',
                                         borderColor: isDark
-                                            ? 'rgba(255, 255, 255, 0.12)'
+                                            ? 'rgba(255, 255, 255, 0.14)'
                                             : 'rgba(15, 23, 42, 0.1)',
                                     },
                                 ]}
@@ -3377,11 +3379,6 @@ const styles = StyleSheet.create({
         width: 36,
         height: 36,
         borderWidth: 1,
-        shadowColor: '#000000',
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-        shadowOffset: { width: 0, height: 3 },
-        elevation: 4,
     },
     composerCard: {
         borderRadius: 26,
