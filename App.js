@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import AllSetScreen from './src/all-set';
 import AuthScreen from './src/auth/auth';
 import { signOutGoogle, subscribeToAuthState } from './src/auth/google-auth';
 import ChatPage from './src/dashboard/chatpage';
@@ -23,7 +22,6 @@ function RootNavigator() {
   const [splashReady, setSplashReady] = useState(false);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [showAllSet, setShowAllSet] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -39,7 +37,6 @@ function RootNavigator() {
       if (!nextUser) {
         setUser(null);
         setProfile(null);
-        setShowAllSet(false);
         setInitializing(false);
         return;
       }
@@ -64,18 +61,16 @@ function RootNavigator() {
     return <SplashScreen />;
   }
 
-  const mainScreens = ['auth', 'setup', 'allset', 'home'];
+  const mainScreens = ['auth', 'setup', 'home'];
   const activeScreenIndex =
     !user || !profile
       ? 0
       : getNextPendingSetupIndex(profile) !== -1
         ? 1
-        : showAllSet
-          ? 2
-          : 3;
+        : 2;
   const backgroundColor =
     isDark
-      ? activeScreenIndex === 3
+      ? activeScreenIndex === 2
         ? '#0F1012'
         : '#131F22'
       : '#FFFFFF';
@@ -91,18 +86,8 @@ function RootNavigator() {
             <SetupFlow
               profile={profile}
               onComplete={(nextProfile) => {
-                setShowAllSet(true);
                 setProfile(nextProfile);
               }}
-            />
-          );
-        }
-        if (screen === 'allset' && profile) {
-          return (
-            <AllSetScreen
-              profile={profile}
-              isActive={activeScreenIndex === 2}
-              onContinue={() => setShowAllSet(false)}
             />
           );
         }
@@ -111,11 +96,10 @@ function RootNavigator() {
             <ChatPage
               user={user}
               profile={profile}
-              isActive={activeScreenIndex === 3}
+              isActive={activeScreenIndex === 2}
               onSignOut={async () => {
                 await clearUserProfile();
                 await signOutGoogle();
-                setShowAllSet(false);
                 setProfile(null);
               }}
             />
