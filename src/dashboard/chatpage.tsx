@@ -244,7 +244,7 @@ function renderFormattedText(
                         </Text>
                         <Pressable
                             onPress={() => {
-                                Share.share({ message: codeText }).catch(() => {});
+                                Share.share({ message: codeText }).catch(() => { });
                             }}
                             hitSlop={8}
                         >
@@ -486,7 +486,7 @@ function AssistantMessageView({
                     </Pressable>
                     <Pressable
                         onPress={() => {
-                            Share.share({ message: msg.text }).catch(() => {});
+                            Share.share({ message: msg.text }).catch(() => { });
                         }}
                         hitSlop={8}
                         accessibilityLabel="Share or copy response"
@@ -633,6 +633,9 @@ export default function ChatPage({
     const [mode, setMode] = useState<ChatMode>('Instant');
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [isGenerating, setIsGenerating] = useState(false);
+    const [showScrollDown, setShowScrollDown] = useState(false);
+    const scrollBtnAnim = useRef(new Animated.Value(0)).current;
+    const showScrollDownRef = useRef(false);
     const [keyboardOverlap, setKeyboardOverlap] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
     const [drawerSearch, setDrawerSearch] = useState('');
@@ -924,6 +927,34 @@ export default function ChatPage({
         outputRange: [1, 0.84],
     });
 
+    const handleChatScroll = (event: {
+        nativeEvent: {
+            contentOffset: { y: number };
+            contentSize: { height: number };
+            layoutMeasurement: { height: number };
+        };
+    }) => {
+        const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+        const distanceFromBottom =
+            contentSize.height - (contentOffset.y + layoutMeasurement.height);
+        const shouldShow = distanceFromBottom > 110;
+        if (shouldShow !== showScrollDownRef.current) {
+            showScrollDownRef.current = shouldShow;
+            setShowScrollDown(shouldShow);
+            Animated.timing(scrollBtnAnim, {
+                toValue: shouldShow ? 1 : 0,
+                duration: 180,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }).start();
+        }
+    };
+
+    const handleScrollToBottom = () => {
+        triggerHaptic('tap');
+        scrollRef.current?.scrollToEnd({ animated: true });
+    };
+
     const handleMessageFeedback = (id: string, vote: 'up' | 'down') => {
         triggerHaptic('select');
         setMessages((prev) =>
@@ -1127,7 +1158,7 @@ export default function ChatPage({
                     {
                         backgroundColor: bg,
                         paddingTop: insets.top + 10,
-                        paddingBottom: insets.bottom + 14 + keyboardOverlap,
+                        paddingBottom: 0,
                         paddingLeft: insets.left + 16,
                         paddingRight: insets.right + 16,
                         transform: [{ translateX: mainTranslateX }],
@@ -1264,9 +1295,14 @@ export default function ChatPage({
                     <ScrollView
                         ref={scrollRef}
                         style={styles.messageList}
-                        contentContainerStyle={styles.messageListContent}
+                        contentContainerStyle={[
+                            styles.messageListContent,
+                            { paddingBottom: insets.bottom + 148 + keyboardOverlap },
+                        ]}
                         showsVerticalScrollIndicator={false}
                         keyboardShouldPersistTaps="handled"
+                        scrollEventThrottle={32}
+                        onScroll={handleChatScroll}
                     >
                         {messages.map((msg) => {
                             if (msg.role === 'user') {
@@ -1304,28 +1340,117 @@ export default function ChatPage({
                 )}
 
                 <View
+                    pointerEvents="none"
                     style={[
-                        styles.composerCard,
-                        { backgroundColor: composerBg },
-                        !isDark && styles.composerShadow,
+                        styles.composerFadeWrap,
+                        { height: insets.bottom + 132 + keyboardOverlap },
                     ]}
                 >
-                    <Pressable
-                        onPress={() => inputRef.current?.focus()}
-                        style={styles.inputTapArea}
+                    <Svg
+                        width="100%"
+                        height="100%"
+                        preserveAspectRatio="none"
+                        viewBox="0 0 1 1"
+                        accessible={false}
                     >
-                        <TextInput
-                            ref={inputRef}
-                            value={input}
-                            onChangeText={setInput}
-                            placeholder="Ask Rivo AI..."
-                            placeholderTextColor={mutedColor}
-                            selectionColor={accentBlue}
-                            multiline
-                            maxLength={2000}
-                            style={[styles.composerInput, { color: textPrimary }]}
-                        />
-                    </Pressable>
+                        <Defs>
+                            <LinearGradient id="composer-bottom-fade" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <Stop offset="0%" stopColor={bg} stopOpacity="0" />
+                                <Stop offset="48%" stopColor={bg} stopOpacity="0.82" />
+                                <Stop offset="100%" stopColor={bg} stopOpacity="1" />
+                            </LinearGradient>
+                        </Defs>
+                        <Rect x={0} y={0} width={1} height={1} fill="url(#composer-bottom-fade)" />
+                    </Svg>
+                </View>
+
+                <View
+                    pointerEvents="box-none"
+                    style={[
+                        styles.composerFloatWrap,
+                        {
+                            left: insets.left + 16,
+                            right: insets.right + 16,
+                            bottom: insets.bottom + 14 + keyboardOverlap,
+                        },
+                    ]}
+                >
+                    {messages.length > 0 ? (
+                        <Animated.View
+                            pointerEvents={showScrollDown ? 'auto' : 'none'}
+                            style={[
+                                styles.scrollDownWrap,
+                                {
+                                    opacity: scrollBtnAnim,
+                                    transform: [
+                                        {
+                                            scale: scrollBtnAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [0.8, 1],
+                                            }),
+                                        },
+                                        {
+                                            translateY: scrollBtnAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [8, 0],
+                                            }),
+                                        },
+                                    ],
+                                },
+                            ]}
+                        >
+                            <TactilePillButton
+                                onPress={handleScrollToBottom}
+                                accessibilityLabel="Scroll to bottom"
+                                isDark={isDark}
+                                radius={18}
+                                style={[
+                                    styles.scrollDownBtn,
+                                    {
+                                        backgroundColor: isDark ? '#2A2B2E' : '#FFFFFF',
+                                        borderColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.12)'
+                                            : 'rgba(15, 23, 42, 0.1)',
+                                    },
+                                ]}
+                            >
+                                <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M6 9l6 6 6-6"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={2}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </TactilePillButton>
+                        </Animated.View>
+                    ) : null}
+
+                    <View
+                        style={[
+                            styles.composerCard,
+                            { backgroundColor: composerBg },
+                            !isDark && styles.composerShadow,
+                        ]}
+                    >
+                        <Pressable
+                            onPress={() => inputRef.current?.focus()}
+                            style={styles.inputTapArea}
+                        >
+                            <TextInput
+                                ref={inputRef}
+                                value={input}
+                                onChangeText={setInput}
+                                placeholder={messages.length > 0 ? 'Reply...' : 'Ask Rivo AI...'}
+                                placeholderTextColor={mutedColor}
+                                selectionColor={accentBlue}
+                                multiline
+                                maxLength={2000}
+                                style={[styles.composerInput, { color: textPrimary }]}
+                            />
+                        </Pressable>
 
                     <View style={styles.composerActions}>
                         <TactilePillButton
@@ -1415,55 +1540,56 @@ export default function ChatPage({
                                 {isGenerating ? (
                                     <View style={styles.stopSquare} />
                                 ) : (
-                                <View style={styles.primaryIconStack} pointerEvents="none">
-                                    <Animated.View
-                                        style={[
-                                            styles.primaryIconLayer,
-                                            {
-                                                opacity: waveformOpacity,
-                                                transform: [
-                                                    { scale: waveformScale },
-                                                    { rotate: waveformRotate },
-                                                ],
-                                            },
-                                        ]}
-                                    >
-                                        <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
-                                            <Path
-                                                d="M5 10v4M9.5 6v12M14.5 4v16M19 8.5v7"
-                                                stroke="#FFFFFF"
-                                                strokeWidth={2.1}
-                                                strokeLinecap="round"
-                                            />
-                                        </Svg>
-                                    </Animated.View>
-                                    <Animated.View
-                                        style={[
-                                            styles.primaryIconLayer,
-                                            {
-                                                opacity: sendOpacity,
-                                                transform: [
-                                                    { scale: sendScale },
-                                                    { rotate: sendRotate },
-                                                ],
-                                            },
-                                        ]}
-                                    >
-                                        <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                            <Path
-                                                d="M12 19V5M6 11l6-6 6 6"
-                                                fill="none"
-                                                stroke="#FFFFFF"
-                                                strokeWidth={2.4}
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                            />
-                                        </Svg>
-                                    </Animated.View>
-                                </View>
+                                    <View style={styles.primaryIconStack} pointerEvents="none">
+                                        <Animated.View
+                                            style={[
+                                                styles.primaryIconLayer,
+                                                {
+                                                    opacity: waveformOpacity,
+                                                    transform: [
+                                                        { scale: waveformScale },
+                                                        { rotate: waveformRotate },
+                                                    ],
+                                                },
+                                            ]}
+                                        >
+                                            <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+                                                <Path
+                                                    d="M5 10v4M9.5 6v12M14.5 4v16M19 8.5v7"
+                                                    stroke="#FFFFFF"
+                                                    strokeWidth={2.1}
+                                                    strokeLinecap="round"
+                                                />
+                                            </Svg>
+                                        </Animated.View>
+                                        <Animated.View
+                                            style={[
+                                                styles.primaryIconLayer,
+                                                {
+                                                    opacity: sendOpacity,
+                                                    transform: [
+                                                        { scale: sendScale },
+                                                        { rotate: sendRotate },
+                                                    ],
+                                                },
+                                            ]}
+                                        >
+                                            <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                                <Path
+                                                    d="M12 19V5M6 11l6-6 6 6"
+                                                    fill="none"
+                                                    stroke="#FFFFFF"
+                                                    strokeWidth={2.4}
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                />
+                                            </Svg>
+                                        </Animated.View>
+                                    </View>
                                 )}
                             </TactilePillButton>
                         </View>
+                    </View>
                     </View>
                 </View>
             </Animated.View>
@@ -2680,6 +2806,31 @@ const styles = StyleSheet.create({
         height: 12,
         borderRadius: 2.5,
         backgroundColor: '#FFFFFF',
+    },
+    composerFadeWrap: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 8,
+    },
+    composerFloatWrap: {
+        position: 'absolute',
+        zIndex: 12,
+    },
+    scrollDownWrap: {
+        alignSelf: 'center',
+        marginBottom: 10,
+    },
+    scrollDownBtn: {
+        width: 36,
+        height: 36,
+        borderWidth: 1,
+        shadowColor: '#000000',
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 3 },
+        elevation: 4,
     },
     composerCard: {
         borderRadius: 26,
