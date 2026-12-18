@@ -497,7 +497,7 @@ export async function generateLocalReply(params: {
 
   activeCtx = ctx;
 
-  const enableThinking = cfg.enableThinking && !isSimpleGreeting(lastUserTurn);
+  const enableThinking = cfg.enableThinking;
 
   onUpdate({
     phase: 'processing',
