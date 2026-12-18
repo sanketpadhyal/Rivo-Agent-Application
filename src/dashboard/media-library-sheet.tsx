@@ -437,6 +437,7 @@ export function MediaLibrarySheet({
                         <ScrollView
                             horizontal
                             showsHorizontalScrollIndicator={false}
+                            style={styles.recentStripScroll}
                             contentContainerStyle={styles.recentStrip}
                         >
                             <Pressable
@@ -724,8 +725,12 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '600',
     },
+    recentStripScroll: {
+        marginHorizontal: -18,
+    },
     recentStrip: {
         gap: 10,
+        paddingHorizontal: 18,
         paddingVertical: 2,
     },
     cameraTile: {
