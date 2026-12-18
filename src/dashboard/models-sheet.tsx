@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   type ImageSourcePropType,
   Pressable,
@@ -13,7 +15,6 @@ import {
 import BottomSheet from '../components/bottom-sheet';
 import { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
 import { VOICE_MODELS } from '../setup-pages/voicemodelpage/voicemodel-download';
-import UniversalLoader from '../universal-loader';
 
 export type ModelSuiteType = 'chat' | 'vision' | 'voice' | 'imagegen';
 
@@ -129,6 +130,62 @@ const DOWNLOAD_OPTIONS: {
   },
 ];
 
+function ModelSkeletonList({ isDark, cardBg }: { isDark: boolean; cardBg: string }) {
+  const pulse = useRef(new Animated.Value(0.45)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 0.9,
+          duration: 650,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0.45,
+          duration: 650,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  const boneBg = isDark ? '#27353A' : '#E5E7EB';
+
+  return (
+    <Animated.View style={[styles.groupCard, { backgroundColor: cardBg, opacity: pulse }]}>
+      {[0, 1].map((row) => (
+        <View key={row}>
+          <View style={styles.modelRow}>
+            <View style={[styles.logoTile, { backgroundColor: boneBg }]} />
+            <View style={styles.modelInfo}>
+              <View style={[styles.skeletonLineLg, { backgroundColor: boneBg }]} />
+              <View style={[styles.skeletonLineSm, { backgroundColor: boneBg }]} />
+            </View>
+            <View style={[styles.skeletonPill, { backgroundColor: boneBg }]} />
+          </View>
+          {row === 0 ? (
+            <View
+              style={[
+                styles.divider,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.07)'
+                    : 'rgba(15,23,42,0.06)',
+                },
+              ]}
+            />
+          ) : null}
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
+
 export default function ModelsSheet({
   visible,
   onClose,
@@ -137,9 +194,12 @@ export default function ModelsSheet({
   const isDark = useColorScheme() === 'dark';
   const [loading, setLoading] = useState(true);
   const [entries, setEntries] = useState<InstalledEntry[]>([]);
+  const hasLoadedOnceRef = useRef(false);
 
-  const loadInstalledModels = useCallback(async () => {
-    setLoading(true);
+  const loadInstalledModels = useCallback(async (showSpinner = false) => {
+    if (showSpinner && !hasLoadedOnceRef.current) {
+      setLoading(true);
+    }
     try {
       const [
         chatIdsRaw,
@@ -259,6 +319,7 @@ export default function ModelsSheet({
         });
       }
 
+      hasLoadedOnceRef.current = true;
       setEntries(next);
     } finally {
       setLoading(false);
@@ -266,9 +327,18 @@ export default function ModelsSheet({
   }, []);
 
   useEffect(() => {
-    if (visible) {
-      loadInstalledModels();
-    }
+    const timer = setTimeout(() => {
+      loadInstalledModels(false);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [loadInstalledModels]);
+
+  useEffect(() => {
+    if (!visible) return undefined;
+    const timer = setTimeout(() => {
+      loadInstalledModels(!hasLoadedOnceRef.current);
+    }, 260);
+    return () => clearTimeout(timer);
   }, [visible, loadInstalledModels]);
 
   const handleSelectModel = async (entry: InstalledEntry) => {
@@ -329,10 +399,8 @@ export default function ModelsSheet({
             </View>
           </View>
         ) : null}
-        {loading ? (
-          <View style={styles.loaderWrap}>
-            <UniversalLoader size="small" color={isDark ? '#0A84FF' : '#007AFF'} />
-          </View>
+        {loading && entries.length === 0 ? (
+          <ModelSkeletonList isDark={isDark} cardBg={cardBg} />
         ) : entries.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: cardBg }]}>
             <Text style={[styles.emptyTitle, { color: textPrimary }]}>
@@ -527,9 +595,21 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     gap: 18,
   },
-  loaderWrap: {
-    paddingVertical: 28,
-    alignItems: 'center',
+  skeletonLineLg: {
+    width: '58%',
+    height: 14,
+    borderRadius: 7,
+  },
+  skeletonLineSm: {
+    width: '40%',
+    height: 11,
+    borderRadius: 6,
+    marginTop: 7,
+  },
+  skeletonPill: {
+    width: 52,
+    height: 24,
+    borderRadius: 999,
   },
   emptyCard: {
     borderRadius: 16,
