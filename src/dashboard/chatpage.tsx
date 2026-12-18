@@ -1461,7 +1461,10 @@ export default function ChatPage({
         const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
         const distanceFromBottom =
             contentSize.height - (contentOffset.y + layoutMeasurement.height);
-        const shouldShow = distanceFromBottom > 110;
+        const minScrollSpacer = Math.round(Dimensions.get('window').height * 0.56);
+        const shouldShow =
+            distanceFromBottom > minScrollSpacer &&
+            contentSize.height > layoutMeasurement.height + 160;
         if (shouldShow !== showScrollDownRef.current) {
             showScrollDownRef.current = shouldShow;
             setShowScrollDown(shouldShow);
@@ -1516,6 +1519,9 @@ export default function ChatPage({
 
         lastSentUserMsgIdRef.current = userMsg.id;
         scrollAfterSendRef.current = true;
+        showScrollDownRef.current = false;
+        setShowScrollDown(false);
+        scrollBtnAnim.setValue(0);
         setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
         setInput('');
         triggerHaptic('send');
