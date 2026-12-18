@@ -134,13 +134,19 @@ function buildSystemPrompt(
   }
 
   if (coding) {
-    parts.push('Provide clean, working code in fenced markdown blocks with concise explanations.');
+    parts.push(
+      'Format clearly like ChatGPT: use fenced code blocks with the language tag, concise bullet points, and a short comparison table when comparing approaches.',
+    );
   } else if (greeting) {
     parts.push('Reply warmly in one short friendly sentence with an emoji.');
   } else if (mode === 'Instant') {
-    parts.push('Answer directly and concisely.');
+    parts.push(
+      'Answer directly and cleanly. Use Markdown tables for comparisons, bullet points for lists, > [!TIP] for key takeaways, and fenced code blocks with language tags for code.',
+    );
   } else {
-    parts.push('Answer clearly and accurately.');
+    parts.push(
+      'Answer thoroughly and clearly like ChatGPT. Use headings, bullet points, Markdown tables for comparisons, > [!TIP] or > [!IMPORTANT] callouts for key notes, checklists for revision steps, and fenced code blocks with language tags for code.',
+    );
   }
 
   return parts.join(' ');

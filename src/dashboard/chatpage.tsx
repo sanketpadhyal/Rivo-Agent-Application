@@ -480,6 +480,84 @@ function CodeBlockView({
     );
 }
 
+function prettifyLatex(input: string): string {
+    return input
+        .replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1')
+        .replace(/\\left|\\right/g, '')
+        .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
+        .replace(/\\times/g, '×')
+        .replace(/\\cdot/g, '·')
+        .replace(/\\div/g, '÷')
+        .replace(/\\pm/g, '±')
+        .replace(/\\leq|\\le/g, '≤')
+        .replace(/\\geq|\\ge/g, '≥')
+        .replace(/\\neq|\\ne/g, '≠')
+        .replace(/\\approx/g, '≈')
+        .replace(/\\infty/g, '∞')
+        .replace(/\\sum/g, '∑')
+        .replace(/\\prod/g, '∏')
+        .replace(/\\pi/g, 'π')
+        .replace(/\\alpha/g, 'α')
+        .replace(/\\beta/g, 'β')
+        .replace(/\\theta/g, 'θ')
+        .replace(/\\Delta/g, 'Δ')
+        .replace(/\\rightarrow|\\to/g, '→')
+        .replace(/\\,/g, ' ')
+        .replace(/\\/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
+    const cleaned = raw
+        .replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1')
+        .trim();
+    const fracMatch = cleaned.match(/^(.*?)\\frac\{([^{}]*)\}\{([^{}]*)\}(.*)$/s);
+    if (fracMatch) {
+        const prefix = prettifyLatex(fracMatch[1]);
+        const num = prettifyLatex(fracMatch[2]);
+        const den = prettifyLatex(fracMatch[3]);
+        const suffix = prettifyLatex(fracMatch[4]);
+        return (
+            <View style={styles.mathFracRow}>
+                {prefix ? (
+                    <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
+                        {`${prefix} `}
+                    </Text>
+                ) : null}
+                <View style={styles.mathFracCol}>
+                    <Text selectable style={[styles.mathFracPart, { color: textColor }]}>
+                        {num}
+                    </Text>
+                    <View
+                        style={[
+                            styles.mathFracBar,
+                            {
+                                backgroundColor: isDark
+                                    ? 'rgba(255, 255, 255, 0.55)'
+                                    : 'rgba(15, 23, 42, 0.55)',
+                            },
+                        ]}
+                    />
+                    <Text selectable style={[styles.mathFracPart, { color: textColor }]}>
+                        {den}
+                    </Text>
+                </View>
+                {suffix ? (
+                    <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
+                        {` ${suffix}`}
+                    </Text>
+                ) : null}
+            </View>
+        );
+    }
+    return (
+        <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
+            {prettifyLatex(cleaned)}
+        </Text>
+    );
+}
+
 function renderFormattedText(
     text: string,
     textColor: string,
@@ -493,6 +571,7 @@ function renderFormattedText(
                     key={`math-${idx}`}
                     horizontal
                     showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.mathBlockScrollContent}
                     style={[
                         styles.mathBlock,
                         {
@@ -503,9 +582,7 @@ function renderFormattedText(
                         },
                     ]}
                 >
-                    <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
-                        {block.content}
-                    </Text>
+                    {renderMathExpression(block.content, textColor, isDark)}
                 </ScrollView>
             );
         }
@@ -3615,16 +3692,41 @@ const styles = StyleSheet.create({
         lineHeight: 20,
     },
     mathBlock: {
-        borderRadius: 10,
+        borderRadius: 12,
         borderWidth: 1,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        marginVertical: 4,
+        marginVertical: 6,
+    },
+    mathBlockScrollContent: {
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        minWidth: '100%',
     },
     mathBlockText: {
-        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-        fontSize: 14.5,
-        lineHeight: 22,
+        fontSize: 16,
+        fontWeight: '500',
+        lineHeight: 24,
+    },
+    mathFracRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    mathFracCol: {
+        alignItems: 'center',
+        paddingHorizontal: 4,
+    },
+    mathFracPart: {
+        fontSize: 15,
+        fontWeight: '500',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+    },
+    mathFracBar: {
+        width: '100%',
+        height: 1.5,
+        borderRadius: 1,
     },
     mdCallout: {
         borderLeftWidth: 3,
