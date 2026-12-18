@@ -439,6 +439,14 @@ export default function ChatPage({
         inputRange: [0, 1],
         outputRange: ['18deg', '0deg'],
     });
+    const logoOpacity = sendMorph.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 0],
+    });
+    const logoTypingScale = sendMorph.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 0.84],
+    });
 
     const handleSend = () => {
         const trimmed = input.trim();
@@ -662,12 +670,20 @@ export default function ChatPage({
 
                 {messages.length === 0 ? (
                     <View style={styles.emptyStage}>
-                        <Animated.Image
-                            source={require('../assets/rivo.png')}
-                            accessibilityLabel="Rivo AI"
-                            style={[styles.centerLogo, { transform: [{ scale: logoScale }] }]}
-                            resizeMode="contain"
-                        />
+                        <Animated.View
+                            pointerEvents="none"
+                            style={{
+                                opacity: logoOpacity,
+                                transform: [{ scale: logoTypingScale }],
+                            }}
+                        >
+                            <Animated.Image
+                                source={require('../assets/rivo.png')}
+                                accessibilityLabel="Rivo AI"
+                                style={[styles.centerLogo, { transform: [{ scale: logoScale }] }]}
+                                resizeMode="contain"
+                            />
+                        </Animated.View>
                     </View>
                 ) : (
                     <ScrollView
