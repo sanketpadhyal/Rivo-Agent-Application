@@ -1516,6 +1516,7 @@ export default function ChatPage({
     const scrollRef = useRef<ScrollView>(null);
     const inputRef = useRef<TextInput>(null);
     const lastSentUserMsgIdRef = useRef<string | null>(null);
+    const latestUserBubbleYRef = useRef<number | null>(null);
     const scrollAfterSendRef = useRef(false);
     const userScrolledUpRef = useRef(false);
     const lastContentHeightRef = useRef(0);
@@ -1883,6 +1884,7 @@ export default function ChatPage({
         }));
 
         lastSentUserMsgIdRef.current = userMsg.id;
+        latestUserBubbleYRef.current = null;
         scrollAfterSendRef.current = true;
         userScrolledUpRef.current = false;
         lastContentHeightRef.current = 0;
@@ -1894,6 +1896,17 @@ export default function ChatPage({
         triggerHaptic('send');
         Keyboard.dismiss();
         setIsGenerating(true);
+        setTimeout(() => {
+            if (!scrollAfterSendRef.current) return;
+            const settledY = latestUserBubbleYRef.current;
+            if (typeof settledY === 'number') {
+                scrollAfterSendRef.current = false;
+                scrollRef.current?.scrollTo({
+                    y: Math.max(0, settledY - (insets.top + 86)),
+                    animated: true,
+                });
+            }
+        }, 120);
 
         const targetModel = activeChatModel ?? {
             id: 'qwen-3.5-0.8b',
@@ -2478,19 +2491,8 @@ export default function ChatPage({
                                         key={msg.id}
                                         style={styles.userBubbleGroup}
                                         onLayout={(e) => {
-                                            if (
-                                                scrollAfterSendRef.current &&
-                                                msg.id === lastSentUserMsgIdRef.current
-                                            ) {
-                                                scrollAfterSendRef.current = false;
-                                                const targetY = Math.max(
-                                                    0,
-                                                    e.nativeEvent.layout.y - (insets.top + 96),
-                                                );
-                                                scrollRef.current?.scrollTo({
-                                                    y: targetY,
-                                                    animated: true,
-                                                });
+                                            if (msg.id === lastSentUserMsgIdRef.current) {
+                                                latestUserBubbleYRef.current = e.nativeEvent.layout.y;
                                             }
                                         }}
                                     >
