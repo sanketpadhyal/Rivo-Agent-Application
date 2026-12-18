@@ -1931,7 +1931,7 @@ export default function ChatPage({
         triggerHaptic('send');
         Keyboard.dismiss();
         setIsGenerating(true);
-        setTimeout(() => {
+        const tryScrollToNewTurn = (attempt: number) => {
             if (!scrollAfterSendRef.current) return;
             const settledY = latestUserBubbleYRef.current;
             if (typeof settledY === 'number') {
@@ -1940,8 +1940,16 @@ export default function ChatPage({
                     y: Math.max(0, settledY - (insets.top + 86)),
                     animated: true,
                 });
+                return;
             }
-        }, 120);
+            if (attempt < 3) {
+                setTimeout(() => tryScrollToNewTurn(attempt + 1), 90);
+            } else {
+                scrollAfterSendRef.current = false;
+                scrollRef.current?.scrollToEnd({ animated: true });
+            }
+        };
+        setTimeout(() => tryScrollToNewTurn(0), 70);
 
         const targetModel = activeChatModel ?? {
             id: 'qwen-3.5-0.8b',
@@ -4092,9 +4100,9 @@ const styles = StyleSheet.create({
         marginLeft: -5,
     },
     assistantLogoThinking: {
-        width: 44,
-        height: 44,
-        marginLeft: -6,
+        width: 52,
+        height: 52,
+        marginLeft: -10,
     },
     shimmerText: {
         fontSize: 14,
