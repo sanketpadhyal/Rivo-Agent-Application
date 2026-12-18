@@ -46,6 +46,7 @@ function TactilePillButton({
   radius,
   rippleColor,
   fullWidth,
+  horizontalPadding = 0,
   style,
   children,
 }: {
@@ -56,6 +57,7 @@ function TactilePillButton({
   radius: number;
   rippleColor?: string;
   fullWidth?: boolean;
+  horizontalPadding?: number;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
@@ -98,7 +100,7 @@ function TactilePillButton({
           onPressIn={() => animatePress(true)}
           onPressOut={() => animatePress(false)}
           android_ripple={{ color: rippleColor ?? defaultRipple }}
-          style={styles.pillPressableFill}
+          style={[styles.pillPressableFill, horizontalPadding > 0 && { paddingHorizontal: horizontalPadding }]}
         >
           <Animated.View
             pointerEvents="none"
@@ -328,6 +330,7 @@ export default function ChatPage({
             accessibilityLabel="Models"
             isDark={isDark}
             radius={22}
+            horizontalPadding={16}
             style={[
               styles.modelsPill,
               { backgroundColor: headerSurface },
@@ -445,6 +448,7 @@ export default function ChatPage({
               accessibilityLabel={`Mode ${mode}`}
               isDark={isDark}
               radius={19}
+              horizontalPadding={15}
               style={[styles.modePill, { borderColor: actionBorder }]}
             >
               <Text style={[styles.modePillText, { color: textPrimary }]}>
@@ -632,7 +636,6 @@ const styles = StyleSheet.create({
   },
   modelsPill: {
     height: 44,
-    paddingHorizontal: 16,
   },
   modelsPillText: {
     fontSize: 15,
@@ -715,7 +718,6 @@ const styles = StyleSheet.create({
   },
   modePill: {
     height: 38,
-    paddingHorizontal: 15,
     borderWidth: 1,
   },
   modePillText: {
