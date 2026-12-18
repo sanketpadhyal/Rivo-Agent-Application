@@ -63,10 +63,20 @@ interface ChatMessage {
     interrupted?: boolean;
     thoughtMs?: number;
     elapsedMs?: number;
+    finishedAt?: number;
     feedback?: 'up' | 'down';
 }
 
 const RIVO_LOGO = require('../assets/rivo.png');
+
+function formatTime12h(timestamp: number): string {
+    const d = new Date(timestamp);
+    let hours = d.getHours();
+    const minutes = d.getMinutes().toString().padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    return `${hours}:${minutes} ${ampm}`;
+}
 
 function copyToClipboard(text: string): void {
     try {
@@ -1137,6 +1147,11 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                             {`${(msg.elapsedMs / 1000).toFixed(1)}s`}
                         </Text>
                     ) : null}
+                    {msg.finishedAt ? (
+                        <Text style={[styles.finishedTimeText, { color: mutedColor }]}>
+                            {formatTime12h(msg.finishedAt)}
+                        </Text>
+                    ) : null}
                 </View>
             ) : null}
         </View>
@@ -1823,6 +1838,7 @@ export default function ChatPage({
                             thinking: final.thinking || m.thinking,
                             thoughtMs: thoughtDurationMs > 0 ? thoughtDurationMs : undefined,
                             elapsedMs: totalMs,
+                            finishedAt: Date.now(),
                             interrupted,
                             streaming: false,
                         }
@@ -4090,6 +4106,11 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '400',
         marginLeft: 2,
+    },
+    finishedTimeText: {
+        fontSize: 12,
+        fontWeight: '400',
+        marginLeft: 'auto',
     },
     stopSquare: {
         width: 12,
