@@ -183,7 +183,7 @@ export default function VoiceModelInfoView({
                 <Image
                   source={require('../../assets/rivo.png')}
                   accessibilityLabel="Rivo"
-                  style={styles.holeLogo}
+                  style={styles.rivoHoleLogo}
                   resizeMode="contain"
                 />
               </View>
@@ -483,32 +483,40 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   leftHoleLogoWrap: {
     position: 'absolute',
-    left: 25,
-    bottom: 29,
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    left: BRIDGE_WIDTH / 2 - 53.7 - 19,
+    top: 122.0,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   rightHoleLogoWrap: {
     position: 'absolute',
-    right: 26,
-    bottom: 29,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    left: BRIDGE_WIDTH / 2 + 53.7 - 19,
+    top: 122.0,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  rivoHoleLogo: {
+    width: 56,
+    height: 56,
   },
   holeVoiceLogo: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 7,
   },
   holeLogo: {
     width: 30,

@@ -140,7 +140,7 @@ export const VOICE_MODELS: VoiceModelItem[] = [
         downloads: '1.2M',
         summary: 'Compact multilingual voice-to-text in 99 languages',
         recommended: true,
-        logo: require('../../assets/setup-icons/voice-model.png'),
+        logo: require('../../assets/hugging-face.png'),
     },
     {
         id: 'moonshine-base',
@@ -180,7 +180,7 @@ export const VOICE_MODELS: VoiceModelItem[] = [
         downloads: '940K',
         summary: 'Balanced accuracy & punctuation for everyday dictation',
         recommended: true,
-        logo: require('../../assets/setup-icons/voice-model.png'),
+        logo: require('../../assets/hugging-face.png'),
     },
     {
         id: 'moonshine-streaming-medium',
@@ -243,7 +243,7 @@ export const VOICE_MODELS: VoiceModelItem[] = [
         size: '1.47 GB',
         downloads: '680K',
         summary: 'Studio-grade multilingual transcription on 6 GB+ RAM',
-        logo: require('../../assets/setup-icons/voice-model.png'),
+        logo: require('../../assets/hugging-face.png'),
     },
     {
         id: 'whisper-large-v3-turbo',
@@ -255,7 +255,7 @@ export const VOICE_MODELS: VoiceModelItem[] = [
         size: '1.55 GB',
         downloads: '800K',
         summary: 'Fast pruned Whisper v3 with near-flagship accuracy',
-        logo: require('../../assets/setup-icons/voice-model.png'),
+        logo: require('../../assets/hugging-face.png'),
     },
     {
         id: 'whisper-large-v3',
@@ -267,7 +267,7 @@ export const VOICE_MODELS: VoiceModelItem[] = [
         size: '2.96 GB',
         downloads: '1.3M',
         summary: 'Flagship Whisper model for 8 GB+ RAM devices',
-        logo: require('../../assets/setup-icons/voice-model.png'),
+        logo: require('../../assets/hugging-face.png'),
     },
 ];
 
@@ -1245,7 +1245,7 @@ export default function VoiceModelDownload({
                 {
                     width,
                     height,
-                    paddingTop: insets.top + 68,
+                    paddingTop: insets.top + 82,
                     paddingBottom: Math.max(24, insets.bottom + 16),
                     opacity: enterAnim,
                     transform: [{ translateY }],
