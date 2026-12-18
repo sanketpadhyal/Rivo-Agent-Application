@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
     Animated,
     AppState,
+    BackHandler,
     Easing,
     Image,
     Keyboard,
@@ -20,8 +21,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import type { User } from '@react-native-firebase/auth';
 import BottomSheet from '../components/bottom-sheet';
+import ChatModelDownload from '../setup-pages/chatmodelpage/chatmodel-download';
+import ImageGenDownloadingView from '../setup-pages/imagegeneratorpage/image-gen-downloading-view';
+import VisionModelDownloadingView from '../setup-pages/imagerecognisationpage/vision-model-downloading-view';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
+import VoiceModelDownload from '../setup-pages/voicemodelpage/voicemodel-download';
 import UniversalLoader from '../universal-loader';
+import ModelsSheet, { type ModelSuiteType } from './models-sheet';
 
 export interface ChatPageProps {
     user?: User | null;
@@ -135,29 +141,33 @@ export default function ChatPage({
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [keyboardOverlap, setKeyboardOverlap] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [modelsOpen, setModelsOpen] = useState(false);
+    const [activeDownloader, setActiveDownloader] = useState<ModelSuiteType | null>(null);
     const [signingOut, setSigningOut] = useState(false);
 
     const containerRef = useRef<View>(null);
     const scrollRef = useRef<ScrollView>(null);
     const inputRef = useRef<TextInput>(null);
-    const menuOpenRef = useRef(menuOpen);
+    const modalOpenRef = useRef(false);
+    const closeModelRef = useRef<(() => void) | null>(null);
+    const closeDownloadingRef = useRef<(() => void) | null>(null);
     const logoFloat = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
-        menuOpenRef.current = menuOpen;
-    }, [menuOpen]);
+        modalOpenRef.current = menuOpen || modelsOpen || activeDownloader !== null;
+    }, [menuOpen, modelsOpen, activeDownloader]);
 
     useEffect(() => {
-        if (!isActive || menuOpen) return undefined;
+        if (!isActive || menuOpen || modelsOpen || activeDownloader !== null) return undefined;
         const timer = setTimeout(() => {
             inputRef.current?.focus();
         }, 280);
         return () => clearTimeout(timer);
-    }, [isActive, menuOpen]);
+    }, [isActive, menuOpen, modelsOpen, activeDownloader]);
 
     useEffect(() => {
         const sub = AppState.addEventListener('change', (nextState) => {
-            if (nextState === 'active' && isActive && !menuOpenRef.current) {
+            if (nextState === 'active' && isActive && !modalOpenRef.current) {
                 setTimeout(() => {
                     inputRef.current?.focus();
                 }, 180);
@@ -165,6 +175,23 @@ export default function ChatPage({
         });
         return () => sub.remove();
     }, [isActive]);
+
+    useEffect(() => {
+        if (Platform.OS !== 'android' || !activeDownloader) return undefined;
+        const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+            if (closeDownloadingRef.current) {
+                closeDownloadingRef.current();
+                return true;
+            }
+            if (closeModelRef.current) {
+                closeModelRef.current();
+                return true;
+            }
+            setActiveDownloader(null);
+            return true;
+        });
+        return () => sub.remove();
+    }, [activeDownloader]);
 
     useEffect(() => {
         const loop = Animated.loop(
@@ -301,7 +328,10 @@ export default function ChatPage({
 
                     <View style={!isDark ? styles.headerShadowWrap : undefined}>
                         <TactilePillButton
-                            onPress={() => { }}
+                            onPress={() => {
+                                Keyboard.dismiss();
+                                setModelsOpen(true);
+                            }}
                             accessibilityLabel="Models"
                             isDark={isDark}
                             radius={22}
@@ -551,6 +581,100 @@ export default function ChatPage({
                 </View>
             </BottomSheet>
 
+            <ModelsSheet
+                visible={modelsOpen}
+                onClose={() => setModelsOpen(false)}
+                onOpenDownloader={(suite) => setActiveDownloader(suite)}
+            />
+
+            {activeDownloader ? (
+                <View
+                    style={[
+                        styles.downloaderOverlay,
+                        { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
+                    ]}
+                >
+                    <ChatModelDownload
+                        visible={activeDownloader === 'chat'}
+                        closeModelRef={closeModelRef}
+                        closeDownloadingRef={closeDownloadingRef}
+                        onContinue={() => setActiveDownloader(null)}
+                    />
+                    <VoiceModelDownload
+                        visible={activeDownloader === 'voice'}
+                        closeModelRef={closeModelRef}
+                        closeDownloadingRef={closeDownloadingRef}
+                        onContinue={() => setActiveDownloader(null)}
+                    />
+                    <VisionModelDownloadingView
+                        visible={activeDownloader === 'vision'}
+                        onContinue={() => setActiveDownloader(null)}
+                    />
+                    <ImageGenDownloadingView
+                        visible={activeDownloader === 'imagegen'}
+                        onContinue={() => setActiveDownloader(null)}
+                    />
+
+                    <View
+                        style={[
+                            styles.downloaderTopBar,
+                            {
+                                paddingTop: insets.top + 10,
+                                paddingHorizontal: 18,
+                            },
+                        ]}
+                    >
+                        <TactilePillButton
+                            onPress={() => {
+                                if (closeDownloadingRef.current) {
+                                    closeDownloadingRef.current();
+                                    return;
+                                }
+                                if (closeModelRef.current) {
+                                    closeModelRef.current();
+                                    return;
+                                }
+                                setActiveDownloader(null);
+                            }}
+                            accessibilityLabel="Back"
+                            isDark={isDark}
+                            radius={20}
+                            style={[
+                                styles.downloaderBackBtn,
+                                { backgroundColor: isDark ? '#1B2B30' : '#F2F2F7' },
+                            ]}
+                        >
+                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                <Path
+                                    d="M15 6l-6 6 6 6"
+                                    fill="none"
+                                    stroke={textPrimary}
+                                    strokeWidth={2.3}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </Svg>
+                        </TactilePillButton>
+
+                        <TactilePillButton
+                            onPress={() => setActiveDownloader(null)}
+                            accessibilityLabel="Done"
+                            isDark={isDark}
+                            radius={18}
+                            horizontalPadding={14}
+                            style={[
+                                styles.downloaderDoneBtn,
+                                { backgroundColor: isDark ? '#1B2B30' : '#F2F2F7' },
+                            ]}
+                        >
+                            <Text style={[styles.downloaderDoneText, { color: accentBlue }]}>
+                                Done
+                            </Text>
+                        </TactilePillButton>
+                    </View>
+                </View>
+            ) : null}
+
             {insets.bottom > 0 && keyboardOverlap === 0 ? (
                 <View
                     pointerEvents="none"
@@ -761,5 +885,34 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  downloaderOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 40,
+  },
+  downloaderTopBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 50,
+  },
+  downloaderBackBtn: {
+    width: 40,
+    height: 40,
+  },
+  downloaderDoneBtn: {
+    height: 36,
+  },
+  downloaderDoneText: {
+    fontSize: 15,
+    fontWeight: '600',
   },
 });
