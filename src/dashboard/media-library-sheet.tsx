@@ -34,10 +34,70 @@ export interface MediaAttachment {
     uri?: string;
     mimeType?: string;
     sizeLabel?: string;
+    sizeBytes?: number;
+    source?: 'used' | 'generated';
     addedAt: number;
 }
 
 const RECENT_MEDIA_KEY = '@rivo_recent_media_v1';
+
+export function formatBytes(bytes: number): string {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+    if (bytes < 1024) return `${Math.round(bytes)} B`;
+    const units = ['KB', 'MB', 'GB', 'TB'];
+    let value = bytes / 1024;
+    let unitIndex = 0;
+    while (value >= 1024 && unitIndex < units.length - 1) {
+        value /= 1024;
+        unitIndex += 1;
+    }
+    const decimals = value >= 100 ? 0 : value >= 10 ? 1 : 2;
+    return `${value.toFixed(decimals)} ${units[unitIndex]}`;
+}
+
+export async function getFileSizeBytes(uri?: string): Promise<number> {
+    if (!uri) return 0;
+    try {
+        const res = await fetch(uri);
+        if (!res || typeof res.blob !== 'function') return 0;
+        const blob = await res.blob();
+        return typeof blob?.size === 'number' && blob.size > 0 ? blob.size : 0;
+    } catch {
+        return 0;
+    }
+}
+
+export async function persistMediaToAppCache(
+    item: MediaAttachment,
+    source: 'used' | 'generated',
+): Promise<MediaAttachment> {
+    let uri = item.uri;
+    if (
+        Platform.OS === 'android' &&
+        item.kind === 'image' &&
+        uri &&
+        uri.startsWith('content://') &&
+        NativeModules.RivoMediaLibrary?.copyUriToCache
+    ) {
+        try {
+            const cachedPath: string = await NativeModules.RivoMediaLibrary.copyUriToCache(uri);
+            if (cachedPath) {
+                uri = cachedPath.startsWith('file://') ? cachedPath : `file://${cachedPath}`;
+            }
+        } catch {
+        }
+    }
+    const sizeBytes = item.sizeBytes && item.sizeBytes > 0
+        ? item.sizeBytes
+        : await getFileSizeBytes(uri);
+    return {
+        ...item,
+        uri,
+        source: item.source ?? source,
+        sizeBytes: sizeBytes > 0 ? sizeBytes : undefined,
+        sizeLabel: sizeBytes > 0 ? formatBytes(sizeBytes) : item.sizeLabel,
+    };
+}
 
 export async function loadRecentMedia(): Promise<MediaAttachment[]> {
     try {
@@ -52,13 +112,25 @@ export async function loadRecentMedia(): Promise<MediaAttachment[]> {
 
 export async function saveRecentMedia(items: MediaAttachment[]): Promise<MediaAttachment[]> {
     const deduped: MediaAttachment[] = [];
-    const seen = new Set<string>();
+    const seen = new Map<string, number>();
     for (const item of items) {
         const key = `${item.kind}:${item.uri || item.name}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
+        const existingIndex = seen.get(key);
+        if (existingIndex !== undefined) {
+            const prev = deduped[existingIndex];
+            if (!prev.sizeBytes && item.sizeBytes) {
+                deduped[existingIndex] = {
+                    ...prev,
+                    sizeBytes: item.sizeBytes,
+                    sizeLabel: item.sizeLabel ?? prev.sizeLabel,
+                    source: prev.source ?? item.source,
+                };
+            }
+            continue;
+        }
+        seen.set(key, deduped.length);
         deduped.push(item);
-        if (deduped.length >= 30) break;
+        if (deduped.length >= 200) break;
     }
     try {
         await AsyncStorage.setItem(RECENT_MEDIA_KEY, JSON.stringify(deduped));

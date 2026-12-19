@@ -37,9 +37,13 @@ import VoiceModelDownload from '../setup-pages/voicemodelpage/voicemodel-downloa
 import UniversalLoader from '../universal-loader';
 import {
     cacheMediaAttachments,
+    formatBytes,
+    getFileSizeBytes,
     getToolLabelForAttachments,
     loadRecentMedia,
     MediaLibrarySheet,
+    persistMediaToAppCache,
+    saveRecentMedia,
     type MediaAttachment,
 } from './media-library-sheet';
 import {
@@ -3033,6 +3037,8 @@ export default function ChatPage({
     const [accountOpen, setAccountOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [usageSheetOpen, setUsageSheetOpen] = useState(false);
+    const [appMediaSheetOpen, setAppMediaSheetOpen] = useState(false);
+    const [mediaFilterTab, setMediaFilterTab] = useState<'all' | 'generated' | 'used'>('all');
     const [selectedUsageDay, setSelectedUsageDay] = useState<{ key: string; tokens: number } | null>(null);
     const [tokenUsage, setTokenUsage] = useState<TokenUsageRecord>(createEmptyTokenUsage);
     const tokenUsageRef = useRef<TokenUsageRecord>(tokenUsage);
@@ -3597,7 +3603,14 @@ export default function ChatPage({
 
         if (sentAttachments.length > 0) {
             setTimeout(() => {
-                cacheMediaAttachments(sentAttachments)
+                Promise.all(
+                    sentAttachments.map((item) =>
+                        item.kind === 'image'
+                            ? persistMediaToAppCache(item, 'used')
+                            : Promise.resolve(item),
+                    ),
+                )
+                    .then((enriched) => cacheMediaAttachments(enriched))
                     .then((updated) => setRecentMedia(updated))
                     .catch(() => { });
             }, 0);
@@ -3691,6 +3704,21 @@ export default function ChatPage({
                 const finishedAt = Date.now();
                 if (imgResult.ok && imgResult.uri) {
                     trackTokens('imagegen', estimateTokens(trimmed) + imgResult.steps * 16);
+                    persistMediaToAppCache(
+                        {
+                            id: `gen-${finishedAt}-${Math.random().toString(36).slice(2, 7)}`,
+                            kind: 'image',
+                            name: imageSubject || 'Generated image',
+                            uri: imgResult.uri,
+                            mimeType: 'image/png',
+                            addedAt: finishedAt,
+                            source: 'generated',
+                        },
+                        'generated',
+                    )
+                        .then((cachedItem) => cacheMediaAttachments([cachedItem]))
+                        .then((updated) => setRecentMedia(updated))
+                        .catch(() => { });
                     applyChatUpdate(
                         (prev) =>
                             prev.map((m) =>
@@ -4156,6 +4184,41 @@ export default function ChatPage({
             mounted = false;
         };
     }, []);
+
+    useEffect(() => {
+        if (!appMediaSheetOpen) return;
+        let cancelled = false;
+        const missing = recentMedia.filter(
+            (m) => m.kind === 'image' && m.uri && (!m.sizeBytes || m.sizeBytes <= 0),
+        );
+        if (missing.length === 0) return;
+        Promise.all(
+            recentMedia.map(async (item) => {
+                if (item.kind !== 'image' || !item.uri || (item.sizeBytes && item.sizeBytes > 0)) {
+                    return item;
+                }
+                const bytes = await getFileSizeBytes(item.uri);
+                if (bytes <= 0) return item;
+                return {
+                    ...item,
+                    sizeBytes: bytes,
+                    sizeLabel: formatBytes(bytes),
+                };
+            }),
+        )
+            .then((next) => {
+                if (cancelled) return;
+                saveRecentMedia(next)
+                    .then((saved) => {
+                        if (!cancelled) setRecentMedia(saved);
+                    })
+                    .catch(() => { });
+            })
+            .catch(() => { });
+        return () => {
+            cancelled = true;
+        };
+    }, [appMediaSheetOpen, recentMedia]);
 
     useEffect(() => {
         if (messages.length === 0) return;
@@ -5166,7 +5229,12 @@ export default function ChatPage({
                     </Pressable>
 
                     <Pressable
-                        onPress={() => animateDrawer(false)}
+                        onPress={() => {
+                            triggerHaptic('tap');
+                            Keyboard.dismiss();
+                            animateDrawer(false);
+                            setAppMediaSheetOpen(true);
+                        }}
                         android_ripple={{
                             color: isDark
                                 ? 'rgba(255, 255, 255, 0.07)'
@@ -6137,6 +6205,155 @@ export default function ChatPage({
             </BottomSheet>
 
             <BottomSheet
+                visible={appMediaSheetOpen}
+                onClose={() => setAppMediaSheetOpen(false)}
+                header={
+                    <Text style={[styles.sheetTitle, { color: textPrimary }]}>
+                        Media
+                    </Text>
+                }
+            >
+                {(() => {
+                    const allImages = recentMedia.filter((m) => m.kind === 'image' && Boolean(m.uri));
+                    const generatedImages = allImages.filter((m) => m.source === 'generated');
+                    const usedImages = allImages.filter((m) => m.source !== 'generated');
+                    const displayedImages =
+                        mediaFilterTab === 'generated'
+                            ? generatedImages
+                            : mediaFilterTab === 'used'
+                                ? usedImages
+                                : allImages;
+                    const totalBytes = allImages.reduce((sum, item) => sum + (item.sizeBytes || 0), 0);
+                    const surfaceBg = isDark
+                        ? 'rgba(255, 255, 255, 0.05)'
+                        : 'rgba(15, 23, 42, 0.04)';
+                    const activeChipBg = isDark
+                        ? 'rgba(255, 255, 255, 0.14)'
+                        : 'rgba(15, 23, 42, 0.1)';
+                    const tileBg = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.06)';
+                    const openMediaItem = (uri?: string) => {
+                        if (!uri) return;
+                        triggerHaptic('tap');
+                        const mediaLib = NativeModules.RivoMediaLibrary as
+                            | { openInGallery?: (u: string) => Promise<boolean> }
+                            | undefined;
+                        if (mediaLib?.openInGallery) {
+                            mediaLib.openInGallery(uri).catch(() => {
+                                Share.share({ url: uri, message: uri }).catch(() => { });
+                            });
+                            return;
+                        }
+                        Share.share({ url: uri, message: uri }).catch(() => { });
+                    };
+
+                    return (
+                        <View style={styles.ctxSheetContent}>
+                            <View style={[styles.usageHeroCard, { backgroundColor: surfaceBg }]}>
+                                <Text style={[styles.mediaHeroValue, { color: textPrimary }]}>
+                                    {formatBytes(totalBytes)}
+                                </Text>
+                                <Text style={[styles.usageHeroLabel, { color: mutedColor }]}>
+                                    {`${allImages.length} ${allImages.length === 1 ? 'image' : 'images'} cached on device`}
+                                </Text>
+                            </View>
+
+                            <View style={styles.usageStatsRow}>
+                                <Pressable
+                                    onPress={() => setMediaFilterTab('all')}
+                                    style={[
+                                        styles.usageStatChip,
+                                        { backgroundColor: mediaFilterTab === 'all' ? activeChipBg : surfaceBg },
+                                    ]}
+                                >
+                                    <Text style={[styles.usageStatVal, { color: textPrimary }]}>
+                                        {`${allImages.length}`}
+                                    </Text>
+                                    <Text style={[styles.usageStatKey, { color: mutedColor }]}>
+                                        All
+                                    </Text>
+                                </Pressable>
+                                <Pressable
+                                    onPress={() => setMediaFilterTab('generated')}
+                                    style={[
+                                        styles.usageStatChip,
+                                        { backgroundColor: mediaFilterTab === 'generated' ? activeChipBg : surfaceBg },
+                                    ]}
+                                >
+                                    <Text style={[styles.usageStatVal, { color: textPrimary }]}>
+                                        {`${generatedImages.length}`}
+                                    </Text>
+                                    <Text style={[styles.usageStatKey, { color: mutedColor }]}>
+                                        Generated
+                                    </Text>
+                                </Pressable>
+                                <Pressable
+                                    onPress={() => setMediaFilterTab('used')}
+                                    style={[
+                                        styles.usageStatChip,
+                                        { backgroundColor: mediaFilterTab === 'used' ? activeChipBg : surfaceBg },
+                                    ]}
+                                >
+                                    <Text style={[styles.usageStatVal, { color: textPrimary }]}>
+                                        {`${usedImages.length}`}
+                                    </Text>
+                                    <Text style={[styles.usageStatKey, { color: mutedColor }]}>
+                                        Used
+                                    </Text>
+                                </Pressable>
+                            </View>
+
+                            {displayedImages.length === 0 ? (
+                                <View style={[styles.mediaEmptyCard, { backgroundColor: surfaceBg }]}>
+                                    <Text style={[styles.mediaEmptyTitle, { color: textPrimary }]}>
+                                        No images yet
+                                    </Text>
+                                    <Text style={[styles.mediaEmptySub, { color: mutedColor }]}>
+                                        {mediaFilterTab === 'generated'
+                                            ? 'Generated images will appear here automatically.'
+                                            : mediaFilterTab === 'used'
+                                                ? 'Images you share in chat will appear here.'
+                                                : 'Used and generated images are stored here.'}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <ScrollView
+                                    style={styles.mediaGridScroll}
+                                    contentContainerStyle={styles.mediaGrid}
+                                    showsVerticalScrollIndicator={false}
+                                >
+                                    {displayedImages.map((item) => (
+                                        <Pressable
+                                            key={`${item.id}-${item.uri}`}
+                                            onPress={() => openMediaItem(item.uri)}
+                                            style={[styles.mediaGridTile, { backgroundColor: tileBg }]}
+                                        >
+                                            <Image
+                                                source={{ uri: item.uri }}
+                                                style={styles.mediaGridImg}
+                                                resizeMode="cover"
+                                            />
+                                            <View style={styles.mediaTileBadge}>
+                                                <Text style={styles.mediaTileBadgeText}>
+                                                    {item.source === 'generated' ? 'AI' : 'Used'}
+                                                </Text>
+                                            </View>
+                                            {item.sizeLabel ? (
+                                                <View style={styles.mediaTileSize}>
+                                                    <Text numberOfLines={1} style={styles.mediaTileSizeText}>
+                                                        {item.sizeLabel}
+                                                    </Text>
+                                                </View>
+                                            ) : null}
+                                        </Pressable>
+                                    ))}
+                                </ScrollView>
+                            )}
+                        </View>
+                    );
+                })()}
+            </BottomSheet>
+
+            <BottomSheet
                 visible={contextSheetOpen}
                 onClose={() => setContextSheetOpen(false)}
                 header={
@@ -6468,6 +6685,81 @@ const styles = StyleSheet.create({
         fontSize: 11.5,
         lineHeight: 15,
         fontWeight: '500',
+    },
+    mediaHeroValue: {
+        fontSize: 36,
+        lineHeight: 42,
+        fontWeight: '700',
+        letterSpacing: -0.9,
+        fontVariant: ['tabular-nums'],
+    },
+    mediaEmptyCard: {
+        borderRadius: 18,
+        paddingHorizontal: 18,
+        paddingVertical: 26,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        marginTop: 12,
+    },
+    mediaEmptyTitle: {
+        fontSize: 15,
+        fontWeight: '600',
+    },
+    mediaEmptySub: {
+        fontSize: 12.5,
+        textAlign: 'center',
+    },
+    mediaGridScroll: {
+        maxHeight: 340,
+        marginTop: 12,
+    },
+    mediaGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        paddingBottom: 6,
+    },
+    mediaGridTile: {
+        width: '31.5%',
+        aspectRatio: 1,
+        borderRadius: 14,
+        overflow: 'hidden',
+        position: 'relative',
+    },
+    mediaGridImg: {
+        width: '100%',
+        height: '100%',
+    },
+    mediaTileBadge: {
+        position: 'absolute',
+        top: 6,
+        left: 6,
+        backgroundColor: 'rgba(0, 0, 0, 0.58)',
+        borderRadius: 8,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+    },
+    mediaTileBadgeText: {
+        color: '#FFFFFF',
+        fontSize: 10,
+        fontWeight: '700',
+        letterSpacing: 0.2,
+    },
+    mediaTileSize: {
+        position: 'absolute',
+        bottom: 5,
+        right: 5,
+        backgroundColor: 'rgba(0, 0, 0, 0.58)',
+        borderRadius: 7,
+        paddingHorizontal: 5,
+        paddingVertical: 1.5,
+    },
+    mediaTileSizeText: {
+        color: '#FFFFFF',
+        fontSize: 9.5,
+        fontWeight: '600',
+        fontVariant: ['tabular-nums'],
     },
     heatmapCard: {
         borderRadius: 18,
