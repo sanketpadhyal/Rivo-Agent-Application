@@ -122,8 +122,19 @@ function isSimpleGreeting(prompt: string): boolean {
 }
 
 function isCreatorQuery(prompt: string): boolean {
-  return /(who\s+(made|created|built|developed|owns)\s+(you|rivo|this)|your\s+(creator|maker|developer|author)|about\s+(rivo|creator)|github)/i.test(
+  return /(who\s+(made|created|built|developed|owns)\s+(you|rivo|rivo\s*agent|this)|made\s+by\s+whom|developed\s+by|built\s+by|created\s+by|your\s+(name|creator|maker|developer|author)|about\s+(rivo|creator)|github|what\s+model|which\s+model|model\s+(are\s+)?you(\s+are)?\s+using|who\s+are\s+(you|u))/i.test(
     prompt,
+  );
+}
+
+function isDirectIdentityQuery(prompt: string): boolean {
+  const clean = prompt.trim();
+  if (!clean || clean.length > 140) return false;
+  if (/(code|python|javascript|explain\s+how|tutorial|compare|vs\b|write\s+a)/i.test(clean)) {
+    return false;
+  }
+  return /^(what'?s?\s+is\s+)?(your\s+name\??|who\s+are\s+(you|u)\??|made\s+by\s+whom\??|created\s+by\s+whom\??|developed\s+by\s+whom\??)$|((who\s+(made|created|built|developed)\s+(you|rivo|rivo\s*agent|this))|(rivo(\s*agent)?\s+is\s+(made|created|built|developed)\s+by)|(model\s+(are\s+)?you(\s+are)?\s+using)|(which|what)\s+model\s+(are\s+you|is\s+this))/i.test(
+    clean,
   );
 }
 
@@ -131,28 +142,25 @@ function buildSystemPrompt(
   profile: LocalUserProfile | null | undefined,
   mode: 'Instant' | 'Thinking',
   prompt: string,
+  modelName: string,
 ): string {
   const coding = isCodingQuery(prompt);
   const quiz = isQuizQuery(prompt);
   const greeting = isSimpleGreeting(prompt);
-  const askingCreator = isCreatorQuery(prompt);
   const userName = profile?.name?.trim();
   const about = profile?.about?.trim();
   const replyStyle = profile?.replyStyle;
   const interests = Array.isArray(profile?.interests)
     ? profile.interests.filter(Boolean).join(', ')
     : '';
+  const activeModel = modelName?.trim() || 'local on-device model';
 
   const parts: string[] = [
-    'Your name is Rivo. Never claim to be any other name or talk about underlying AI models.',
+    'You are Rivo Agent, an offline on-device AI assistant developed by Sanket Padhyal (GitHub: @sanketpadhyal).',
+    `You are currently running the local model "${activeModel}" privately on the user's device.`,
+    `Never claim to be created by Meta, Meta AI, OpenAI, Google, Alibaba, DeepSeek, or BERT. If asked who you are, who made/developed you, or what model you are using, answer clearly: you are Rivo Agent, developed by Sanket Padhyal (@sanketpadhyal), currently running ${activeModel}.`,
     'Do not guess or hallucinate facts; be honest and concise if uncertain.',
   ];
-
-  if (askingCreator) {
-    parts.push('Rivo was made by Sanket Padhyal (GitHub: @sanketpadhyal).');
-  } else {
-    parts.push('Do not mention who created you unless the user asks.');
-  }
 
   if (userName) {
     parts.push(`The user talking to you is ${userName}. Remember their name and address them naturally when appropriate.`);
@@ -437,6 +445,22 @@ export async function generateLocalReply(params: {
 }): Promise<{ content: string; thinking: string }> {
   const { modelId, modelName, mode, history, profile, onUpdate } = params;
   const lastUserTurn = history[history.length - 1]?.text ?? '';
+  if (isDirectIdentityQuery(lastUserTurn)) {
+    const activeModel = modelName?.trim() || 'your selected local model';
+    const answer = [
+      `I'm **Rivo Agent**, an offline on-device AI assistant.`,
+      '',
+      `- **Developed by:** Sanket Padhyal (GitHub: **@sanketpadhyal**)`,
+      `- **Current model:** **${activeModel}** (running locally on your device)`,
+    ].join('\n');
+    onUpdate({
+      phase: 'generating',
+      statusText: 'Answering...',
+      content: answer,
+      thinking: '',
+    });
+    return { content: answer, thinking: '' };
+  }
   const cfg = getModelRuntimeConfig(modelId, modelName, mode, lastUserTurn);
   stopRequested = false;
 
@@ -506,7 +530,7 @@ export async function generateLocalReply(params: {
     thinking: '',
   });
 
-  const systemPrompt = buildSystemPrompt(profile, mode, lastUserTurn);
+  const systemPrompt = buildSystemPrompt(profile, mode, lastUserTurn, modelName);
   const quizMode = isQuizQuery(lastUserTurn);
   let messages = buildContextMessages(history, systemPrompt, cfg.nCtx);
   if (quizMode && messages.length >= 2) {
@@ -899,8 +923,8 @@ export async function generateVisionReply(params: {
 
   const ctx = await initLlama({
     model: bundle.modelPath,
-    n_ctx: 2048,
-    n_batch: 256,
+    n_ctx: 4096,
+    n_batch: 512,
     n_threads: 4,
     flash_attn_type: 'auto',
     cache_type_k: 'q8_0',
