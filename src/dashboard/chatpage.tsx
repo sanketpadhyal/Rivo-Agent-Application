@@ -6414,11 +6414,30 @@ export default function ChatPage({
                                         </Text>
                                     </View>
                                 ) : (
-                                    <View style={styles.mediaGrid}>
-                                        {displayedImages.map((item) => (
+                                    (() => {
+                                        const leftCol: Array<{ item: MediaAttachment; aspectRatio: number }> = [];
+                                        const rightCol: Array<{ item: MediaAttachment; aspectRatio: number }> = [];
+                                        const ratios = [0.68, 1.05, 0.82, 0.66, 1.12, 0.78];
+                                        let leftHeight = 0;
+                                        let rightHeight = 0;
+                                        displayedImages.forEach((item, idx) => {
+                                            const aspectRatio = ratios[idx % ratios.length];
+                                            const estHeight = 1 / aspectRatio;
+                                            if (leftHeight <= rightHeight) {
+                                                leftCol.push({ item, aspectRatio });
+                                                leftHeight += estHeight;
+                                            } else {
+                                                rightCol.push({ item, aspectRatio });
+                                                rightHeight += estHeight;
+                                            }
+                                        });
+                                        const renderTile = (
+                                            entry: { item: MediaAttachment; aspectRatio: number },
+                                            keyPrefix: string,
+                                        ) => (
                                             <Pressable
-                                                key={`${item.id}-${item.uri}`}
-                                                onPress={() => openMediaItem(item.uri)}
+                                                key={`${keyPrefix}-${entry.item.id}-${entry.item.uri}`}
+                                                onPress={() => openMediaItem(entry.item.uri)}
                                                 android_ripple={{
                                                     color: isDark
                                                         ? 'rgba(255, 255, 255, 0.07)'
@@ -6426,31 +6445,32 @@ export default function ChatPage({
                                                     foreground: true,
                                                 }}
                                                 style={({ pressed }) => [
-                                                    styles.mediaGridTile,
-                                                    { backgroundColor: tileBg },
+                                                    styles.mediaMasonryTile,
+                                                    {
+                                                        aspectRatio: entry.aspectRatio,
+                                                        backgroundColor: tileBg,
+                                                    },
                                                     pressed && styles.mediaGridTilePressed,
                                                 ]}
                                             >
                                                 <Image
-                                                    source={{ uri: item.uri }}
+                                                    source={{ uri: entry.item.uri }}
                                                     style={styles.mediaGridImg}
                                                     resizeMode="cover"
                                                 />
-                                                <View style={styles.mediaTileBadge}>
-                                                    <Text style={styles.mediaTileBadgeText}>
-                                                        {item.source === 'generated' ? 'AI' : 'Used'}
-                                                    </Text>
-                                                </View>
-                                                {item.sizeLabel ? (
-                                                    <View style={styles.mediaTileSize}>
-                                                        <Text numberOfLines={1} style={styles.mediaTileSizeText}>
-                                                            {item.sizeLabel}
-                                                        </Text>
-                                                    </View>
-                                                ) : null}
                                             </Pressable>
-                                        ))}
-                                    </View>
+                                        );
+                                        return (
+                                            <View style={styles.mediaMasonryRow}>
+                                                <View style={styles.mediaMasonryCol}>
+                                                    {leftCol.map((entry) => renderTile(entry, 'l'))}
+                                                </View>
+                                                <View style={styles.mediaMasonryCol}>
+                                                    {rightCol.map((entry) => renderTile(entry, 'r'))}
+                                                </View>
+                                            </View>
+                                        );
+                                    })()
                                 )}
                             </Animated.View>
                         </View>
@@ -6856,19 +6876,20 @@ const styles = StyleSheet.create({
         fontSize: 12.5,
         textAlign: 'center',
     },
-    mediaGrid: {
+    mediaMasonryRow: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
+        gap: 3,
         marginTop: 12,
         paddingBottom: 8,
     },
-    mediaGridTile: {
-        width: '31.5%',
-        aspectRatio: 1,
-        borderRadius: 14,
+    mediaMasonryCol: {
+        flex: 1,
+        gap: 3,
+    },
+    mediaMasonryTile: {
+        width: '100%',
+        borderRadius: 4,
         overflow: 'hidden',
-        position: 'relative',
     },
     mediaGridImg: {
         width: '100%',
