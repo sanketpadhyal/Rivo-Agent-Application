@@ -4394,7 +4394,7 @@ export default function ChatPage({
                                 accessibilityLabel="Select model"
                                 isDark={isDark}
                                 radius={22}
-                                horizontalPadding={10}
+                                horizontalPadding={12}
                                 style={[
                                     styles.modelSelectPill,
                                     { backgroundColor: headerSurface },
@@ -4410,7 +4410,7 @@ export default function ChatPage({
                                 <Text
                                     numberOfLines={1}
                                     ellipsizeMode="tail"
-                                    maxFontSizeMultiplier={1.1}
+                                    maxFontSizeMultiplier={1.15}
                                     style={[styles.modelSelectPillText, { color: textPrimary }]}
                                 >
                                     {activeChatModel ? activeChatModel.name : 'Select model'}
@@ -6744,26 +6744,26 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 10,
-        minHeight: 42,
+        minHeight: 44,
         zIndex: 12,
     },
     headerLeft: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: 12,
         flexShrink: 0,
     },
     headerShadowWrap: {
-        borderRadius: 21,
+        borderRadius: 22,
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: 'rgba(15, 23, 42, 0.08)',
     },
     menuBtn: {
-        width: 40,
-        height: 40,
+        width: 44,
+        height: 44,
     },
     headerTitle: {
-        fontSize: 17.5,
+        fontSize: 19,
         fontWeight: '400',
         letterSpacing: -0.3,
     },
@@ -6781,18 +6781,18 @@ const styles = StyleSheet.create({
         maxWidth: '100%',
     },
     modelSelectPill: {
-        height: 40,
+        height: 44,
         flexShrink: 1,
         minWidth: 0,
-        maxWidth: 168,
+        maxWidth: 196,
     },
     modelSelectPillLogo: {
-        width: 17,
-        height: 17,
+        width: 18,
+        height: 18,
         borderRadius: 5,
     },
     modelSelectPillText: {
-        fontSize: 13.5,
+        fontSize: 14.5,
         fontWeight: '400',
         letterSpacing: -0.2,
         flexShrink: 1,
