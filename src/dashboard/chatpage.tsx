@@ -6323,20 +6323,10 @@ export default function ChatPage({
                                     </Text>
                                 </View>
                             ) : (
-                                <FlatList
-                                    data={displayedImages}
-                                    keyExtractor={(item) => `${item.id}-${item.uri}`}
-                                    numColumns={3}
-                                    style={styles.mediaGridScroll}
-                                    contentContainerStyle={styles.mediaGridList}
-                                    columnWrapperStyle={styles.mediaGridRow}
-                                    showsVerticalScrollIndicator={false}
-                                    initialNumToRender={12}
-                                    maxToRenderPerBatch={12}
-                                    windowSize={5}
-                                    removeClippedSubviews
-                                    renderItem={({ item }) => (
+                                <View style={styles.mediaGrid}>
+                                    {displayedImages.map((item) => (
                                         <Pressable
+                                            key={`${item.id}-${item.uri}`}
                                             onPress={() => openMediaItem(item.uri)}
                                             style={[styles.mediaGridTile, { backgroundColor: tileBg }]}
                                         >
@@ -6358,8 +6348,8 @@ export default function ChatPage({
                                                 </View>
                                             ) : null}
                                         </Pressable>
-                                    )}
-                                />
+                                    ))}
+                                </View>
                             )}
                         </View>
                     );
@@ -6723,20 +6713,15 @@ const styles = StyleSheet.create({
         fontSize: 12.5,
         textAlign: 'center',
     },
-    mediaGridScroll: {
-        maxHeight: 340,
-        marginTop: 12,
-    },
-    mediaGridList: {
+    mediaGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
         gap: 8,
+        marginTop: 12,
         paddingBottom: 8,
     },
-    mediaGridRow: {
-        gap: 8,
-    },
     mediaGridTile: {
-        flex: 1,
-        maxWidth: '32%',
+        width: '31.5%',
         aspectRatio: 1,
         borderRadius: 14,
         overflow: 'hidden',
