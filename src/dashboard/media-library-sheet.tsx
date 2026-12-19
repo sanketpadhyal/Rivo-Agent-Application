@@ -144,6 +144,29 @@ export async function cacheMediaAttachments(newItems: MediaAttachment[]): Promis
     return saveRecentMedia([...newItems, ...existing]);
 }
 
+export function buildDemoMediaItems(count = 100): MediaAttachment[] {
+    const items: MediaAttachment[] = [];
+    const now = Date.now();
+    for (let i = 0; i < count; i += 1) {
+        const isGenerated = i % 5 === 0 || i % 7 === 0;
+        const sizeBytes = isGenerated
+            ? 920_000 + ((i * 197_311) % 1_850_000)
+            : 260_000 + ((i * 131_071) % 1_450_000);
+        items.push({
+            id: `demo-media-${i + 1}`,
+            kind: 'image',
+            name: isGenerated ? `Generated ${i + 1}` : `Photo ${i + 1}`,
+            uri: `https://picsum.photos/seed/rivo-media-${i + 1}/400/400`,
+            mimeType: isGenerated ? 'image/png' : 'image/jpeg',
+            sizeBytes,
+            sizeLabel: formatBytes(sizeBytes),
+            source: isGenerated ? 'generated' : 'used',
+            addedAt: now - i * 3_600_000,
+        });
+    }
+    return items;
+}
+
 export function getToolLabelForAttachments(attachments: MediaAttachment[]): {
     toolName: string;
     loadingText: string;

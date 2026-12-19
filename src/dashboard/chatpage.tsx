@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Animated,
     AppState,
@@ -36,6 +36,7 @@ import type { LocalUserProfile } from '../setup-pages/user-profile';
 import VoiceModelDownload from '../setup-pages/voicemodelpage/voicemodel-download';
 import UniversalLoader from '../universal-loader';
 import {
+    buildDemoMediaItems,
     cacheMediaAttachments,
     formatBytes,
     getFileSizeBytes,
@@ -3036,6 +3037,7 @@ export default function ChatPage({
     const [renameDraft, setRenameDraft] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const demoMediaItems = useMemo(() => buildDemoMediaItems(100), []);
     const [usageSheetOpen, setUsageSheetOpen] = useState(false);
     const [appMediaSheetOpen, setAppMediaSheetOpen] = useState(false);
     const [mediaFilterTab, setMediaFilterTab] = useState<'all' | 'generated' | 'used'>('all');
@@ -4189,7 +4191,11 @@ export default function ChatPage({
         if (!appMediaSheetOpen) return;
         let cancelled = false;
         const missing = recentMedia.filter(
-            (m) => m.kind === 'image' && m.uri && (!m.sizeBytes || m.sizeBytes <= 0),
+            (m) =>
+                m.kind === 'image' &&
+                m.uri &&
+                !m.uri.startsWith('http') &&
+                (!m.sizeBytes || m.sizeBytes <= 0),
         );
         if (missing.length === 0) return;
         Promise.all(
@@ -6214,7 +6220,8 @@ export default function ChatPage({
                 }
             >
                 {(() => {
-                    const allImages = recentMedia.filter((m) => m.kind === 'image' && Boolean(m.uri));
+                    const realImages = recentMedia.filter((m) => m.kind === 'image' && Boolean(m.uri));
+                    const allImages = realImages.length > 0 ? realImages : demoMediaItems;
                     const generatedImages = allImages.filter((m) => m.source === 'generated');
                     const usedImages = allImages.filter((m) => m.source !== 'generated');
                     const displayedImages =
@@ -6316,14 +6323,20 @@ export default function ChatPage({
                                     </Text>
                                 </View>
                             ) : (
-                                <ScrollView
+                                <FlatList
+                                    data={displayedImages}
+                                    keyExtractor={(item) => `${item.id}-${item.uri}`}
+                                    numColumns={3}
                                     style={styles.mediaGridScroll}
-                                    contentContainerStyle={styles.mediaGrid}
+                                    contentContainerStyle={styles.mediaGridList}
+                                    columnWrapperStyle={styles.mediaGridRow}
                                     showsVerticalScrollIndicator={false}
-                                >
-                                    {displayedImages.map((item) => (
+                                    initialNumToRender={12}
+                                    maxToRenderPerBatch={12}
+                                    windowSize={5}
+                                    removeClippedSubviews
+                                    renderItem={({ item }) => (
                                         <Pressable
-                                            key={`${item.id}-${item.uri}`}
                                             onPress={() => openMediaItem(item.uri)}
                                             style={[styles.mediaGridTile, { backgroundColor: tileBg }]}
                                         >
@@ -6345,8 +6358,8 @@ export default function ChatPage({
                                                 </View>
                                             ) : null}
                                         </Pressable>
-                                    ))}
-                                </ScrollView>
+                                    )}
+                                />
                             )}
                         </View>
                     );
@@ -6714,14 +6727,16 @@ const styles = StyleSheet.create({
         maxHeight: 340,
         marginTop: 12,
     },
-    mediaGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
+    mediaGridList: {
         gap: 8,
-        paddingBottom: 6,
+        paddingBottom: 8,
+    },
+    mediaGridRow: {
+        gap: 8,
     },
     mediaGridTile: {
-        width: '31.5%',
+        flex: 1,
+        maxWidth: '32%',
         aspectRatio: 1,
         borderRadius: 14,
         overflow: 'hidden',
