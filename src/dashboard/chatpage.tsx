@@ -4435,34 +4435,6 @@ export default function ChatPage({
                                 </Svg>
                             </TactilePillButton>
                         </View>
-
-                        <View style={!isDark ? styles.headerShadowWrap : undefined}>
-                            <TactilePillButton
-                                onPress={() => {
-                                    Keyboard.dismiss();
-                                    setModelDropdownOpen(false);
-                                    setModelsOpen(true);
-                                }}
-                                accessibilityLabel="Models"
-                                isDark={isDark}
-                                radius={22}
-                                style={[
-                                    styles.menuBtn,
-                                    { backgroundColor: headerSurface },
-                                ]}
-                            >
-                                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                    <Path
-                                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.75}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                </Svg>
-                            </TactilePillButton>
-                        </View>
                     </View>
                 </View>
 
@@ -5226,11 +5198,16 @@ export default function ChatPage({
                         <Text style={[styles.drawerNavText, { color: textPrimary }]}>
                             Media
                         </Text>
-                        <View style={[styles.drawerDot, { backgroundColor: accentBlue }]} />
                     </Pressable>
 
                     <Pressable
-                        onPress={() => animateDrawer(false)}
+                        onPress={() => {
+                            triggerHaptic('tap');
+                            Keyboard.dismiss();
+                            setModelDropdownOpen(false);
+                            animateDrawer(false);
+                            setModelsOpen(true);
+                        }}
                         android_ripple={{
                             color: isDark
                                 ? 'rgba(255, 255, 255, 0.07)'
@@ -5239,31 +5216,17 @@ export default function ChatPage({
                         style={styles.drawerNavItem}
                     >
                         <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
-                            <Rect
-                                x={3.5}
-                                y={4.5}
-                                width={17}
-                                height={15.5}
-                                rx={4}
+                            <Path
+                                d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"
                                 fill="none"
                                 stroke={textPrimary}
                                 strokeWidth={1.85}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
                             />
-                            <Path
-                                d="M3.5 8.5a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v1.1H3.5V8.5z"
-                                fill={textPrimary}
-                            />
-                            <Circle cx={7.6} cy={13.1} r={0.95} fill={textPrimary} />
-                            <Circle cx={10.5} cy={13.1} r={0.95} fill={textPrimary} />
-                            <Circle cx={13.5} cy={13.1} r={0.95} fill={textPrimary} />
-                            <Circle cx={16.4} cy={13.1} r={0.95} fill={textPrimary} />
-                            <Circle cx={7.6} cy={16.3} r={0.95} fill={textPrimary} />
-                            <Circle cx={10.5} cy={16.3} r={0.95} fill={textPrimary} />
-                            <Circle cx={13.5} cy={16.3} r={0.95} fill={textPrimary} />
-                            <Circle cx={16.4} cy={16.3} r={0.95} fill={textPrimary} />
                         </Svg>
                         <Text style={[styles.drawerNavText, { color: textPrimary }]}>
-                            Scheduled
+                            Models
                         </Text>
                     </Pressable>
 
