@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, useColorScheme } from 'react-native';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -21,6 +21,22 @@ function RootNavigator() {
   const [initializing, setInitializing] = useState(true);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
+  const splashHiddenRef = useRef(false);
+
+  const hideSplashOnce = useCallback(() => {
+    if (splashHiddenRef.current) return;
+    splashHiddenRef.current = true;
+    ExpoSplashScreen.hideAsync().catch(() => { });
+  }, []);
+
+  const handleRootLayout = useCallback(() => {
+    if (splashHiddenRef.current) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        hideSplashOnce();
+      });
+    });
+  }, [hideSplashOnce]);
 
   useEffect(() => {
     let active = true;
@@ -50,10 +66,10 @@ function RootNavigator() {
   }, []);
 
   useEffect(() => {
-    if (!initializing) {
-      ExpoSplashScreen.hideAsync().catch(() => { });
-    }
-  }, [initializing]);
+    if (initializing) return;
+    const fallbackTimer = setTimeout(hideSplashOnce, 1200);
+    return () => clearTimeout(fallbackTimer);
+  }, [initializing, hideSplashOnce]);
 
   if (initializing) {
     return (
@@ -81,38 +97,43 @@ function RootNavigator() {
       : '#FFFFFF';
 
   return (
-    <PageTransition
-      items={mainScreens}
-      activeIndex={activeScreenIndex}
-      backgroundColor={backgroundColor}
-      renderPage={(screen) => {
-        if (screen === 'setup' && profile) {
-          return (
-            <SetupFlow
-              profile={profile}
-              onComplete={(nextProfile) => {
-                setProfile(nextProfile);
-              }}
-            />
-          );
-        }
-        if (screen === 'home' && user && profile) {
-          return (
-            <ChatPage
-              user={user}
-              profile={profile}
-              isActive={activeScreenIndex === 2}
-              onSignOut={async () => {
-                await clearUserProfile();
-                await signOutGoogle();
-                setProfile(null);
-              }}
-            />
-          );
-        }
-        return <AuthScreen />;
-      }}
-    />
+    <View
+      style={{ flex: 1, backgroundColor }}
+      onLayout={handleRootLayout}
+    >
+      <PageTransition
+        items={mainScreens}
+        activeIndex={activeScreenIndex}
+        backgroundColor={backgroundColor}
+        renderPage={(screen) => {
+          if (screen === 'setup' && profile) {
+            return (
+              <SetupFlow
+                profile={profile}
+                onComplete={(nextProfile) => {
+                  setProfile(nextProfile);
+                }}
+              />
+            );
+          }
+          if (screen === 'home' && user && profile) {
+            return (
+              <ChatPage
+                user={user}
+                profile={profile}
+                isActive={activeScreenIndex === 2}
+                onSignOut={async () => {
+                  await clearUserProfile();
+                  await signOutGoogle();
+                  setProfile(null);
+                }}
+              />
+            );
+          }
+          return <AuthScreen />;
+        }}
+      />
+    </View>
   );
 }
 
