@@ -6343,8 +6343,8 @@ export default function ChatPage({
                                                 onPress={() => handleSelectMediaTab(tab.key)}
                                                 android_ripple={{
                                                     color: isDark
-                                                        ? 'rgba(255, 255, 255, 0.14)'
-                                                        : 'rgba(15, 23, 42, 0.1)',
+                                                        ? 'rgba(255, 255, 255, 0.07)'
+                                                        : 'rgba(15, 23, 42, 0.05)',
                                                 }}
                                                 style={({ pressed }) => [
                                                     styles.mediaTabChipBtn,
@@ -6420,7 +6420,9 @@ export default function ChatPage({
                                                 key={`${item.id}-${item.uri}`}
                                                 onPress={() => openMediaItem(item.uri)}
                                                 android_ripple={{
-                                                    color: 'rgba(255, 255, 255, 0.22)',
+                                                    color: isDark
+                                                        ? 'rgba(255, 255, 255, 0.07)'
+                                                        : 'rgba(15, 23, 42, 0.05)',
                                                     foreground: true,
                                                 }}
                                                 style={({ pressed }) => [
