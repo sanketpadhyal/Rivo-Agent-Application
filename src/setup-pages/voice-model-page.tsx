@@ -70,6 +70,8 @@ export default function VoiceModelPage({
 
     const focusAnim = useRef(new Animated.Value(0)).current;
     const stageAnim = useRef(new Animated.Value(0)).current;
+    const introScrollRef = useRef<ScrollView>(null);
+    const introScrollY = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         let mounted = true;
@@ -106,6 +108,8 @@ export default function VoiceModelPage({
     }, [isActive, focusAnim]);
 
     const openDownload = useCallback(() => {
+        introScrollRef.current?.scrollTo({ y: 0, animated: false });
+        introScrollY.setValue(0);
         setShowDownload(true);
         Animated.timing(stageAnim, {
             toValue: 1,
@@ -192,6 +196,15 @@ export default function VoiceModelPage({
     const iconTranslateY = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
         outputRange: [0, -100, 94.5, -100],
+    });
+    const combinedIconTranslateY = Animated.add(
+        iconTranslateY,
+        Animated.multiply(introScrollY, -1),
+    );
+    const introIconOpacity = introScrollY.interpolate({
+        inputRange: [0, 32, 88],
+        outputRange: [1, 1, 0],
+        extrapolate: 'clamp',
     });
     const iconDockScale = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
@@ -296,9 +309,10 @@ export default function VoiceModelPage({
                     {
                         top: insets.top + 12 + 40 + 22 + 22,
                         left: (width - ICON_SIZE) / 2,
+                        opacity: introIconOpacity,
                         transform: [
                             { translateX: iconTranslateX },
-                            { translateY: iconTranslateY },
+                            { translateY: combinedIconTranslateY },
                             { scale: iconDockScale },
                         ],
                     },
@@ -345,10 +359,16 @@ export default function VoiceModelPage({
                     },
                 ]}
             >
-                <ScrollView
+                <Animated.ScrollView
+                    ref={introScrollRef}
                     style={styles.scroll}
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
+                    scrollEventThrottle={16}
+                    onScroll={Animated.event(
+                        [{ nativeEvent: { contentOffset: { y: introScrollY } } }],
+                        { useNativeDriver: true },
+                    )}
                 >
                     <View style={styles.hero}>
                         <View style={styles.iconSpacer} />
@@ -407,7 +427,7 @@ export default function VoiceModelPage({
                             />
                         </AppleCard>
                     </View>
-                </ScrollView>
+                </Animated.ScrollView>
 
                 <View style={styles.footer}>
                     <UniversalButton

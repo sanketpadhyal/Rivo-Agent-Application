@@ -42,6 +42,8 @@ export default function ImageRecognisationPage({
 
     const focusAnim = useRef(new Animated.Value(0)).current;
     const stageAnim = useRef(new Animated.Value(0)).current;
+    const introScrollRef = useRef<ScrollView>(null);
+    const introScrollY = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         let mounted = true;
@@ -78,6 +80,8 @@ export default function ImageRecognisationPage({
     }, [isActive, focusAnim]);
 
     const openDownload = useCallback(() => {
+        introScrollRef.current?.scrollTo({ y: 0, animated: false });
+        introScrollY.setValue(0);
         setShowDownload(true);
         Animated.timing(stageAnim, {
             toValue: 1,
@@ -139,6 +143,15 @@ export default function ImageRecognisationPage({
     const iconTranslateY = stageAnim.interpolate({
         inputRange: [0, 1],
         outputRange: [0, deltaY],
+    });
+    const combinedIconTranslateY = Animated.add(
+        iconTranslateY,
+        Animated.multiply(introScrollY, -1),
+    );
+    const introIconOpacity = introScrollY.interpolate({
+        inputRange: [0, 32, 88],
+        outputRange: [1, 1, 0],
+        extrapolate: 'clamp',
     });
     const iconDockScale = stageAnim.interpolate({
         inputRange: [0, 1],
@@ -245,9 +258,10 @@ export default function ImageRecognisationPage({
                     {
                         top: insets.top + 12 + 40 + 22 + 22,
                         left: (width - ICON_SIZE) / 2,
+                        opacity: introIconOpacity,
                         transform: [
                             { translateX: iconTranslateX },
-                            { translateY: iconTranslateY },
+                            { translateY: combinedIconTranslateY },
                             { scale: iconDockScale },
                         ],
                     },
@@ -294,10 +308,16 @@ export default function ImageRecognisationPage({
                     },
                 ]}
             >
-                <ScrollView
+                <Animated.ScrollView
+                    ref={introScrollRef}
                     style={styles.scroll}
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
+                    scrollEventThrottle={16}
+                    onScroll={Animated.event(
+                        [{ nativeEvent: { contentOffset: { y: introScrollY } } }],
+                        { useNativeDriver: true },
+                    )}
                 >
                     <View style={styles.hero}>
                         <View style={styles.iconSpacer} />
@@ -349,7 +369,7 @@ export default function ImageRecognisationPage({
                             />
                         </AppleCard>
                     </View>
-                </ScrollView>
+                </Animated.ScrollView>
 
                 <View style={styles.footer}>
                     <UniversalButton

@@ -75,6 +75,8 @@ export default function ChatModelPage({
 
     const focusAnim = useRef(new Animated.Value(0)).current;
     const stageAnim = useRef(new Animated.Value(0)).current;
+    const introScrollRef = useRef<ScrollView>(null);
+    const introScrollY = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         let mounted = true;
@@ -111,6 +113,8 @@ export default function ChatModelPage({
     }, [isActive, focusAnim]);
 
     const openDownload = useCallback(() => {
+        introScrollRef.current?.scrollTo({ y: 0, animated: false });
+        introScrollY.setValue(0);
         setShowDownload(true);
         Animated.timing(stageAnim, {
             toValue: 1,
@@ -208,6 +212,15 @@ export default function ChatModelPage({
     const iconTranslateY = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
         outputRange: [0, -100, 75.5, -100],
+    });
+    const combinedIconTranslateY = Animated.add(
+        iconTranslateY,
+        Animated.multiply(introScrollY, -1),
+    );
+    const introIconOpacity = introScrollY.interpolate({
+        inputRange: [0, 32, 88],
+        outputRange: [1, 1, 0],
+        extrapolate: 'clamp',
     });
     const iconDockScale = stageAnim.interpolate({
         inputRange: [0, 1, 2, 3],
@@ -313,9 +326,10 @@ export default function ChatModelPage({
                     {
                         top: insets.top + 12 + 40 + 22 + 22,
                         left: (width - ICON_SIZE) / 2,
+                        opacity: introIconOpacity,
                         transform: [
                             { translateX: iconTranslateX },
-                            { translateY: iconTranslateY },
+                            { translateY: combinedIconTranslateY },
                             { scale: iconDockScale },
                         ],
                     },
@@ -363,11 +377,17 @@ export default function ChatModelPage({
                         },
                     ]}
                 >
-                    <ScrollView
+                    <Animated.ScrollView
+                        ref={introScrollRef}
                         style={styles.scroll}
                         contentContainerStyle={styles.scrollContent}
                         showsVerticalScrollIndicator={false}
                         keyboardShouldPersistTaps="handled"
+                        scrollEventThrottle={16}
+                        onScroll={Animated.event(
+                            [{ nativeEvent: { contentOffset: { y: introScrollY } } }],
+                            { useNativeDriver: true },
+                        )}
                     >
                         <View style={styles.heroSpacer} />
                         <Animated.View
@@ -407,7 +427,7 @@ export default function ChatModelPage({
                                 Once you continue, you will be redirected to the model download page where you can download local chat models.
                             </Text>
                         </Animated.View>
-                    </ScrollView>
+                    </Animated.ScrollView>
 
                     <UniversalButton
                         onPress={openDownload}
