@@ -1514,21 +1514,29 @@ export default function ChatModelDownload({
                     />
                 ) : (
                     <>
-                        <View style={styles.catalogInset}>
-                            <Text style={[styles.title, isDark && styles.titleDark]}>
-                                Download Chat Model
-                            </Text>
-                            <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-                                Pick a local GGUF model to run offline on your phone.
-                            </Text>
-                        </View>
-
-                        <View
-                            style={[
-                                styles.stickyControls,
-                                { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
-                            ]}
+                        <ScrollView
+                            ref={listRef}
+                            style={styles.list}
+                            contentContainerStyle={styles.listContent}
+                            stickyHeaderIndices={[1]}
+                            showsVerticalScrollIndicator={false}
+                            keyboardShouldPersistTaps="handled"
                         >
+                            <View style={styles.catalogInset}>
+                                <Text style={[styles.title, isDark && styles.titleDark]}>
+                                    Download Chat Model
+                                </Text>
+                                <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
+                                    Pick a local GGUF model to run offline on your phone.
+                                </Text>
+                            </View>
+
+                            <View
+                                style={[
+                                    styles.stickyControls,
+                                    { backgroundColor: isDark ? '#131F22' : '#FFFFFF' },
+                                ]}
+                            >
                                 <Pressable
                                     onPress={() => inputRef.current?.focus()}
                                     style={[
@@ -1664,13 +1672,6 @@ export default function ChatModelDownload({
                                 </ScrollView>
                             </View>
 
-                        <ScrollView
-                            ref={listRef}
-                            style={styles.list}
-                            contentContainerStyle={styles.listContent}
-                            showsVerticalScrollIndicator={false}
-                            keyboardShouldPersistTaps="handled"
-                        >
                             <Animated.View
                                 style={[
                                     styles.catalogInset,

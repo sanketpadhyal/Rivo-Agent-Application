@@ -1282,16 +1282,27 @@ export default function VoiceModelDownload({
                     />
                 ) : (
                     <>
-                        <View style={styles.titleSection}>
-                            <Text style={[styles.title, isDark && styles.titleDark]}>
-                                Download Voice Model
-                            </Text>
-                            <Text style={[styles.subtitle, isDark && styles.subtitleDark]}>
-                                Pick a local talk-back voice GGUF model for offline voice calls.
-                            </Text>
-                        </View>
+                        <ScrollView
+                            ref={listRef}
+                            style={styles.scroll}
+                            contentContainerStyle={[
+                                styles.scrollContent,
+                                { paddingBottom: Math.max(108, insets.bottom + 96) },
+                            ]}
+                            showsVerticalScrollIndicator={false}
+                            keyboardShouldPersistTaps="always"
+                            stickyHeaderIndices={[1]}
+                        >
+                            <View style={styles.titleSection}>
+                                <Text style={[styles.title, isDark && styles.titleDark]}>
+                                    Download Voice Model
+                                </Text>
+                                <Text style={[styles.subtitle, isDark && styles.subtitleDark]}>
+                                    Pick a local talk-back voice GGUF model for offline voice calls.
+                                </Text>
+                            </View>
 
-                        <View style={[styles.stickyControls, isDark && styles.stickyControlsDark]}>
+                            <View style={[styles.stickyControls, isDark && styles.stickyControlsDark]}>
                                 <Pressable
                                     onPress={() => inputRef.current?.focus()}
                                     style={[
@@ -1424,16 +1435,6 @@ export default function VoiceModelDownload({
                                 </ScrollView>
                             </View>
 
-                        <ScrollView
-                            ref={listRef}
-                            style={styles.scroll}
-                            contentContainerStyle={[
-                                styles.scrollContent,
-                                { paddingBottom: Math.max(108, insets.bottom + 96) },
-                            ]}
-                            showsVerticalScrollIndicator={false}
-                            keyboardShouldPersistTaps="always"
-                        >
                             <Animated.View
                                 style={[
                                     styles.catalogInset,
