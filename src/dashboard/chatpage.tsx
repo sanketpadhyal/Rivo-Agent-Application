@@ -4371,13 +4371,21 @@ export default function ChatPage({
                             </TactilePillButton>
                         </View>
 
-                        <Text style={[styles.headerTitle, { color: textPrimary }]}>
+                        <Text
+                            maxFontSizeMultiplier={1.15}
+                            style={[styles.headerTitle, { color: textPrimary }]}
+                        >
                             Rivo AI
                         </Text>
                     </View>
 
                     <View style={styles.headerRight}>
-                        <View style={!isDark ? styles.headerShadowWrap : undefined}>
+                        <View
+                            style={[
+                                styles.modelSelectPillWrap,
+                                !isDark ? styles.headerShadowWrap : undefined,
+                            ]}
+                        >
                             <TactilePillButton
                                 onPress={() => {
                                     Keyboard.dismiss();
@@ -4386,7 +4394,7 @@ export default function ChatPage({
                                 accessibilityLabel="Select model"
                                 isDark={isDark}
                                 radius={22}
-                                horizontalPadding={12}
+                                horizontalPadding={10}
                                 style={[
                                     styles.modelSelectPill,
                                     { backgroundColor: headerSurface },
@@ -4401,6 +4409,8 @@ export default function ChatPage({
                                 ) : null}
                                 <Text
                                     numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                    maxFontSizeMultiplier={1.1}
                                     style={[styles.modelSelectPillText, { color: textPrimary }]}
                                 >
                                     {activeChatModel ? activeChatModel.name : 'Select model'}
@@ -6733,44 +6743,56 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        minHeight: 44,
+        gap: 10,
+        minHeight: 42,
         zIndex: 12,
     },
     headerLeft: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 14,
+        gap: 10,
+        flexShrink: 0,
     },
     headerShadowWrap: {
-        borderRadius: 22,
+        borderRadius: 21,
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: 'rgba(15, 23, 42, 0.08)',
     },
     menuBtn: {
-        width: 44,
-        height: 44,
+        width: 40,
+        height: 40,
     },
     headerTitle: {
-        fontSize: 19,
+        fontSize: 17.5,
         fontWeight: '400',
         letterSpacing: -0.3,
     },
     headerRight: {
+        flex: 1,
+        minWidth: 0,
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'flex-end',
         gap: 8,
     },
+    modelSelectPillWrap: {
+        flexShrink: 1,
+        minWidth: 0,
+        maxWidth: '100%',
+    },
     modelSelectPill: {
-        height: 44,
-        maxWidth: 184,
+        height: 40,
+        flexShrink: 1,
+        minWidth: 0,
+        maxWidth: 168,
     },
     modelSelectPillLogo: {
-        width: 18,
-        height: 18,
+        width: 17,
+        height: 17,
         borderRadius: 5,
     },
     modelSelectPillText: {
-        fontSize: 14.5,
+        fontSize: 13.5,
         fontWeight: '400',
         letterSpacing: -0.2,
         flexShrink: 1,
