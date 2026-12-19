@@ -3041,6 +3041,33 @@ export default function ChatPage({
     const [usageSheetOpen, setUsageSheetOpen] = useState(false);
     const [appMediaSheetOpen, setAppMediaSheetOpen] = useState(false);
     const [mediaFilterTab, setMediaFilterTab] = useState<'all' | 'generated' | 'used'>('all');
+    const [mediaTabsWidth, setMediaTabsWidth] = useState(0);
+    const mediaTabAnim = useRef(new Animated.Value(0)).current;
+    const mediaGridAnim = useRef(new Animated.Value(1)).current;
+    const handleSelectMediaTab = useCallback(
+        (nextTab: 'all' | 'generated' | 'used') => {
+            if (nextTab === mediaFilterTab) return;
+            triggerHaptic('tap');
+            const targetIdx = nextTab === 'all' ? 0 : nextTab === 'generated' ? 1 : 2;
+            setMediaFilterTab(nextTab);
+            Animated.spring(mediaTabAnim, {
+                toValue: targetIdx,
+                stiffness: 340,
+                damping: 26,
+                mass: 0.85,
+                useNativeDriver: true,
+            }).start();
+            mediaGridAnim.stopAnimation();
+            mediaGridAnim.setValue(0);
+            Animated.timing(mediaGridAnim, {
+                toValue: 1,
+                duration: 240,
+                easing: Easing.bezier(0.22, 1, 0.36, 1),
+                useNativeDriver: true,
+            }).start();
+        },
+        [mediaFilterTab, mediaTabAnim, mediaGridAnim],
+    );
     const [selectedUsageDay, setSelectedUsageDay] = useState<{ key: string; tokens: number } | null>(null);
     const [tokenUsage, setTokenUsage] = useState<TokenUsageRecord>(createEmptyTokenUsage);
     const tokenUsageRef = useRef<TokenUsageRecord>(tokenUsage);
@@ -6264,93 +6291,166 @@ export default function ChatPage({
                                 </Text>
                             </View>
 
-                            <View style={styles.usageStatsRow}>
-                                <Pressable
-                                    onPress={() => setMediaFilterTab('all')}
-                                    style={[
-                                        styles.usageStatChip,
-                                        { backgroundColor: mediaFilterTab === 'all' ? activeChipBg : surfaceBg },
-                                    ]}
-                                >
-                                    <Text style={[styles.usageStatVal, { color: textPrimary }]}>
-                                        {`${allImages.length}`}
-                                    </Text>
-                                    <Text style={[styles.usageStatKey, { color: mutedColor }]}>
-                                        All
-                                    </Text>
-                                </Pressable>
-                                <Pressable
-                                    onPress={() => setMediaFilterTab('generated')}
-                                    style={[
-                                        styles.usageStatChip,
-                                        { backgroundColor: mediaFilterTab === 'generated' ? activeChipBg : surfaceBg },
-                                    ]}
-                                >
-                                    <Text style={[styles.usageStatVal, { color: textPrimary }]}>
-                                        {`${generatedImages.length}`}
-                                    </Text>
-                                    <Text style={[styles.usageStatKey, { color: mutedColor }]}>
-                                        Generated
-                                    </Text>
-                                </Pressable>
-                                <Pressable
-                                    onPress={() => setMediaFilterTab('used')}
-                                    style={[
-                                        styles.usageStatChip,
-                                        { backgroundColor: mediaFilterTab === 'used' ? activeChipBg : surfaceBg },
-                                    ]}
-                                >
-                                    <Text style={[styles.usageStatVal, { color: textPrimary }]}>
-                                        {`${usedImages.length}`}
-                                    </Text>
-                                    <Text style={[styles.usageStatKey, { color: mutedColor }]}>
-                                        Used
-                                    </Text>
-                                </Pressable>
+                            <View
+                                style={styles.usageStatsRow}
+                                onLayout={(e) => {
+                                    const w = e.nativeEvent.layout.width;
+                                    if (w > 0 && Math.abs(w - mediaTabsWidth) > 1) {
+                                        setMediaTabsWidth(w);
+                                    }
+                                }}
+                            >
+                                <View pointerEvents="none" style={styles.mediaTabBgRow}>
+                                    <View style={[styles.mediaTabBgChip, { backgroundColor: surfaceBg }]} />
+                                    <View style={[styles.mediaTabBgChip, { backgroundColor: surfaceBg }]} />
+                                    <View style={[styles.mediaTabBgChip, { backgroundColor: surfaceBg }]} />
+                                </View>
+                                {mediaTabsWidth > 0 ? (
+                                    <Animated.View
+                                        pointerEvents="none"
+                                        style={[
+                                            styles.mediaTabSlidingPill,
+                                            {
+                                                width: (mediaTabsWidth - 16) / 3,
+                                                backgroundColor: activeChipBg,
+                                                transform: [
+                                                    {
+                                                        translateX: mediaTabAnim.interpolate({
+                                                            inputRange: [0, 1, 2],
+                                                            outputRange: [
+                                                                0,
+                                                                (mediaTabsWidth - 16) / 3 + 8,
+                                                                ((mediaTabsWidth - 16) / 3 + 8) * 2,
+                                                            ],
+                                                        }),
+                                                    },
+                                                ],
+                                            },
+                                        ]}
+                                    />
+                                ) : null}
+                                {(
+                                    [
+                                        { key: 'all', label: 'All', count: allImages.length },
+                                        { key: 'generated', label: 'Generated', count: generatedImages.length },
+                                        { key: 'used', label: 'Used', count: usedImages.length },
+                                    ] as const
+                                ).map((tab) => {
+                                    const active = mediaFilterTab === tab.key;
+                                    return (
+                                        <View key={tab.key} style={styles.mediaTabChipWrap}>
+                                            <Pressable
+                                                onPress={() => handleSelectMediaTab(tab.key)}
+                                                android_ripple={{
+                                                    color: isDark
+                                                        ? 'rgba(255, 255, 255, 0.14)'
+                                                        : 'rgba(15, 23, 42, 0.1)',
+                                                }}
+                                                style={({ pressed }) => [
+                                                    styles.mediaTabChipBtn,
+                                                    pressed && styles.mediaTabChipPressed,
+                                                ]}
+                                            >
+                                                <Text
+                                                    style={[
+                                                        styles.usageStatVal,
+                                                        {
+                                                            color: active ? textPrimary : mutedColor,
+                                                        },
+                                                    ]}
+                                                >
+                                                    {`${tab.count}`}
+                                                </Text>
+                                                <Text
+                                                    style={[
+                                                        styles.usageStatKey,
+                                                        {
+                                                            color: active ? textPrimary : mutedColor,
+                                                            opacity: active ? 0.92 : 0.78,
+                                                        },
+                                                    ]}
+                                                >
+                                                    {tab.label}
+                                                </Text>
+                                            </Pressable>
+                                        </View>
+                                    );
+                                })}
                             </View>
 
-                            {displayedImages.length === 0 ? (
-                                <View style={[styles.mediaEmptyCard, { backgroundColor: surfaceBg }]}>
-                                    <Text style={[styles.mediaEmptyTitle, { color: textPrimary }]}>
-                                        No images yet
-                                    </Text>
-                                    <Text style={[styles.mediaEmptySub, { color: mutedColor }]}>
-                                        {mediaFilterTab === 'generated'
-                                            ? 'Generated images will appear here automatically.'
-                                            : mediaFilterTab === 'used'
-                                                ? 'Images you share in chat will appear here.'
-                                                : 'Used and generated images are stored here.'}
-                                    </Text>
-                                </View>
-                            ) : (
-                                <View style={styles.mediaGrid}>
-                                    {displayedImages.map((item) => (
-                                        <Pressable
-                                            key={`${item.id}-${item.uri}`}
-                                            onPress={() => openMediaItem(item.uri)}
-                                            style={[styles.mediaGridTile, { backgroundColor: tileBg }]}
-                                        >
-                                            <Image
-                                                source={{ uri: item.uri }}
-                                                style={styles.mediaGridImg}
-                                                resizeMode="cover"
-                                            />
-                                            <View style={styles.mediaTileBadge}>
-                                                <Text style={styles.mediaTileBadgeText}>
-                                                    {item.source === 'generated' ? 'AI' : 'Used'}
-                                                </Text>
-                                            </View>
-                                            {item.sizeLabel ? (
-                                                <View style={styles.mediaTileSize}>
-                                                    <Text numberOfLines={1} style={styles.mediaTileSizeText}>
-                                                        {item.sizeLabel}
+                            <Animated.View
+                                style={{
+                                    opacity: mediaGridAnim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [0.15, 1],
+                                    }),
+                                    transform: [
+                                        {
+                                            translateY: mediaGridAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [10, 0],
+                                            }),
+                                        },
+                                        {
+                                            scale: mediaGridAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [0.975, 1],
+                                            }),
+                                        },
+                                    ],
+                                }}
+                            >
+                                {displayedImages.length === 0 ? (
+                                    <View style={[styles.mediaEmptyCard, { backgroundColor: surfaceBg }]}>
+                                        <Text style={[styles.mediaEmptyTitle, { color: textPrimary }]}>
+                                            No images yet
+                                        </Text>
+                                        <Text style={[styles.mediaEmptySub, { color: mutedColor }]}>
+                                            {mediaFilterTab === 'generated'
+                                                ? 'Generated images will appear here automatically.'
+                                                : mediaFilterTab === 'used'
+                                                    ? 'Images you share in chat will appear here.'
+                                                    : 'Used and generated images are stored here.'}
+                                        </Text>
+                                    </View>
+                                ) : (
+                                    <View style={styles.mediaGrid}>
+                                        {displayedImages.map((item) => (
+                                            <Pressable
+                                                key={`${item.id}-${item.uri}`}
+                                                onPress={() => openMediaItem(item.uri)}
+                                                android_ripple={{
+                                                    color: 'rgba(255, 255, 255, 0.22)',
+                                                    foreground: true,
+                                                }}
+                                                style={({ pressed }) => [
+                                                    styles.mediaGridTile,
+                                                    { backgroundColor: tileBg },
+                                                    pressed && styles.mediaGridTilePressed,
+                                                ]}
+                                            >
+                                                <Image
+                                                    source={{ uri: item.uri }}
+                                                    style={styles.mediaGridImg}
+                                                    resizeMode="cover"
+                                                />
+                                                <View style={styles.mediaTileBadge}>
+                                                    <Text style={styles.mediaTileBadgeText}>
+                                                        {item.source === 'generated' ? 'AI' : 'Used'}
                                                     </Text>
                                                 </View>
-                                            ) : null}
-                                        </Pressable>
-                                    ))}
-                                </View>
-                            )}
+                                                {item.sizeLabel ? (
+                                                    <View style={styles.mediaTileSize}>
+                                                        <Text numberOfLines={1} style={styles.mediaTileSizeText}>
+                                                            {item.sizeLabel}
+                                                        </Text>
+                                                    </View>
+                                                ) : null}
+                                            </Pressable>
+                                        ))}
+                                    </View>
+                                )}
+                            </Animated.View>
                         </View>
                     );
                 })()}
@@ -6688,6 +6788,47 @@ const styles = StyleSheet.create({
         fontSize: 11.5,
         lineHeight: 15,
         fontWeight: '500',
+    },
+    mediaTabBgRow: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        flexDirection: 'row',
+        gap: 8,
+    },
+    mediaTabBgChip: {
+        flex: 1,
+        borderRadius: 16,
+    },
+    mediaTabSlidingPill: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        borderRadius: 16,
+    },
+    mediaTabChipWrap: {
+        flex: 1,
+        borderRadius: 16,
+        overflow: 'hidden',
+    },
+    mediaTabChipBtn: {
+        paddingHorizontal: 10,
+        paddingVertical: 11,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 3,
+        zIndex: 2,
+    },
+    mediaTabChipPressed: {
+        transform: [{ scale: 0.96 }],
+        opacity: 0.85,
+    },
+    mediaGridTilePressed: {
+        transform: [{ scale: 0.95 }],
+        opacity: 0.9,
     },
     mediaHeroValue: {
         fontSize: 36,
