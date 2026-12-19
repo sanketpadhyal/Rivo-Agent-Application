@@ -199,6 +199,10 @@ export function MediaLibrarySheet({
     const addBtnAnim = useRef(new Animated.Value(0)).current;
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
+    const initialSelectedIdsRef = useRef(initialSelectedIds);
+    initialSelectedIdsRef.current = initialSelectedIds;
+    const sheetMountedRef = useRef(sheetMounted);
+    sheetMountedRef.current = sheetMounted;
 
     const panResponder = useMemo(
         () =>
@@ -251,7 +255,7 @@ export function MediaLibrarySheet({
 
     useEffect(() => {
         if (!visible) {
-            if (sheetMounted) {
+            if (sheetMountedRef.current) {
                 Animated.parallel([
                     Animated.timing(translateY, {
                         toValue: SHEET_SCREEN_HEIGHT,
@@ -275,7 +279,7 @@ export function MediaLibrarySheet({
         }
         let cancelled = false;
         setSheetMounted(true);
-        setSelectedIds(initialSelectedIds ?? []);
+        setSelectedIds(initialSelectedIdsRef.current ?? []);
         setGridOpen(false);
         setFilterMenuOpen(false);
         translateY.setValue(SHEET_SCREEN_HEIGHT);
@@ -312,7 +316,7 @@ export function MediaLibrarySheet({
         return () => {
             cancelled = true;
         };
-    }, [visible, initialSelectedIds, backdropOpacity, sheetMounted, sheetScale, translateY]);
+    }, [visible, backdropOpacity, sheetScale, translateY]);
 
     const mergedMedia = useMemo(() => {
         const out: MediaAttachment[] = [];
