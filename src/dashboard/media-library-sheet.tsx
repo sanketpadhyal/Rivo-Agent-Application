@@ -112,10 +112,11 @@ export async function loadRecentMedia(): Promise<MediaAttachment[]> {
 
 export async function saveRecentMedia(items: MediaAttachment[]): Promise<MediaAttachment[]> {
     const deduped: MediaAttachment[] = [];
-    const seen = new Map<string, number>();
+    const seenUri = new Map<string, number>();
+    const seenId = new Set<string>();
     for (const item of items) {
         const key = `${item.kind}:${item.uri || item.name}`;
-        const existingIndex = seen.get(key);
+        const existingIndex = seenUri.get(key);
         if (existingIndex !== undefined) {
             const prev = deduped[existingIndex];
             if (!prev.sizeBytes && item.sizeBytes) {
@@ -128,7 +129,9 @@ export async function saveRecentMedia(items: MediaAttachment[]): Promise<MediaAt
             }
             continue;
         }
-        seen.set(key, deduped.length);
+        if (seenId.has(item.id)) continue;
+        seenUri.set(key, deduped.length);
+        seenId.add(item.id);
         deduped.push(item);
         if (deduped.length >= 200) break;
     }
@@ -415,11 +418,13 @@ export function MediaLibrarySheet({
 
     const mergedMedia = useMemo(() => {
         const out: MediaAttachment[] = [];
-        const seen = new Set<string>();
+        const seenUri = new Set<string>();
+        const seenId = new Set<string>();
         for (const item of [...recentMedia, ...devicePhotos]) {
             const key = `${item.kind}:${item.uri || item.name}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
+            if (seenUri.has(key) || seenId.has(item.id)) continue;
+            seenUri.add(key);
+            seenId.add(item.id);
             out.push(item);
         }
         return out;
