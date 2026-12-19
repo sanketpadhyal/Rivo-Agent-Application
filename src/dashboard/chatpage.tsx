@@ -2586,14 +2586,17 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                         </Text>
                     </View>
                 ) : null}
-                {(showShimmer || (msg.streaming && msg.toolUsed && Boolean(msg.statusText))) ? (
+            </View>
+
+            {(showShimmer || (msg.streaming && msg.toolUsed && Boolean(msg.statusText))) ? (
+                <View style={styles.assistantStatusLine}>
                     <ShimmerText
                         text={msg.statusText || 'Thinking...'}
                         color={mutedColor}
                         highlightColor={textPrimary}
                     />
-                ) : null}
-            </View>
+                </View>
+            ) : null}
 
             {hasThinking ? (
                 <View
@@ -7399,6 +7402,9 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
         columnGap: 7,
         rowGap: 4,
+    },
+    assistantStatusLine: {
+        marginTop: 2,
     },
     assistantLogo: {
         width: 38,
