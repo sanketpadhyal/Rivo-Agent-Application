@@ -104,6 +104,7 @@ interface ChatMessage {
     interrupted?: boolean;
     thoughtMs?: number;
     elapsedMs?: number;
+    tokensUsed?: number;
     finishedAt?: number;
     isCompactBanner?: boolean;
     feedback?: 'up' | 'down';
@@ -2794,6 +2795,20 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                             {`${(msg.elapsedMs / 1000).toFixed(1)}s`}
                         </Text>
                     ) : null}
+                    {(() => {
+                        const tok =
+                            msg.tokensUsed && msg.tokensUsed > 0
+                                ? msg.tokensUsed
+                                : !msg.streaming && (msg.text || msg.thinking)
+                                    ? estimateTokens(msg.text || '') + estimateTokens(msg.thinking || '')
+                                    : 0;
+                        if (!tok) return null;
+                        return (
+                            <Text style={[styles.elapsedText, { color: mutedColor }]}>
+                                {`${formatTokenCount(tok)} tok`}
+                            </Text>
+                        );
+                    })()}
                     {msg.finishedAt ? (
                         <Text style={[styles.finishedTimeText, { color: mutedColor }]}>
                             {formatTime12h(msg.finishedAt)}
@@ -3735,7 +3750,8 @@ export default function ChatPage({
                 });
                 const finishedAt = Date.now();
                 if (imgResult.ok && imgResult.uri) {
-                    trackTokens('imagegen', estimateTokens(trimmed) + imgResult.steps * 16);
+                    const imageGenTokens = estimateTokens(trimmed) + imgResult.steps * 16;
+                    trackTokens('imagegen', imageGenTokens);
                     persistMediaToAppCache(
                         {
                             id: `gen-${finishedAt}-${Math.random().toString(36).slice(2, 7)}`,
@@ -3762,6 +3778,7 @@ export default function ChatPage({
                                           statusText: '',
                                           streaming: false,
                                           elapsedMs: imgResult.elapsedMs,
+                                          tokensUsed: imageGenTokens,
                                           finishedAt,
                                           imageGen: {
                                               subject: imageSubject,
@@ -3839,10 +3856,9 @@ export default function ChatPage({
                         },
                     });
                     const totalMs = Date.now() - genStart;
-                    trackTokens(
-                        'vision',
-                        estimateTokens(trimmed) + imageUris.length * 256 + estimateTokens(visionFinal.content),
-                    );
+                    const visionTokens =
+                        estimateTokens(trimmed) + imageUris.length * 256 + estimateTokens(visionFinal.content);
+                    trackTokens('vision', visionTokens);
                     setMessages((prev) =>
                         prev.map((m) =>
                             m.id === assistantId
@@ -3850,6 +3866,7 @@ export default function ChatPage({
                                     ...m,
                                     text: visionFinal.content,
                                     elapsedMs: totalMs,
+                                    tokensUsed: visionTokens,
                                     finishedAt: Date.now(),
                                     interrupted: wasInterruptedRef.current,
                                     streaming: false,
@@ -4024,12 +4041,11 @@ export default function ChatPage({
             const totalMs = Date.now() - genStart;
             const interrupted = wasInterruptedRef.current;
             const finalReplyText = final.content || (interrupted ? '' : 'Done.');
-            trackTokens(
-                'chat',
+            const chatTokens =
                 estimateTokens(nextHistory.map((m) => m.text).join(' ')) +
-                    estimateTokens(finalReplyText) +
-                    estimateTokens(final.thinking || ''),
-            );
+                estimateTokens(finalReplyText) +
+                estimateTokens(final.thinking || '');
+            trackTokens('chat', chatTokens);
             applyChatUpdate(
                 (prev) =>
                     prev.map((m) =>
@@ -4040,6 +4056,7 @@ export default function ChatPage({
                                 thinking: final.thinking || m.thinking,
                                 thoughtMs: thoughtDurationMs > 0 ? thoughtDurationMs : undefined,
                                 elapsedMs: totalMs,
+                                tokensUsed: chatTokens,
                                 finishedAt: Date.now(),
                                 interrupted,
                                 streaming: false,
