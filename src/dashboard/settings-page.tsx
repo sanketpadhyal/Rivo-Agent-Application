@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { PAGE_SLIDE_DURATION, PAGE_SLIDE_EASING, useReduceMotion } from '../navigation/page-transition';
-import { sendFreshNotificationNow, syncRivoNotifications } from '../notifications/rivo-notifications';
+import { syncRivoNotifications } from '../notifications/rivo-notifications';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
 
 const DEFAULT_PROFILE_AVATAR = require('../assets/default_profile_avatar.png');
@@ -61,6 +61,9 @@ export interface AppSettings {
     appearance: AppearanceMode;
     accentId: string;
     notificationsEnabled: boolean;
+    dailySparks?: boolean;
+    downloadAlerts?: boolean;
+    notificationIntervalMin?: number;
     voiceName: string;
     voiceSpeed: number;
     backgroundVoice: boolean;
@@ -71,6 +74,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     appearance: 'system',
     accentId: 'default',
     notificationsEnabled: true,
+    dailySparks: true,
+    downloadAlerts: true,
+    notificationIntervalMin: 240,
     voiceName: 'Lessac (US)',
     voiceSpeed: 1,
     backgroundVoice: false,
@@ -135,7 +141,6 @@ export default function SettingsPage({
     const [route, setRoute] = useState<SettingsRoute>('main');
     const [subRoute, setSubRoute] = useState<SettingsRoute | null>(null);
     const [clearedHint, setClearedHint] = useState('');
-    const [notifSentHint, setNotifSentHint] = useState('');
 
     const slideAnim = useRef(new Animated.Value(0)).current;
     const subProgress = useRef(new Animated.Value(0)).current;
@@ -693,68 +698,130 @@ export default function SettingsPage({
                     ) : null}
 
                     {subRoute === 'notifications' ? (
-                        <View style={[styles.card, { backgroundColor: cardBg }]}>
-                            <View style={styles.row}>
-                                <View style={styles.flexCol}>
-                                    <Text style={[styles.rowLabel, { color: textPrimary }]}>
-                                        Periodic Rivo AI updates
-                                    </Text>
-                                    <Text style={[styles.rowSub, { color: muted }]}>
-                                        Receive fresh AI prompts, quizzes, and alerts over time.
-                                    </Text>
+                        <>
+                            <View style={[styles.card, { backgroundColor: cardBg }]}>
+                                <View style={styles.row}>
+                                    <View style={styles.flexCol}>
+                                        <Text style={[styles.rowLabel, { color: textPrimary }]}>
+                                            Periodic Rivo AI updates
+                                        </Text>
+                                        <Text style={[styles.rowSub, { color: muted }]}>
+                                            Receive fresh AI prompts, quizzes, and alerts over time.
+                                        </Text>
+                                    </View>
+                                    <Switch
+                                        value={settings.notificationsEnabled}
+                                        onValueChange={(v) => {
+                                            updateSetting('notificationsEnabled', v);
+                                            syncRivoNotifications({
+                                                enabled: v,
+                                                profile,
+                                                recentTopics,
+                                                intervalMinutes: settings.notificationIntervalMin ?? 240,
+                                            }).catch(() => { });
+                                        }}
+                                        trackColor={{ false: '#64748B55', true: activeAccent.color }}
+                                        thumbColor="#FFFFFF"
+                                    />
                                 </View>
-                                <Switch
-                                    value={settings.notificationsEnabled}
-                                    onValueChange={(v) => {
-                                        updateSetting('notificationsEnabled', v);
-                                        syncRivoNotifications({
-                                            enabled: v,
-                                            profile,
-                                            recentTopics,
-                                        }).catch(() => { });
-                                    }}
-                                    trackColor={{ false: '#64748B55', true: activeAccent.color }}
-                                    thumbColor="#FFFFFF"
-                                />
+                                <View style={[styles.divider, { backgroundColor: divider }]} />
+                                <View style={styles.row}>
+                                    <View style={styles.flexCol}>
+                                        <Text style={[styles.rowLabel, { color: textPrimary }]}>
+                                            Daily AI sparks & quizzes
+                                        </Text>
+                                        <Text style={[styles.rowSub, { color: muted }]}>
+                                            Tailored ideas based on your interests and recent chats.
+                                        </Text>
+                                    </View>
+                                    <Switch
+                                        value={settings.dailySparks ?? true}
+                                        onValueChange={(v) => updateSetting('dailySparks', v)}
+                                        trackColor={{ false: '#64748B55', true: activeAccent.color }}
+                                        thumbColor="#FFFFFF"
+                                    />
+                                </View>
+                                <View style={[styles.divider, { backgroundColor: divider }]} />
+                                <View style={styles.row}>
+                                    <View style={styles.flexCol}>
+                                        <Text style={[styles.rowLabel, { color: textPrimary }]}>
+                                            Download & gallery alerts
+                                        </Text>
+                                        <Text style={[styles.rowSub, { color: muted }]}>
+                                            Notify when models finish or HD images save to Gallery.
+                                        </Text>
+                                    </View>
+                                    <Switch
+                                        value={settings.downloadAlerts ?? true}
+                                        onValueChange={(v) => updateSetting('downloadAlerts', v)}
+                                        trackColor={{ false: '#64748B55', true: activeAccent.color }}
+                                        thumbColor="#FFFFFF"
+                                    />
+                                </View>
                             </View>
-                            <View style={[styles.divider, { backgroundColor: divider }]} />
-                            <Pressable
-                                onPress={() => {
-                                    setNotifSentHint('Sending...');
-                                    sendFreshNotificationNow({
-                                        profile,
-                                        recentTopics,
-                                    })
-                                        .then((item) => {
-                                            setNotifSentHint(item ? 'Sent' : 'Unavailable');
-                                            setTimeout(() => setNotifSentHint(''), 2500);
-                                        })
-                                        .catch(() => {
-                                            setNotifSentHint('');
-                                        });
-                                }}
-                                android_ripple={{
-                                    color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
-                                }}
-                                style={styles.row}
-                            >
-                                <View style={styles.flexCol}>
-                                    <Text style={[styles.rowLabel, { color: textPrimary }]}>
-                                        Send fresh notification now
-                                    </Text>
-                                    <Text style={[styles.rowSub, { color: muted }]}>
-                                        Generates a new non-repeating notification from your interests.
+
+                            <View style={[styles.card, styles.cardGap, { backgroundColor: cardBg }]}>
+                                <View style={styles.speedHeader}>
+                                    <Text style={[styles.rowLabel, { color: textPrimary }]}>Frequency</Text>
+                                    <Text style={[styles.rightValue, { color: muted }]}>
+                                        {settings.notificationIntervalMin === 120
+                                            ? 'Every 2h'
+                                            : settings.notificationIntervalMin === 480
+                                                ? 'Every 8h'
+                                                : settings.notificationIntervalMin === 1440
+                                                    ? 'Daily'
+                                                    : 'Every 4h'}
                                     </Text>
                                 </View>
-                                {notifSentHint ? (
-                                    <Text style={[styles.rightValue, { color: activeAccent.color }]}>
-                                        {notifSentHint}
-                                    </Text>
-                                ) : (
-                                    renderChevron()
-                                )}
-                            </Pressable>
-                        </View>
+                                <View style={styles.speedRow}>
+                                    {(
+                                        [
+                                            [120, '2h'],
+                                            [240, '4h'],
+                                            [480, '8h'],
+                                            [1440, 'Daily'],
+                                        ] as Array<[number, string]>
+                                    ).map(([mins, label]) => {
+                                        const active = (settings.notificationIntervalMin ?? 240) === mins;
+                                        return (
+                                            <Pressable
+                                                key={mins}
+                                                onPress={() => {
+                                                    updateSetting('notificationIntervalMin', mins);
+                                                    if (settings.notificationsEnabled) {
+                                                        syncRivoNotifications({
+                                                            enabled: true,
+                                                            profile,
+                                                            recentTopics,
+                                                            intervalMinutes: mins,
+                                                        }).catch(() => { });
+                                                    }
+                                                }}
+                                                style={[
+                                                    styles.speedChip,
+                                                    {
+                                                        backgroundColor: active
+                                                            ? activeAccent.color
+                                                            : isDark
+                                                                ? 'rgba(255,255,255,0.08)'
+                                                                : 'rgba(15,23,42,0.06)',
+                                                    },
+                                                ]}
+                                            >
+                                                <Text
+                                                    style={[
+                                                        styles.speedChipText,
+                                                        { color: active ? '#FFFFFF' : textPrimary },
+                                                    ]}
+                                                >
+                                                    {label}
+                                                </Text>
+                                            </Pressable>
+                                        );
+                                    })}
+                                </View>
+                            </View>
+                        </>
                     ) : null}
 
                     {subRoute === 'appearance' ? (

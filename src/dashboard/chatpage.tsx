@@ -4171,10 +4171,11 @@ export default function ChatPage({
                 enabled: appSettings.notificationsEnabled,
                 profile,
                 recentTopics: savedChats.slice(0, 6).map((c) => c.title),
+                intervalMinutes: appSettings.notificationIntervalMin ?? 240,
             }).catch(() => { });
         }, 2000);
         return () => clearTimeout(timer);
-    }, [appSettings.notificationsEnabled, profile, savedChats.length]);
+    }, [appSettings.notificationsEnabled, appSettings.notificationIntervalMin, profile, savedChats.length]);
 
     const openChatMenu = useCallback(
         (id: string, anchor?: { top: number; left: number }) => {
