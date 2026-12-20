@@ -377,11 +377,30 @@ function looksCutOff(text: string): boolean {
 }
 
 function mergeContinuationText(base: string, chunk: string): string {
-  const cleanChunk = stripControlTokens(chunk);
+  const cleanChunk = stripControlTokens(chunk)
+    .replace(/^(?:\s*---\s*|\s*#{1,4}\s*Remaining\s+Part\b[^\n]*\n?)+/i, '')
+    .trimStart();
   if (!cleanChunk) return base;
   if (!base) return cleanChunk;
-  let trimmedChunk = cleanChunk.replace(/^\s+/, '');
-  const recentBase = base.slice(-1400);
+
+  const recentBase = base.slice(-1600);
+  const recentLines = new Set(
+    recentBase
+      .split('\n')
+      .map((l) => l.replace(/^[-*•\d.\s]+/, '').replace(/\*\*/g, '').trim().toLowerCase())
+      .filter((l) => l.length >= 16),
+  );
+
+  const filteredLines = cleanChunk.split('\n').filter((line) => {
+    const norm = line.replace(/^[-*•\d.\s]+/, '').replace(/\*\*/g, '').trim().toLowerCase();
+    if (!norm) return true;
+    if (/^remaining\s+part\b/i.test(norm)) return false;
+    return !recentLines.has(norm);
+  });
+
+  let trimmedChunk = filteredLines.join('\n').replace(/^\s+/, '');
+  if (!trimmedChunk) return base;
+
   if (trimmedChunk.length >= 40) {
     const probe = trimmedChunk.slice(0, 60);
     const dupPos = recentBase.indexOf(probe);
@@ -407,9 +426,13 @@ function mergeContinuationText(base: string, chunk: string): string {
       return `${base}${trimmedChunk.slice(len)}`;
     }
   }
+  const startsBlock = /^(?:[-*•#]|\d+\.|\*\*[A-Z])/.test(trimmedChunk);
+  if (startsBlock) {
+    return `${base.trimEnd()}\n${trimmedChunk}`;
+  }
   const needsSpace =
     !/[\s\n(\[{/*]$/.test(base) &&
-    !/^[\s\n.,!?;:)\]}*]/.test(trimmedChunk);
+    !/^[\s\n.,!?;:)\]}]/.test(trimmedChunk);
   return `${base}${needsSpace ? ' ' : ''}${trimmedChunk}`;
 }
 
@@ -447,11 +470,11 @@ function buildCompactContinuationMessages(
   return [
     {
       role: 'system',
-      content: `${systemPrompt} Finish the answer concisely with only new content. Never repeat any earlier heading, table, row, or sentence.`,
+      content: `${systemPrompt} Continue seamlessly from the exact end of your previous text with only new points. Never repeat earlier bullets or write headings like "Remaining Part".`,
     },
     {
       role: 'user',
-      content: `Request: ${promptSnippet}\n${coveredNote}Last line written:\n${partialTail}\nWrite ONLY the remaining part to conclude the answer cleanly.`,
+      content: `Request: ${promptSnippet}\n${coveredNote}Text written so far ends with:\n${partialTail}\nContinue smoothly from the end to finish the answer.`,
     },
   ];
 }
@@ -1302,13 +1325,17 @@ export async function generateChatTitle(
       chat_template_kwargs: {
         enable_thinking: false,
       },
-      stop: ['\n', '.', '</s>', '<|im_end|>', '<|eot_id|>', '<end_of_turn>'],
+      stop: ['</s>', '<|im_end|>', '<|eot_id|>', '<end_of_turn>'],
     });
     const rawOut = res.content || res.text || '';
     const parsedOut = splitReasoningTags(rawOut).content.trim();
     const fallbackOut = rawOut.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '').trim();
-    const raw = parsedOut || fallbackOut;
-    const cleaned = raw
+    const rawText = (parsedOut || fallbackOut)
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0)
+      .pop() ?? '';
+    const cleaned = rawText
       .replace(/^title\s*:\s*/i, '')
       .replace(/["'`#*.:!?]/g, '')
       .replace(/\s+/g, ' ')

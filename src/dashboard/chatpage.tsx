@@ -3624,8 +3624,13 @@ export default function ChatPage({
                     const target = prev[idx];
                     const updatedMessages = updater(target.messages);
                     const next = [...prev];
+                    const nextTitle =
+                        !target.titleLocked && target.title === 'New chat' && persist
+                            ? deriveChatTitle(updatedMessages)
+                            : target.title;
                     next[idx] = {
                         ...target,
+                        title: nextTitle,
                         updatedAt: Date.now(),
                         messages: updatedMessages,
                     };
