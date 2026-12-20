@@ -3147,6 +3147,11 @@ export default function ChatPage({
     const [activeChatModelId, setActiveChatModelId] = useState<string | null>(null);
     const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
     const [modelSearch, setModelSearch] = useState('');
+    const [headerMoreOpen, setHeaderMoreOpen] = useState(false);
+    const headerMoreClosingRef = useRef(false);
+    const headerMoreAnim = useRef(new Animated.Value(0)).current;
+    const headerModeAnim = useRef(new Animated.Value(0)).current;
+    const SUPPORTS_HEADER_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
     const [mediaSheetOpen, setMediaSheetOpen] = useState(false);
     const [recentMedia, setRecentMedia] = useState<MediaAttachment[]>([]);
     const [pendingAttachments, setPendingAttachments] = useState<MediaAttachment[]>([]);
@@ -4406,6 +4411,79 @@ export default function ChatPage({
         setRenameDraft('');
     };
 
+    const activeSavedChat = useMemo(
+        () => (activeChatId ? savedChats.find((c) => c.id === activeChatId) ?? null : null),
+        [activeChatId, savedChats],
+    );
+    const activeHeaderTitle = activeSavedChat?.title?.trim() || 'New chat';
+    const hasStartedChat = messages.length > 0;
+
+    useEffect(() => {
+        if (!hasStartedChat && headerMoreOpen) {
+            setHeaderMoreOpen(false);
+            headerMoreAnim.setValue(0);
+        }
+        Animated.timing(headerModeAnim, {
+            toValue: hasStartedChat ? 1 : 0,
+            duration: 280,
+            easing: Easing.bezier(0.22, 1, 0.36, 1),
+            useNativeDriver: false,
+        }).start();
+    }, [hasStartedChat, headerModeAnim, headerMoreOpen, headerMoreAnim]);
+
+    const openHeaderMore = useCallback(() => {
+        if (headerMoreClosingRef.current) return;
+        Keyboard.dismiss();
+        setModelDropdownOpen(false);
+        triggerHaptic('tap');
+        setHeaderMoreOpen(true);
+        headerMoreAnim.setValue(0);
+        Animated.spring(headerMoreAnim, {
+            toValue: 1,
+            stiffness: 360,
+            damping: 26,
+            mass: 0.8,
+            useNativeDriver: false,
+        }).start();
+    }, [headerMoreAnim]);
+
+    const closeHeaderMore = useCallback(
+        (afterClose?: () => void) => {
+            if (!headerMoreOpen) {
+                afterClose?.();
+                return;
+            }
+            if (headerMoreClosingRef.current) return;
+            headerMoreClosingRef.current = true;
+            Animated.timing(headerMoreAnim, {
+                toValue: 0,
+                duration: 160,
+                easing: Easing.out(Easing.quad),
+                useNativeDriver: false,
+            }).start(() => {
+                headerMoreClosingRef.current = false;
+                setHeaderMoreOpen(false);
+                afterClose?.();
+            });
+        },
+        [headerMoreOpen, headerMoreAnim],
+    );
+
+    const handleShareActiveChat = useCallback(() => {
+        triggerHaptic('tap');
+        closeHeaderMore(() => {
+            const transcript = messages
+                .filter((m) => !m.isCompactBanner && (m.text || m.thinking))
+                .map((m) => `${m.role === 'user' ? 'You' : 'Rivo Agent'}: ${m.text}`)
+                .join('\n\n');
+            if (!transcript.trim()) return;
+            Share.share({
+                title: activeHeaderTitle,
+                message: `${activeHeaderTitle}\n\n${transcript}`,
+            }).catch(() => { });
+        });
+    }, [activeHeaderTitle, closeHeaderMore, messages]);
+
     const drawerSearchLower = drawerSearch.trim().toLowerCase();
     const filteredSavedChats = (drawerSearchLower
         ? savedChats.filter(
@@ -4516,19 +4594,128 @@ export default function ChatPage({
                             </TactilePillButton>
                         </View>
 
-                        <Text
-                            maxFontSizeMultiplier={1.15}
-                            style={[styles.headerTitle, { color: textPrimary }]}
-                        >
-                            Rivo AI
-                        </Text>
+                        <View style={styles.headerTitleSwapWrap}>
+                            <Animated.View
+                                pointerEvents={hasStartedChat ? 'none' : 'auto'}
+                                style={[
+                                    styles.headerTitleLayer,
+                                    {
+                                        opacity: headerModeAnim.interpolate({
+                                            inputRange: [0, 0.55, 1],
+                                            outputRange: [1, 0, 0],
+                                        }),
+                                        transform: [
+                                            {
+                                                scale: headerModeAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [1, 0.92],
+                                                }),
+                                            },
+                                        ],
+                                        ...(SUPPORTS_HEADER_BLUR
+                                            ? {
+                                                  filter: [
+                                                      {
+                                                          blur: headerModeAnim.interpolate({
+                                                              inputRange: [0, 1],
+                                                              outputRange: [0, 6],
+                                                          }),
+                                                      },
+                                                  ],
+                                              }
+                                            : null),
+                                    },
+                                ]}
+                            >
+                                <Text
+                                    numberOfLines={1}
+                                    maxFontSizeMultiplier={1.15}
+                                    style={[styles.headerTitle, { color: textPrimary }]}
+                                >
+                                    Rivo AI
+                                </Text>
+                            </Animated.View>
+                            <Animated.View
+                                pointerEvents={hasStartedChat ? 'auto' : 'none'}
+                                style={[
+                                    styles.headerTitleLayer,
+                                    {
+                                        opacity: headerModeAnim.interpolate({
+                                            inputRange: [0, 0.35, 1],
+                                            outputRange: [0, 0, 1],
+                                        }),
+                                        transform: [
+                                            {
+                                                scale: headerModeAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [0.94, 1],
+                                                }),
+                                            },
+                                        ],
+                                        ...(SUPPORTS_HEADER_BLUR
+                                            ? {
+                                                  filter: [
+                                                      {
+                                                          blur: headerModeAnim.interpolate({
+                                                              inputRange: [0, 1],
+                                                              outputRange: [7, 0],
+                                                          }),
+                                                      },
+                                                  ],
+                                              }
+                                            : null),
+                                    },
+                                ]}
+                            >
+                                <Text
+                                    numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                    maxFontSizeMultiplier={1.15}
+                                    style={[styles.headerChatTitle, { color: textPrimary }]}
+                                >
+                                    {activeHeaderTitle}
+                                </Text>
+                            </Animated.View>
+                        </View>
                     </View>
 
-                    <View style={styles.headerRight}>
-                        <View
+                    <View
+                        style={[
+                            styles.headerRight,
+                            hasStartedChat && styles.headerRightActive,
+                        ]}
+                    >
+                        <Animated.View
+                            pointerEvents={hasStartedChat ? 'none' : 'auto'}
                             style={[
                                 styles.modelSelectPillWrap,
                                 !isDark ? styles.headerShadowWrap : undefined,
+                                {
+                                    opacity: headerModeAnim.interpolate({
+                                        inputRange: [0, 0.55, 1],
+                                        outputRange: [1, 0, 0],
+                                    }),
+                                    transform: [
+                                        {
+                                            scale: headerModeAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [1, 0.9],
+                                            }),
+                                        },
+                                    ],
+                                    ...(SUPPORTS_HEADER_BLUR
+                                        ? {
+                                              filter: [
+                                                  {
+                                                      blur: headerModeAnim.interpolate({
+                                                          inputRange: [0, 1],
+                                                          outputRange: [0, 8],
+                                                      }),
+                                                  },
+                                              ],
+                                          }
+                                        : null),
+                                },
                             ]}
                         >
                             <TactilePillButton
@@ -4579,9 +4766,297 @@ export default function ChatPage({
                                     />
                                 </Svg>
                             </TactilePillButton>
-                        </View>
+                        </Animated.View>
+
+                        <Animated.View
+                            pointerEvents={hasStartedChat ? 'auto' : 'none'}
+                            style={[
+                                styles.headerActionCapsuleWrap,
+                                !isDark ? styles.headerShadowWrap : undefined,
+                                {
+                                    backgroundColor: headerSurface,
+                                    opacity: headerModeAnim.interpolate({
+                                        inputRange: [0, 0.35, 1],
+                                        outputRange: [0, 0, 1],
+                                    }),
+                                    transform: [
+                                        {
+                                            scale: headerModeAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [0.9, 1],
+                                            }),
+                                        },
+                                    ],
+                                    ...(SUPPORTS_HEADER_BLUR
+                                        ? {
+                                              filter: [
+                                                  {
+                                                      blur: headerModeAnim.interpolate({
+                                                          inputRange: [0, 1],
+                                                          outputRange: [8, 0],
+                                                      }),
+                                                  },
+                                              ],
+                                          }
+                                        : null),
+                                },
+                            ]}
+                        >
+                            <Pressable
+                                onPress={() => {
+                                    triggerHaptic('tap');
+                                    closeHeaderMore(() => handleNewChat());
+                                }}
+                                accessibilityLabel="New chat"
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.headerActionHalfBtn}
+                            >
+                                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.85}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                    <Path
+                                        d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.85}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </Pressable>
+                            <Pressable
+                                onPress={() => {
+                                    if (headerMoreOpen) {
+                                        closeHeaderMore();
+                                    } else {
+                                        openHeaderMore();
+                                    }
+                                }}
+                                accessibilityLabel="Chat options"
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.headerActionHalfBtn}
+                            >
+                                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
+                                    <Circle cx={6} cy={12} r={1.6} fill={textPrimary} />
+                                    <Circle cx={12} cy={12} r={1.6} fill={textPrimary} />
+                                    <Circle cx={18} cy={12} r={1.6} fill={textPrimary} />
+                                </Svg>
+                            </Pressable>
+                        </Animated.View>
                     </View>
                 </View>
+
+                {headerMoreOpen ? (
+                    <View style={styles.headerMoreOverlay} pointerEvents="box-none">
+                        <Pressable
+                            style={styles.headerMoreBackdrop}
+                            onPress={() => closeHeaderMore()}
+                        />
+                        <Animated.View
+                            style={[
+                                styles.headerMoreMenu,
+                                {
+                                    top: insets.top + 62,
+                                    right: insets.right + 16,
+                                    backgroundColor: isDark ? '#242528' : '#FFFFFF',
+                                    borderColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.1)'
+                                        : 'rgba(15, 23, 42, 0.08)',
+                                    opacity: headerMoreAnim,
+                                    transform: [
+                                        {
+                                            translateY: headerMoreAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [-8, 0],
+                                            }),
+                                        },
+                                        {
+                                            scale: headerMoreAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [0.92, 1],
+                                            }),
+                                        },
+                                    ],
+                                    ...(SUPPORTS_HEADER_BLUR
+                                        ? {
+                                              filter: [
+                                                  {
+                                                      blur: headerMoreAnim.interpolate({
+                                                          inputRange: [0, 1],
+                                                          outputRange: [6, 0],
+                                                      }),
+                                                  },
+                                              ],
+                                          }
+                                        : null),
+                                },
+                            ]}
+                        >
+                            <Pressable
+                                onPress={handleShareActiveChat}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.chatContextRow}
+                            >
+                                <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
+                                    Share a link
+                                </Text>
+                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                    <Path
+                                        d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </Pressable>
+                            {activeSavedChat ? (
+                                <>
+                                    <View
+                                        style={[
+                                            styles.chatContextDivider,
+                                            {
+                                                backgroundColor: isDark
+                                                    ? 'rgba(255, 255, 255, 0.08)'
+                                                    : 'rgba(15, 23, 42, 0.08)',
+                                            },
+                                        ]}
+                                    />
+                                    <Pressable
+                                        onPress={() => {
+                                            const id = activeSavedChat.id;
+                                            closeHeaderMore(() => handleTogglePinSavedChat(id));
+                                        }}
+                                        android_ripple={{
+                                            color: isDark
+                                                ? 'rgba(255, 255, 255, 0.07)'
+                                                : 'rgba(15, 23, 42, 0.05)',
+                                        }}
+                                        style={styles.chatContextRow}
+                                    >
+                                        <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
+                                            {activeSavedChat.pinned ? 'Unpin' : 'Pin'}
+                                        </Text>
+                                        <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                                                fill={activeSavedChat.pinned ? textPrimary : 'none'}
+                                                stroke={textPrimary}
+                                                strokeWidth={1.75}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                transform="rotate(45 12 12)"
+                                            />
+                                        </Svg>
+                                    </Pressable>
+                                    <View
+                                        style={[
+                                            styles.chatContextDivider,
+                                            {
+                                                backgroundColor: isDark
+                                                    ? 'rgba(255, 255, 255, 0.08)'
+                                                    : 'rgba(15, 23, 42, 0.08)',
+                                            },
+                                        ]}
+                                    />
+                                    <Pressable
+                                        onPress={() => {
+                                            const target = activeSavedChat;
+                                            closeHeaderMore(() => handleOpenRenameChat(target));
+                                        }}
+                                        android_ripple={{
+                                            color: isDark
+                                                ? 'rgba(255, 255, 255, 0.07)'
+                                                : 'rgba(15, 23, 42, 0.05)',
+                                        }}
+                                        style={styles.chatContextRow}
+                                    >
+                                        <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
+                                            Rename
+                                        </Text>
+                                        <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5ZM15 5l4 4"
+                                                fill="none"
+                                                stroke={textPrimary}
+                                                strokeWidth={1.75}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </Svg>
+                                    </Pressable>
+                                </>
+                            ) : null}
+                            <View
+                                style={[
+                                    styles.chatContextDivider,
+                                    {
+                                        backgroundColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.08)'
+                                            : 'rgba(15, 23, 42, 0.08)',
+                                    },
+                                ]}
+                            />
+                            <Pressable
+                                onPress={() => {
+                                    if (activeSavedChat) {
+                                        const id = activeSavedChat.id;
+                                        closeHeaderMore(() => handleDeleteSavedChat(id));
+                                    } else {
+                                        closeHeaderMore(() => handleNewChat());
+                                    }
+                                }}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.chatContextRow}
+                            >
+                                <Text style={[styles.chatContextLabel, { color: '#EF4444' }]}>
+                                    Delete chat
+                                </Text>
+                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"
+                                        fill="none"
+                                        stroke="#EF4444"
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </Pressable>
+                        </Animated.View>
+                    </View>
+                ) : null}
 
                 {messages.length === 0 ? (
                     <Animated.View
@@ -7216,10 +7691,72 @@ const styles = StyleSheet.create({
         zIndex: 12,
     },
     headerLeft: {
+        flex: 1,
+        minWidth: 0,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        flexShrink: 0,
+    },
+    headerTitleSwapWrap: {
+        flex: 1,
+        minWidth: 0,
+        height: 30,
+        justifyContent: 'center',
+    },
+    headerTitleLayer: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        justifyContent: 'center',
+    },
+    headerChatTitle: {
+        fontSize: 18,
+        fontWeight: '500',
+        letterSpacing: -0.3,
+    },
+    headerActionCapsuleWrap: {
+        position: 'absolute',
+        right: 0,
+        height: 44,
+        borderRadius: 22,
+        flexDirection: 'row',
+        alignItems: 'center',
+        overflow: 'hidden',
+        paddingHorizontal: 4,
+    },
+    headerActionHalfBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    headerMoreOverlay: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        zIndex: 30,
+    },
+    headerMoreBackdrop: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+    },
+    headerMoreMenu: {
+        position: 'absolute',
+        width: 196,
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
+        overflow: 'hidden',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.24,
+        shadowRadius: 20,
+        elevation: 14,
     },
     headerShadowWrap: {
         borderRadius: 22,
@@ -7236,12 +7773,15 @@ const styles = StyleSheet.create({
         letterSpacing: -0.3,
     },
     headerRight: {
-        flex: 1,
-        minWidth: 0,
+        flexShrink: 0,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'flex-end',
+        marginLeft: 10,
         gap: 8,
+    },
+    headerRightActive: {
+        width: 96,
     },
     modelSelectPillWrap: {
         flexShrink: 1,
