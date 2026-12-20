@@ -15,6 +15,7 @@ import {
     Keyboard,
     NativeModules,
     PanResponder,
+    PermissionsAndroid,
     Platform,
     Pressable,
     ScrollView,
@@ -3979,6 +3980,157 @@ export default function ChatPage({
     const [speakingId, setSpeakingId] = useState<string | null>(null);
     const [isPlayingSpeech, setIsPlayingSpeech] = useState(false);
     const speechRequest = useRef({ serial: 0, messageId: null as string | null });
+    const [voiceListening, setVoiceListening] = useState(false);
+    const [voiceSeconds, setVoiceSeconds] = useState(0);
+    const voiceListeningRef = useRef(false);
+    const voiceCancelledRef = useRef(false);
+    const voiceTranscriptRef = useRef('');
+    const voiceAnim = useRef(new Animated.Value(0)).current;
+    const eqLevelsRef = useRef<number[]>(Array.from({ length: 22 }, () => 0.16));
+    const eqBars = useRef(Array.from({ length: 22 }, () => new Animated.Value(0.16))).current;
+
+    const rivoVoiceInput = useMemo(
+        () =>
+            Platform.OS === 'android'
+                ? (NativeModules.RivoVoiceInput as {
+                    startListening: () => Promise<boolean>;
+                    stopListening: () => Promise<boolean>;
+                    cancelListening: () => Promise<boolean>;
+                } | undefined)
+                : undefined,
+        [],
+    );
+
+    const animateVoiceBar = useCallback((open: boolean) => {
+        Animated.timing(voiceAnim, {
+            toValue: open ? 1 : 0,
+            duration: open ? 240 : 200,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+        }).start();
+    }, [voiceAnim]);
+
+    const finishVoiceListening = useCallback((commitTranscript: boolean) => {
+        if (!voiceListeningRef.current) return;
+        voiceListeningRef.current = false;
+        setVoiceListening(false);
+        animateVoiceBar(false);
+        const spoken = voiceTranscriptRef.current.trim();
+        voiceTranscriptRef.current = '';
+        if (commitTranscript && spoken) {
+            setInput((prev) => {
+                const base = prev.trim();
+                return base ? `${base} ${spoken}` : spoken;
+            });
+            setTimeout(() => inputRef.current?.focus(), 160);
+        }
+    }, [animateVoiceBar]);
+
+    const startVoiceListening = useCallback(async () => {
+        if (voiceListeningRef.current) return;
+        if (!rivoVoiceInput) {
+            Alert.alert('Voice input', 'Update the Android build to use live speech input.');
+            return;
+        }
+        try {
+            const granted = await PermissionsAndroid.request(
+                PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+                {
+                    title: 'Microphone access',
+                    message: 'Allow Rivo AI to listen to your voice for dictation.',
+                    buttonPositive: 'Allow',
+                    buttonNegative: 'Not now',
+                },
+            );
+            if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+                return;
+            }
+            Keyboard.dismiss();
+            triggerHaptic('tap');
+            voiceCancelledRef.current = false;
+            voiceTranscriptRef.current = '';
+            eqLevelsRef.current = Array.from({ length: 22 }, () => 0.16);
+            eqBars.forEach((b) => b.setValue(0.16));
+            setVoiceSeconds(0);
+            voiceListeningRef.current = true;
+            setVoiceListening(true);
+            animateVoiceBar(true);
+            await rivoVoiceInput.startListening();
+        } catch (err) {
+            voiceListeningRef.current = false;
+            setVoiceListening(false);
+            animateVoiceBar(false);
+            Alert.alert(
+                'Voice input',
+                err instanceof Error ? err.message : 'Unable to start speech recognition.',
+            );
+        }
+    }, [animateVoiceBar, eqBars, rivoVoiceInput]);
+
+    const stopVoiceListening = useCallback(() => {
+        if (!voiceListeningRef.current) return;
+        triggerHaptic('tap');
+        voiceCancelledRef.current = false;
+        rivoVoiceInput?.stopListening().catch(() => { });
+        setTimeout(() => {
+            if (voiceListeningRef.current) {
+                finishVoiceListening(true);
+            }
+        }, 450);
+    }, [finishVoiceListening, rivoVoiceInput]);
+
+    const cancelVoiceListening = useCallback(() => {
+        if (!voiceListeningRef.current) return;
+        triggerHaptic('tap');
+        voiceCancelledRef.current = true;
+        voiceTranscriptRef.current = '';
+        rivoVoiceInput?.cancelListening().catch(() => { });
+        finishVoiceListening(false);
+    }, [finishVoiceListening, rivoVoiceInput]);
+
+    useEffect(() => {
+        if (!voiceListening) return undefined;
+        const timer = setInterval(() => {
+            setVoiceSeconds((s) => s + 1);
+        }, 1000);
+        const rmsSub = DeviceEventEmitter.addListener('rivoVoiceRms', (payload?: { rms?: number }) => {
+            if (!voiceListeningRef.current) return;
+            const raw = typeof payload?.rms === 'number' ? payload.rms : 0.18;
+            const clamped = Math.min(1, Math.max(0.14, raw));
+            const next = [...eqLevelsRef.current.slice(1), clamped];
+            eqLevelsRef.current = next;
+            next.forEach((val, idx) => {
+                Animated.timing(eqBars[idx], {
+                    toValue: val,
+                    duration: 75,
+                    useNativeDriver: true,
+                }).start();
+            });
+        });
+        const resSub = DeviceEventEmitter.addListener(
+            'rivoVoiceResult',
+            (payload?: { text?: string; isFinal?: boolean }) => {
+                if (!voiceListeningRef.current || voiceCancelledRef.current) return;
+                const text = (payload?.text || '').trim();
+                if (text) {
+                    voiceTranscriptRef.current = text;
+                }
+                if (payload?.isFinal) {
+                    finishVoiceListening(true);
+                }
+            },
+        );
+        const errSub = DeviceEventEmitter.addListener('rivoVoiceError', () => {
+            if (!voiceListeningRef.current) return;
+            finishVoiceListening(!voiceCancelledRef.current);
+        });
+        return () => {
+            clearInterval(timer);
+            rmsSub.remove();
+            resSub.remove();
+            errSub.remove();
+        };
+    }, [eqBars, finishVoiceListening, voiceListening]);
 
     const stopReplySpeech = useCallback(() => {
         speechRequest.current = { serial: speechRequest.current.serial + 1, messageId: null };
@@ -7217,10 +7369,27 @@ export default function ChatPage({
                     <View
                         style={[
                             styles.composerCard,
-                            { backgroundColor: composerBg },
+                            { backgroundColor: composerBg, overflow: 'hidden' },
                             !isDark && styles.composerShadow,
                         ]}
                     >
+                        <Animated.View
+                            pointerEvents={voiceListening ? 'none' : 'auto'}
+                            style={{
+                                opacity: voiceAnim.interpolate({
+                                    inputRange: [0, 0.55, 1],
+                                    outputRange: [1, 0, 0],
+                                }),
+                                transform: [
+                                    {
+                                        scale: voiceAnim.interpolate({
+                                            inputRange: [0, 1],
+                                            outputRange: [1, 0.96],
+                                        }),
+                                    },
+                                ],
+                            }}
+                        >
                         {pendingAttachments.length > 0 ? (
                             <ScrollView
                                 horizontal
@@ -7532,7 +7701,10 @@ export default function ChatPage({
                                 </View>
 
                                 <TactilePillButton
-                                    onPress={() => { }}
+                                    onPress={() => {
+                                        if (modeMenuOpen) toggleModeMenu(false);
+                                        startVoiceListening();
+                                    }}
                                     accessibilityLabel="Voice input"
                                     isDark={isDark}
                                     radius={19}
@@ -7639,6 +7811,91 @@ export default function ChatPage({
                                 </TactilePillButton>
                             </View>
                         </View>
+                        </Animated.View>
+
+                        <Animated.View
+                            pointerEvents={voiceListening ? 'auto' : 'none'}
+                            style={[
+                                styles.voiceBarOverlay,
+                                {
+                                    opacity: voiceAnim.interpolate({
+                                        inputRange: [0, 0.35, 1],
+                                        outputRange: [0, 0, 1],
+                                    }),
+                                    transform: [
+                                        {
+                                            scale: voiceAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [0.95, 1],
+                                            }),
+                                        },
+                                    ],
+                                },
+                            ]}
+                        >
+                            <TactilePillButton
+                                onPress={cancelVoiceListening}
+                                accessibilityLabel="Cancel voice input"
+                                isDark={isDark}
+                                radius={20}
+                                style={styles.voiceCancelBtn}
+                            >
+                                <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M18 6L6 18M6 6l12 12"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={2}
+                                        strokeLinecap="round"
+                                    />
+                                </Svg>
+                            </TactilePillButton>
+
+                            <Text style={[styles.voiceTimerText, { color: mutedColor }]}>
+                                {`${String(Math.floor(voiceSeconds / 60)).padStart(2, '0')}:${String(voiceSeconds % 60).padStart(2, '0')}`}
+                            </Text>
+
+                            <View style={styles.voiceEqRow}>
+                                {eqBars.map((bar, idx) => (
+                                    <Animated.View
+                                        key={idx}
+                                        style={[
+                                            styles.voiceEqBar,
+                                            {
+                                                backgroundColor: textPrimary,
+                                                transform: [{ scaleY: bar }],
+                                            },
+                                        ]}
+                                    />
+                                ))}
+                            </View>
+
+                            <TactilePillButton
+                                onPress={stopVoiceListening}
+                                accessibilityLabel="Stop listening"
+                                isDark={isDark}
+                                radius={20}
+                                style={[
+                                    styles.voiceStopBtn,
+                                    {
+                                        backgroundColor: isDark
+                                            ? '#FFFFFF'
+                                            : '#111827',
+                                    },
+                                ]}
+                            >
+                                <View
+                                    style={[
+                                        styles.voiceStopSquare,
+                                        {
+                                            backgroundColor: isDark
+                                                ? '#141517'
+                                                : '#FFFFFF',
+                                        },
+                                    ]}
+                                />
+                            </TactilePillButton>
+                        </Animated.View>
                     </View>
                 </Animated.View>
             </Animated.View>
@@ -10898,6 +11155,55 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingTop: 12,
         paddingBottom: 11,
+        position: 'relative',
+    },
+    voiceBarOverlay: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        gap: 10,
+    },
+    voiceCancelBtn: {
+        width: 38,
+        height: 38,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    voiceTimerText: {
+        fontSize: 15,
+        fontWeight: '500',
+        fontVariant: ['tabular-nums'],
+        minWidth: 44,
+    },
+    voiceEqRow: {
+        flex: 1,
+        height: 28,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 4,
+    },
+    voiceEqBar: {
+        width: 3,
+        height: 24,
+        borderRadius: 1.5,
+    },
+    voiceStopBtn: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    voiceStopSquare: {
+        width: 14,
+        height: 14,
+        borderRadius: 3.5,
     },
     composerShadow: {
         shadowColor: '#000000',
