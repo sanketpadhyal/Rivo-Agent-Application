@@ -7,6 +7,7 @@ import {
     Image,
     Keyboard,
     LayoutAnimation,
+    Linking,
     Modal,
     Platform,
     Pressable,
@@ -1013,6 +1014,47 @@ export default function SettingsPage({
                                     100% offline · llama.rn + stable-diffusion.cpp
                                 </Text>
                             </View>
+                            <View style={[styles.divider, { backgroundColor: divider }]} />
+                            <Pressable
+                                onPress={() => Linking.openURL('https://github.com/sanketpadhyal').catch(() => { })}
+                                android_ripple={{
+                                    color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+                                }}
+                                style={styles.row}
+                            >
+                                <View style={styles.flexCol}>
+                                    <Text style={[styles.rowLabel, { color: textPrimary }]}>GitHub</Text>
+                                    <Text style={[styles.rowSub, { color: handleBlue }]}>
+                                        @sanketpadhyal
+                                    </Text>
+                                </View>
+                                {renderChevron()}
+                            </Pressable>
+                            <View style={[styles.divider, { backgroundColor: divider }]} />
+                            <Pressable
+                                onPress={() =>
+                                    Linking.openURL(
+                                        'https://github.com/sanketpadhyal/Rivo-Agent-Application',
+                                    ).catch(() => { })
+                                }
+                                android_ripple={{
+                                    color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+                                }}
+                                style={styles.row}
+                            >
+                                <View style={styles.flexCol}>
+                                    <Text style={[styles.rowLabel, { color: textPrimary }]}>
+                                        Project repository
+                                    </Text>
+                                    <Text
+                                        numberOfLines={1}
+                                        style={[styles.rowSub, { color: handleBlue }]}
+                                    >
+                                        github.com/sanketpadhyal/Rivo-Agent-Application
+                                    </Text>
+                                </View>
+                                {renderChevron()}
+                            </Pressable>
                         </View>
                     ) : null}
 
