@@ -147,6 +147,33 @@ export async function cacheMediaAttachments(newItems: MediaAttachment[]): Promis
     return saveRecentMedia([...newItems, ...existing]);
 }
 
+export async function removeMediaByUris(
+    uris: string[],
+    deleteNativeFiles = false,
+): Promise<MediaAttachment[]> {
+    const normalized = new Set(
+        uris
+            .map((u) => u.trim())
+            .filter(Boolean)
+            .flatMap((u) => [u, u.replace(/^file:\/\//, ''), `file://${u.replace(/^file:\/\//, '')}`]),
+    );
+    const existing = await loadRecentMedia();
+    const kept = existing.filter((item) => !item.uri || !normalized.has(item.uri));
+    await saveRecentMedia(kept);
+    if (deleteNativeFiles && Platform.OS === 'android') {
+        const mod = NativeModules.RivoMediaLibrary as
+            | { deleteMediaFile?: (uri: string) => Promise<boolean> }
+            | undefined;
+        if (mod?.deleteMediaFile) {
+            for (const uri of uris) {
+                if (!uri) continue;
+                mod.deleteMediaFile(uri).catch(() => { });
+            }
+        }
+    }
+    return kept;
+}
+
 export function buildDemoMediaItems(count = 100): MediaAttachment[] {
     const items: MediaAttachment[] = [];
     const now = Date.now();

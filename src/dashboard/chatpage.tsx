@@ -44,6 +44,7 @@ import {
     loadRecentMedia,
     MediaLibrarySheet,
     persistMediaToAppCache,
+    removeMediaByUris,
     saveRecentMedia,
     type MediaAttachment,
 } from './media-library-sheet';
@@ -4385,8 +4386,53 @@ export default function ChatPage({
         triggerHaptic('tap');
         closeChatMenu(() => {
             setSavedChats((prev) => {
+                const target = prev.find((c) => c.id === id);
                 const next = prev.filter((c) => c.id !== id);
                 AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+
+                if (target) {
+                    const stillUsedUris = new Set<string>();
+                    for (const chat of next) {
+                        for (const msg of chat.messages) {
+                            if (msg.generatedImage) stillUsedUris.add(msg.generatedImage);
+                            if (msg.attachments) {
+                                for (const att of msg.attachments) {
+                                    if (att.uri) stillUsedUris.add(att.uri);
+                                }
+                            }
+                        }
+                    }
+                    const genUrisToDelete: string[] = [];
+                    const cacheUrisToRemove: string[] = [];
+                    for (const msg of target.messages) {
+                        if (msg.generatedImage && !stillUsedUris.has(msg.generatedImage)) {
+                            genUrisToDelete.push(msg.generatedImage);
+                            cacheUrisToRemove.push(msg.generatedImage);
+                        }
+                        if (msg.attachments) {
+                            for (const att of msg.attachments) {
+                                if (att.uri && !stillUsedUris.has(att.uri)) {
+                                    cacheUrisToRemove.push(att.uri);
+                                }
+                            }
+                        }
+                    }
+                    if (cacheUrisToRemove.length > 0) {
+                        removeMediaByUris(cacheUrisToRemove, false)
+                            .then((updated) => setRecentMedia(updated))
+                            .catch(() => { });
+                    }
+                    if (genUrisToDelete.length > 0 && Platform.OS === 'android') {
+                        const mediaLib = NativeModules.RivoMediaLibrary as
+                            | { deleteMediaFile?: (uri: string) => Promise<boolean> }
+                            | undefined;
+                        if (mediaLib?.deleteMediaFile) {
+                            for (const uri of genUrisToDelete) {
+                                mediaLib.deleteMediaFile(uri).catch(() => { });
+                            }
+                        }
+                    }
+                }
                 return next;
             });
             if (activeChatId === id) {
