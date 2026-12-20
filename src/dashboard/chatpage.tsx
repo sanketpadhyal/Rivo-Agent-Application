@@ -3645,8 +3645,8 @@ export default function ChatPage({
         );
     };
 
-    const handleSend = async () => {
-        const trimmed = input.trim();
+    const handleSend = async (overrideText?: string) => {
+        const trimmed = (typeof overrideText === 'string' ? overrideText : input).trim();
         const sentAttachments = pendingAttachments.slice(0, 3);
         if ((!trimmed && sentAttachments.length === 0) || isGenerating) return;
         const wantImageGen = sentAttachments.length === 0 && isImageGenQuery(trimmed);
@@ -5328,7 +5328,7 @@ export default function ChatPage({
                         style={[
                             styles.emptyStage,
                             {
-                                paddingBottom: insets.bottom + 124,
+                                paddingBottom: insets.bottom + 110,
                                 transform: [
                                     {
                                         translateY: keyboardShiftAnim.interpolate({
@@ -5343,16 +5343,99 @@ export default function ChatPage({
                     >
                         <Animated.View
                             pointerEvents="none"
-                            style={{
-                                opacity: logoOpacity,
-                                transform: [{ scale: logoTypingScale }],
-                            }}
+                            style={[
+                                styles.emptyHeroCenter,
+                                {
+                                    opacity: logoOpacity,
+                                    transform: [{ scale: logoTypingScale }],
+                                },
+                            ]}
                         >
                             <EmptyChatHero
                                 textPrimary={textPrimary}
                                 accentColor={accentBlue}
                                 logoScale={logoScale}
                             />
+                        </Animated.View>
+                        <Animated.View
+                            pointerEvents={input.trim().length > 0 ? 'none' : 'auto'}
+                            style={[
+                                styles.emptySuggestionsWrap,
+                                { opacity: logoOpacity },
+                            ]}
+                        >
+                            {(
+                                profile?.interests?.length
+                                    ? [
+                                          `Quiz me with 4 MCQs on ${profile.interests[0]}`,
+                                          `Generate a realistic image inspired by ${profile.interests[1] || profile.interests[0]}`,
+                                          'Explain mitosis vs meiosis with real-world examples',
+                                      ]
+                                    : [
+                                          'Generate a realistic photo of a golden retriever at sunset',
+                                          'Quiz me with 4 MCQs on how black holes form',
+                                          'Explain mitosis vs meiosis with real-world examples',
+                                      ]
+                            ).map((suggestion, sIdx, arr) => (
+                                <View key={`sug-${sIdx}`}>
+                                    <Pressable
+                                        onPress={() => {
+                                            triggerHaptic('tap');
+                                            handleSend(suggestion);
+                                        }}
+                                        android_ripple={{
+                                            color: isDark
+                                                ? 'rgba(255, 255, 255, 0.07)'
+                                                : 'rgba(15, 23, 42, 0.05)',
+                                        }}
+                                        style={styles.emptySuggestionRow}
+                                    >
+                                        <Svg
+                                            width={17}
+                                            height={17}
+                                            viewBox="0 0 24 24"
+                                            accessible={false}
+                                            style={styles.emptySuggestionArrow}
+                                        >
+                                            <Path
+                                                d="M15 10l5 5-5 5"
+                                                fill="none"
+                                                stroke={mutedColor}
+                                                strokeWidth={1.9}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                            <Path
+                                                d="M4 4v7a4 4 0 0 0 4 4h12"
+                                                fill="none"
+                                                stroke={mutedColor}
+                                                strokeWidth={1.9}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </Svg>
+                                        <Text
+                                            numberOfLines={1}
+                                            ellipsizeMode="tail"
+                                            style={[styles.emptySuggestionText, { color: textPrimary }]}
+                                        >
+                                            {suggestion}
+                                        </Text>
+                                    </Pressable>
+                                    {sIdx < arr.length - 1 ? (
+                                        <View
+                                            style={[
+                                                styles.emptySuggestionDivider,
+                                                {
+                                                    backgroundColor: isDark
+                                                        ? 'rgba(255, 255, 255, 0.08)'
+                                                        : 'rgba(15, 23, 42, 0.08)',
+                                                },
+                                            ]}
+                                        />
+                                    ) : null}
+                                </View>
+                            ))}
                         </Animated.View>
                     </Animated.View>
                 ) : (
@@ -8169,8 +8252,38 @@ const styles = StyleSheet.create({
     emptyStage: {
         flex: 1,
         alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+    },
+    emptyHeroCenter: {
+        flex: 1,
+        alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: 24,
+        paddingTop: 56,
+    },
+    emptySuggestionsWrap: {
+        alignSelf: 'stretch',
+        marginBottom: 10,
+    },
+    emptySuggestionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 13,
+        paddingHorizontal: 6,
+    },
+    emptySuggestionArrow: {
+        flexShrink: 0,
+    },
+    emptySuggestionText: {
+        flex: 1,
+        fontSize: 15.5,
+        fontWeight: '400',
+        letterSpacing: -0.15,
+    },
+    emptySuggestionDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginHorizontal: 4,
     },
     emptyHeroInner: {
         alignItems: 'center',
