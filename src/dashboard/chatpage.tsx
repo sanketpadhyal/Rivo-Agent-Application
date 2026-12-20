@@ -3169,6 +3169,10 @@ export default function ChatPage({
     const [menuOpen, setMenuOpen] = useState(false);
     const [drawerSearch, setDrawerSearch] = useState('');
     const [chatMenuId, setChatMenuId] = useState<string | null>(null);
+    const [chatMenuAnchor, setChatMenuAnchor] = useState<{ top: number; left: number }>({
+        top: 180,
+        left: 26,
+    });
     const chatMenuAnim = useRef(new Animated.Value(0)).current;
     const chatMenuClosingRef = useRef(false);
     const [renameTarget, setRenameTarget] = useState<SavedChatSession | null>(null);
@@ -3241,18 +3245,28 @@ export default function ChatPage({
     }, []);
 
     const openChatMenu = useCallback(
-        (id: string) => {
+        (id: string, anchor?: { top: number; left: number }) => {
             chatMenuClosingRef.current = false;
+            const winH = Dimensions.get('window').height;
+            const minTop = insets.top + 16;
+            const maxTop = Math.max(minTop, winH - insets.bottom - 220);
+            const rawTop = anchor?.top ?? minTop + 120;
+            const clampedTop = Math.min(Math.max(rawTop, minTop), maxTop);
+            setChatMenuAnchor({
+                top: clampedTop,
+                left: anchor?.left ?? insets.left + 26,
+            });
             setChatMenuId(id);
             chatMenuAnim.setValue(0);
-            Animated.timing(chatMenuAnim, {
+            Animated.spring(chatMenuAnim, {
                 toValue: 1,
-                duration: 210,
-                easing: Easing.out(Easing.cubic),
+                stiffness: 360,
+                damping: 26,
+                mass: 0.8,
                 useNativeDriver: true,
             }).start();
         },
-        [chatMenuAnim],
+        [chatMenuAnim, insets.bottom, insets.left, insets.top],
     );
 
     const closeChatMenu = useCallback(
@@ -3264,8 +3278,8 @@ export default function ChatPage({
             chatMenuClosingRef.current = true;
             Animated.timing(chatMenuAnim, {
                 toValue: 0,
-                duration: 150,
-                easing: Easing.in(Easing.cubic),
+                duration: 160,
+                easing: Easing.out(Easing.quad),
                 useNativeDriver: true,
             }).start(() => {
                 chatMenuClosingRef.current = false;
@@ -3383,6 +3397,10 @@ export default function ChatPage({
         if (open) {
             Keyboard.dismiss();
             setModelDropdownOpen(false);
+        } else {
+            chatMenuClosingRef.current = false;
+            setChatMenuId(null);
+            chatMenuAnim.setValue(0);
         }
         Animated.spring(drawerAnim, {
             toValue: open ? 1 : 0,
@@ -6341,12 +6359,31 @@ export default function ChatPage({
                                             }
                                             handleOpenSavedChat(session);
                                         }}
-                                        onLongPress={() => {
+                                        onLongPress={(e) => {
                                             triggerHaptic('tap');
                                             if (chatMenuId === session.id) {
                                                 closeChatMenu();
+                                                return;
+                                            }
+                                            const { pageY, locationY } = e.nativeEvent;
+                                            const fallbackTop = pageY - locationY + 48;
+                                            const target = e.currentTarget as unknown as {
+                                                measureInWindow?: (
+                                                    cb: (x: number, y: number, w: number, h: number) => void,
+                                                ) => void;
+                                            };
+                                            if (target?.measureInWindow) {
+                                                target.measureInWindow((x, y, _w, h) => {
+                                                    openChatMenu(session.id, {
+                                                        top: (Number.isFinite(y) ? y + h + 4 : fallbackTop),
+                                                        left: Math.max(insets.left + 16, Number.isFinite(x) ? x + 12 : insets.left + 26),
+                                                    });
+                                                });
                                             } else {
-                                                openChatMenu(session.id);
+                                                openChatMenu(session.id, {
+                                                    top: fallbackTop,
+                                                    left: insets.left + 26,
+                                                });
                                             }
                                         }}
                                         android_ripple={{
@@ -6416,129 +6453,6 @@ export default function ChatPage({
                                             </Svg>
                                         ) : null}
                                     </Pressable>
-
-                                    {isMenuOpen ? (
-                                        <Animated.View
-                                            style={[
-                                                styles.chatContextMenu,
-                                                {
-                                                    backgroundColor: isDark ? '#202226' : '#FFFFFF',
-                                                    borderColor: isDark
-                                                        ? 'rgba(255, 255, 255, 0.09)'
-                                                        : 'rgba(15, 23, 42, 0.08)',
-                                                    opacity: chatMenuAnim,
-                                                    transform: [
-                                                        {
-                                                            translateY: chatMenuAnim.interpolate({
-                                                                inputRange: [0, 1],
-                                                                outputRange: [-8, 0],
-                                                            }),
-                                                        },
-                                                        {
-                                                            scale: chatMenuAnim.interpolate({
-                                                                inputRange: [0, 1],
-                                                                outputRange: [0.92, 1],
-                                                            }),
-                                                        },
-                                                    ],
-                                                },
-                                            ]}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.chatContextDate,
-                                                    { color: mutedColor },
-                                                ]}
-                                            >
-                                                {formatChatMenuDate(session.updatedAt)}
-                                            </Text>
-                                            <View
-                                                style={[
-                                                    styles.chatContextDivider,
-                                                    {
-                                                        backgroundColor: isDark
-                                                            ? 'rgba(255, 255, 255, 0.08)'
-                                                            : 'rgba(15, 23, 42, 0.08)',
-                                                    },
-                                                ]}
-                                            />
-                                            <Pressable
-                                                onPress={() => handleTogglePinSavedChat(session.id)}
-                                                style={styles.chatContextRow}
-                                            >
-                                                <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
-                                                    {session.pinned ? 'Unpin' : 'Pin'}
-                                                </Text>
-                                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-                                                    <Path
-                                                        d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-                                                        fill={session.pinned ? textPrimary : 'none'}
-                                                        stroke={textPrimary}
-                                                        strokeWidth={1.75}
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                        transform="rotate(45 12 12)"
-                                                    />
-                                                </Svg>
-                                            </Pressable>
-                                            <View
-                                                style={[
-                                                    styles.chatContextDivider,
-                                                    {
-                                                        backgroundColor: isDark
-                                                            ? 'rgba(255, 255, 255, 0.08)'
-                                                            : 'rgba(15, 23, 42, 0.08)',
-                                                    },
-                                                ]}
-                                            />
-                                            <Pressable
-                                                onPress={() => handleOpenRenameChat(session)}
-                                                style={styles.chatContextRow}
-                                            >
-                                                <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
-                                                    Rename
-                                                </Text>
-                                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-                                                    <Path
-                                                        d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5ZM15 5l4 4"
-                                                        fill="none"
-                                                        stroke={textPrimary}
-                                                        strokeWidth={1.75}
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                    />
-                                                </Svg>
-                                            </Pressable>
-                                            <View
-                                                style={[
-                                                    styles.chatContextDivider,
-                                                    {
-                                                        backgroundColor: isDark
-                                                            ? 'rgba(255, 255, 255, 0.08)'
-                                                            : 'rgba(15, 23, 42, 0.08)',
-                                                    },
-                                                ]}
-                                            />
-                                            <Pressable
-                                                onPress={() => handleDeleteSavedChat(session.id)}
-                                                style={styles.chatContextRow}
-                                            >
-                                                <Text style={[styles.chatContextLabel, { color: dangerRed }]}>
-                                                    Delete chat
-                                                </Text>
-                                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-                                                    <Path
-                                                        d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"
-                                                        fill="none"
-                                                        stroke={dangerRed}
-                                                        strokeWidth={1.75}
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                    />
-                                                </Svg>
-                                            </Pressable>
-                                        </Animated.View>
-                                    ) : null}
                                 </View>
                             );
                         })
@@ -6609,6 +6523,144 @@ export default function ChatPage({
                     </View>
                 </View>
             </Animated.View>
+
+            {chatMenuId ? (() => {
+                const menuSession = savedChats.find((c) => c.id === chatMenuId);
+                if (!menuSession) return null;
+                const dangerRed = isDark ? '#F87171' : '#DC2626';
+                const rippleColor = isDark
+                    ? 'rgba(255, 255, 255, 0.07)'
+                    : 'rgba(15, 23, 42, 0.05)';
+                return (
+                    <View style={styles.chatContextOverlay} pointerEvents="box-none">
+                        <Pressable
+                            style={styles.chatContextBackdrop}
+                            onPress={() => closeChatMenu()}
+                            accessibilityLabel="Close chat options"
+                        />
+                        <Animated.View
+                            style={[
+                                styles.chatContextMenu,
+                                {
+                                    top: chatMenuAnchor.top,
+                                    left: chatMenuAnchor.left,
+                                    backgroundColor: isDark ? '#202226' : '#FFFFFF',
+                                    borderColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.09)'
+                                        : 'rgba(15, 23, 42, 0.08)',
+                                    opacity: chatMenuAnim,
+                                    transform: [
+                                        {
+                                            translateY: chatMenuAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [-8, 0],
+                                            }),
+                                        },
+                                        {
+                                            scale: chatMenuAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [0.92, 1],
+                                            }),
+                                        },
+                                    ],
+                                },
+                            ]}
+                        >
+                            <Text style={[styles.chatContextDate, { color: mutedColor }]}>
+                                {formatChatMenuDate(menuSession.updatedAt)}
+                            </Text>
+                            <View
+                                style={[
+                                    styles.chatContextDivider,
+                                    {
+                                        backgroundColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.08)'
+                                            : 'rgba(15, 23, 42, 0.08)',
+                                    },
+                                ]}
+                            />
+                            <Pressable
+                                onPress={() => handleTogglePinSavedChat(menuSession.id)}
+                                android_ripple={{ color: rippleColor }}
+                                style={styles.chatContextRow}
+                            >
+                                <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
+                                    {menuSession.pinned ? 'Unpin' : 'Pin'}
+                                </Text>
+                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                                        fill={menuSession.pinned ? textPrimary : 'none'}
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        transform="rotate(45 12 12)"
+                                    />
+                                </Svg>
+                            </Pressable>
+                            <View
+                                style={[
+                                    styles.chatContextDivider,
+                                    {
+                                        backgroundColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.08)'
+                                            : 'rgba(15, 23, 42, 0.08)',
+                                    },
+                                ]}
+                            />
+                            <Pressable
+                                onPress={() => handleOpenRenameChat(menuSession)}
+                                android_ripple={{ color: rippleColor }}
+                                style={styles.chatContextRow}
+                            >
+                                <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
+                                    Rename
+                                </Text>
+                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5ZM15 5l4 4"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </Pressable>
+                            <View
+                                style={[
+                                    styles.chatContextDivider,
+                                    {
+                                        backgroundColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.08)'
+                                            : 'rgba(15, 23, 42, 0.08)',
+                                    },
+                                ]}
+                            />
+                            <Pressable
+                                onPress={() => handleDeleteSavedChat(menuSession.id)}
+                                android_ripple={{ color: rippleColor }}
+                                style={styles.chatContextRow}
+                            >
+                                <Text style={[styles.chatContextLabel, { color: dangerRed }]}>
+                                    Delete chat
+                                </Text>
+                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"
+                                        fill="none"
+                                        stroke={dangerRed}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </Pressable>
+                        </Animated.View>
+                    </View>
+                );
+            })() : null}
 
             {modelDropdownOpen ? (
                 <View style={styles.modelDropdownOverlay} pointerEvents="box-none">
@@ -7963,17 +8015,30 @@ const styles = StyleSheet.create({
         fontSize: 15.5,
         fontWeight: '400',
     },
+    chatContextOverlay: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        zIndex: 120,
+        elevation: 24,
+    },
+    chatContextBackdrop: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+    },
     chatContextMenu: {
         position: 'absolute',
-        left: 12,
-        top: '100%',
-        marginTop: 4,
         width: 196,
         borderRadius: 18,
         borderWidth: StyleSheet.hairlineWidth,
         overflow: 'hidden',
-        elevation: 12,
-        zIndex: 60,
+        elevation: 24,
+        zIndex: 121,
     },
     chatContextDate: {
         fontSize: 12.5,
