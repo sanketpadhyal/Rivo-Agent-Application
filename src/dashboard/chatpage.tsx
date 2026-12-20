@@ -4060,7 +4060,6 @@ export default function ChatPage({
     const chatMenuAnim = useRef(new Animated.Value(0)).current;
     const chatMenuClosingRef = useRef(false);
     const [modeMenuOpen, setModeMenuOpen] = useState(false);
-    const [modePillWidth, setModePillWidth] = useState(78);
     const modeMenuAnim = useRef(new Animated.Value(0)).current;
     const modeMenuClosingRef = useRef(false);
 
@@ -4072,10 +4071,10 @@ export default function ChatPage({
                 modeMenuAnim.stopAnimation();
                 Animated.spring(modeMenuAnim, {
                     toValue: 1,
-                    stiffness: 300,
-                    damping: 26,
-                    mass: 0.85,
-                    useNativeDriver: false,
+                    stiffness: 420,
+                    damping: 32,
+                    mass: 0.72,
+                    useNativeDriver: true,
                 }).start();
                 return;
             }
@@ -4084,9 +4083,9 @@ export default function ChatPage({
             modeMenuAnim.stopAnimation();
             Animated.timing(modeMenuAnim, {
                 toValue: 0,
-                duration: 210,
-                easing: Easing.bezier(0.32, 0.72, 0, 1),
-                useNativeDriver: false,
+                duration: 155,
+                easing: Easing.bezier(0.25, 1, 0.5, 1),
+                useNativeDriver: true,
             }).start(({ finished }) => {
                 modeMenuClosingRef.current = false;
                 if (finished) {
@@ -7373,105 +7372,82 @@ export default function ChatPage({
                                 </TactilePillButton>
 
                                 <View style={styles.modePillSlot}>
-                                    <View
-                                        pointerEvents="none"
-                                        onLayout={(e) => {
-                                            const w = Math.ceil(e.nativeEvent.layout.width);
-                                            if (w > 40 && Math.abs(w - modePillWidth) > 1) {
-                                                setModePillWidth(w);
-                                            }
-                                        }}
-                                        style={styles.modePillSizer}
-                                    >
-                                        <Text numberOfLines={1} style={styles.modePillText}>{mode}</Text>
-                                    </View>
                                     <Animated.View
+                                        pointerEvents={modeMenuOpen ? 'none' : 'auto'}
+                                        style={{
+                                            opacity: modeMenuAnim.interpolate({
+                                                inputRange: [0, 0.25],
+                                                outputRange: [1, 0],
+                                                extrapolate: 'clamp',
+                                            }),
+                                            transform: [
+                                                {
+                                                    scale: modeMenuAnim.interpolate({
+                                                        inputRange: [0, 0.3],
+                                                        outputRange: [1, 1.12],
+                                                        extrapolate: 'clamp',
+                                                    }),
+                                                },
+                                            ],
+                                        }}
+                                    >
+                                        <TactilePillButton
+                                            onPress={() => toggleModeMenu(true)}
+                                            accessibilityLabel={`Mode ${mode}`}
+                                            isDark={isDark}
+                                            radius={19}
+                                            horizontalPadding={15}
+                                            style={[styles.modePill, { borderColor: actionBorder }]}
+                                        >
+                                            <Text numberOfLines={1} style={[styles.modePillText, { color: textPrimary }]}>
+                                                {mode}
+                                            </Text>
+                                        </TactilePillButton>
+                                    </Animated.View>
+
+                                    <Animated.View
+                                        pointerEvents={modeMenuOpen ? 'auto' : 'none'}
                                         style={[
                                             styles.modeMorphBox,
                                             {
-                                                elevation: modeMenuOpen ? 8 : 0,
-                                                shadowOpacity: modeMenuOpen ? 0.18 : 0,
-                                                width: modeMenuAnim.interpolate({
-                                                    inputRange: [0, 1],
-                                                    outputRange: [Math.max(modePillWidth, mode === 'Thinking' ? 94 : 78), 276],
+                                                backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
+                                                borderColor: isDark
+                                                    ? 'rgba(255, 255, 255, 0.14)'
+                                                    : 'rgba(60, 60, 67, 0.14)',
+                                                opacity: modeMenuAnim.interpolate({
+                                                    inputRange: [0, 0.14, 1],
+                                                    outputRange: [0, 0.92, 1],
                                                 }),
-                                                height: modeMenuAnim.interpolate({
-                                                    inputRange: [0, 1],
-                                                    outputRange: [38, 152],
-                                                }),
-                                                right: modeMenuAnim.interpolate({
-                                                    inputRange: [0, 1],
-                                                    outputRange: [0, -32],
-                                                }),
-                                                borderRadius: modeMenuAnim.interpolate({
-                                                    inputRange: [0, 1],
-                                                    outputRange: [19, 20],
-                                                }),
-                                                backgroundColor: modeMenuAnim.interpolate({
-                                                    inputRange: [0, 0.35, 1],
-                                                    outputRange: [
-                                                        composerBg,
-                                                        isDark ? '#1C1C1E' : '#FFFFFF',
-                                                        isDark ? '#1C1C1E' : '#FFFFFF',
-                                                    ],
-                                                }),
-                                                borderColor: modeMenuAnim.interpolate({
-                                                    inputRange: [0, 1],
-                                                    outputRange: [
-                                                        actionBorder,
-                                                        isDark
-                                                            ? 'rgba(255, 255, 255, 0.14)'
-                                                            : 'rgba(60, 60, 67, 0.14)',
-                                                    ],
-                                                }),
+                                                transform: [
+                                                    {
+                                                        translateX: modeMenuAnim.interpolate({
+                                                            inputRange: [0, 1],
+                                                            outputRange: [62, 0],
+                                                        }),
+                                                    },
+                                                    {
+                                                        translateY: modeMenuAnim.interpolate({
+                                                            inputRange: [0, 1],
+                                                            outputRange: [57, 0],
+                                                        }),
+                                                    },
+                                                    {
+                                                        scaleX: modeMenuAnim.interpolate({
+                                                            inputRange: [0, 1],
+                                                            outputRange: [0.32, 1],
+                                                        }),
+                                                    },
+                                                    {
+                                                        scaleY: modeMenuAnim.interpolate({
+                                                            inputRange: [0, 1],
+                                                            outputRange: [0.25, 1],
+                                                        }),
+                                                    },
+                                                ],
                                             },
                                         ]}
                                     >
-                                        <Animated.View
-                                            pointerEvents={modeMenuOpen ? 'none' : 'auto'}
-                                            style={[
-                                                styles.modeMorphPillFace,
-                                                {
-                                                    opacity: modeMenuAnim.interpolate({
-                                                        inputRange: [0, 0.35],
-                                                        outputRange: [1, 0],
-                                                        extrapolate: 'clamp',
-                                                    }),
-                                                },
-                                            ]}
-                                        >
-                                            <Pressable
-                                                onPress={() => {
-                                                    triggerHaptic('tap');
-                                                    toggleModeMenu(true);
-                                                }}
-                                                accessibilityLabel={`Mode ${mode}`}
-                                                android_ripple={{
-                                                    color: isDark
-                                                        ? 'rgba(255, 255, 255, 0.1)'
-                                                        : 'rgba(15, 23, 42, 0.08)',
-                                                }}
-                                                style={styles.modeMorphPillTap}
-                                            >
-                                                <Text numberOfLines={1} style={[styles.modePillText, { color: textPrimary }]}>
-                                                    {mode}
-                                                </Text>
-                                            </Pressable>
-                                        </Animated.View>
-
-                                        <Animated.View
-                                            pointerEvents={modeMenuOpen ? 'auto' : 'none'}
-                                            style={[
-                                                styles.modeMorphPanelFace,
-                                                {
-                                                    opacity: modeMenuAnim.interpolate({
-                                                        inputRange: [0.22, 0.85, 1],
-                                                        outputRange: [0, 1, 1],
-                                                        extrapolate: 'clamp',
-                                                    }),
-                                                },
-                                            ]}
-                                        >
+                                        <View style={styles.modeMorphPanelFace}>
                                             {(
                                                 [
                                                     {
@@ -7561,7 +7537,7 @@ export default function ChatPage({
                                                     </Pressable>
                                                 );
                                             })}
-                                        </Animated.View>
+                                        </View>
                                     </Animated.View>
                                 </View>
 
@@ -10975,12 +10951,9 @@ const styles = StyleSheet.create({
         height: 38,
         zIndex: 50,
     },
-    modePillSizer: {
+    modePill: {
         height: 38,
-        paddingHorizontal: 15,
-        justifyContent: 'center',
-        alignItems: 'center',
-        opacity: 0,
+        borderWidth: 1,
     },
     modePillText: {
         fontSize: 14.5,
@@ -10997,27 +10970,18 @@ const styles = StyleSheet.create({
     },
     modeMorphBox: {
         position: 'absolute',
+        right: -32,
         bottom: 0,
-        borderWidth: 1,
+        width: 276,
+        height: 152,
+        borderRadius: 20,
+        borderWidth: StyleSheet.hairlineWidth,
         overflow: 'hidden',
         shadowColor: '#000000',
-        shadowOpacity: 0.18,
-        shadowRadius: 14,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 8,
-    },
-    modeMorphPillFace: {
-        position: 'absolute',
-        top: 0,
-        right: 0,
-        bottom: 0,
-        left: 0,
-    },
-    modeMorphPillTap: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 15,
+        shadowOpacity: 0.2,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 10,
     },
     modeMorphPanelFace: {
         width: 276,
