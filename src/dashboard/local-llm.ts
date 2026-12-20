@@ -75,6 +75,10 @@ function isMathQuery(prompt: string): boolean {
   );
 }
 
+function isTranslationRequest(prompt: string): boolean {
+  return /^(?:please\s+)?translate\b[\s\S]*\b(?:into|to)\s+[^\s.!?]/i.test(prompt.trim());
+}
+
 export function isQuizQuery(prompt: string): boolean {
   return /\b(quiz|quizzes|mcq|mcqs|multiple[\s-]?choice|test me|quiz me|ask me questions|practice questions?|mock test|trivia|pop quiz|exam questions?)\b/i.test(
     prompt,
@@ -91,6 +95,7 @@ function getModelRuntimeConfig(
   const coding = isCodingQuery(prompt);
   const quiz = isQuizQuery(prompt);
   const math = isMathQuery(prompt);
+  const translation = isTranslationRequest(prompt);
   const isLarge = /(7b|8b|9b|12b|14b)/i.test(hay);
   const isMedium = /(3b|4b)/i.test(hay);
 
@@ -112,7 +117,7 @@ function getModelRuntimeConfig(
         ? 2304
         : 1536;
 
-  const temperature = math ? 0.12 : coding ? 0.18 : quiz ? 0.28 : mode === 'Thinking' ? 0.28 : 0.25;
+  const temperature = translation ? 0.1 : math ? 0.12 : coding ? 0.18 : quiz ? 0.28 : mode === 'Thinking' ? 0.28 : 0.25;
   const topP = coding ? 0.85 : 0.88;
 
   return {
@@ -121,7 +126,8 @@ function getModelRuntimeConfig(
     temperature,
     topP,
     coding,
-    enableThinking: mode === 'Thinking' && !quiz,
+    translation,
+    enableThinking: mode === 'Thinking' && !quiz && !translation,
   };
 }
 
@@ -158,6 +164,10 @@ function buildSystemPrompt(
   const quiz = isQuizQuery(prompt);
   const math = isMathQuery(prompt);
   const greeting = isSimpleGreeting(prompt);
+  if (isTranslationRequest(prompt)) {
+    return 'Translate the source text into the requested language. Use its standard writing system unless the user asks otherwise. Keep the meaning, names, numbers, times, and places. Return only the translation unless the user requests other output. Use the conversation if the request refers to earlier text.';
+  }
+
   const userName = profile?.name?.trim();
   const about = profile?.about?.trim();
   const replyStyle = profile?.replyStyle;
@@ -913,9 +923,9 @@ export async function generateLocalReply(params: {
       temperature: cfg.temperature,
       top_p: cfg.topP,
       penalty_last_n: 192,
-      penalty_repeat: isContinuation ? 1.24 : 1.2,
-      penalty_freq: isContinuation ? 0.28 : 0.22,
-      penalty_present: 0.15,
+      penalty_repeat: cfg.translation ? 1 : isContinuation ? 1.24 : 1.2,
+      penalty_freq: cfg.translation ? 0 : isContinuation ? 0.28 : 0.22,
+      penalty_present: cfg.translation ? 0 : 0.15,
       stop: STOP_TOKENS,
     };
 
