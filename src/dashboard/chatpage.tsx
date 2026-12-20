@@ -70,6 +70,14 @@ import SettingsPage, {
     DEFAULT_APP_SETTINGS,
     type AppSettings,
 } from './settings-page';
+import VoiceCallOverlay, {
+    ensureVoiceCallPermissions,
+    hasSeenVoiceCallIntro,
+    markVoiceCallIntroSeen,
+    rivoVoiceCallNative,
+    type VoiceCallPhase,
+    type VoiceCaptionItem,
+} from './voice-call-overlay';
 import {
     buildContributionWeeks,
     createEmptyTokenUsage,
@@ -5892,6 +5900,238 @@ export default function ChatPage({
             : contextStats.percent >= 65
                 ? '#F59E0B'
                 : '#0088FF';
+
+    const [voiceIntroVisible, setVoiceIntroVisible] = useState(false);
+    const [voiceCallVisible, setVoiceCallVisible] = useState(false);
+    const [voiceCallPhase, setVoiceCallPhase] = useState<VoiceCallPhase>('listening');
+    const [voiceCallMuted, setVoiceCallMuted] = useState(false);
+    const [voiceCallRms, setVoiceCallRms] = useState(0.2);
+    const [voiceCaptions, setVoiceCaptions] = useState<VoiceCaptionItem[]>([]);
+    const voiceCallActiveRef = useRef(false);
+    const voiceCallMutedRef = useRef(false);
+    const voiceCallPhaseRef = useRef<VoiceCallPhase>('listening');
+    const voiceCallTurnSerialRef = useRef(0);
+    const voiceCallSpeechSerialRef = useRef(0);
+    const messagesRef = useRef(messages);
+    messagesRef.current = messages;
+
+    const startCallRecognition = useCallback(() => {
+        if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
+        voiceCallPhaseRef.current = 'listening';
+        setVoiceCallPhase('listening');
+        rivoVoiceInput?.startListening().catch(() => { });
+    }, [rivoVoiceInput]);
+
+    const endLiveVoiceCall = useCallback(() => {
+        voiceCallActiveRef.current = false;
+        voiceCallMutedRef.current = false;
+        voiceCallTurnSerialRef.current += 1;
+        setVoiceCallVisible(false);
+        setVoiceCallMuted(false);
+        setVoiceCallPhase('listening');
+        rivoVoiceInput?.cancelListening().catch(() => { });
+        stopReplySpeech();
+        stopLocalGeneration();
+        rivoVoiceCallNative?.stopCall().catch(() => { });
+    }, [rivoVoiceInput, stopReplySpeech]);
+
+    const handleVoiceCallTurn = useCallback(async (rawText: string) => {
+        const clean = rawText.trim();
+        if (!clean || !voiceCallActiveRef.current) return;
+
+        const turnSerial = voiceCallTurnSerialRef.current + 1;
+        voiceCallTurnSerialRef.current = turnSerial;
+        rivoVoiceInput?.cancelListening().catch(() => { });
+        stopReplySpeech();
+
+        const userMsgId = `${Date.now()}_vc_u`;
+        const userMsg: ChatMessage = {
+            id: userMsgId,
+            role: 'user',
+            text: clean,
+        };
+        setMessages((prev) => [...prev, userMsg]);
+        setVoiceCaptions((prev) => [...prev, { id: userMsgId, role: 'user', text: clean }]);
+
+        voiceCallPhaseRef.current = 'thinking';
+        setVoiceCallPhase('thinking');
+
+        const targetModel = activeChatModel ?? {
+            id: 'qwen-3.5-0.8b',
+            name: 'Qwen 3.5 0.8B',
+        };
+        const priorTurns = messagesRef.current.slice(-12).map((m) => ({
+            role: m.role,
+            text: m.text,
+        }));
+        priorTurns.push({
+            role: 'user' as const,
+            text: `${clean}\n[Reply naturally and concisely for a live voice call.]`,
+        });
+
+        try {
+            const startedAt = Date.now();
+            const final = await generateLocalReply({
+                modelId: targetModel.id,
+                modelName: targetModel.name,
+                mode: 'Instant',
+                history: priorTurns,
+                profile,
+                onUpdate: () => { },
+            });
+            if (!voiceCallActiveRef.current || voiceCallTurnSerialRef.current !== turnSerial) {
+                return;
+            }
+            const replyText = (final.content || '').trim() || 'I am listening.';
+            const aiMsgId = `${Date.now()}_vc_a`;
+            const aiMsg: ChatMessage = {
+                id: aiMsgId,
+                role: 'assistant',
+                text: replyText,
+                tokensUsed: estimateTokens(replyText),
+                elapsedMs: Date.now() - startedAt,
+            };
+            setMessages((prev) => [...prev, aiMsg]);
+            setVoiceCaptions((prev) => [...prev, { id: aiMsgId, role: 'assistant', text: replyText }]);
+
+            voiceCallPhaseRef.current = 'speaking';
+            setVoiceCallPhase('speaking');
+            const speechSerial = speechRequest.current.serial + 1;
+            speechRequest.current = { serial: speechSerial, messageId: aiMsgId };
+            voiceCallSpeechSerialRef.current = speechSerial;
+            await speakWithSystemVoice(replyText, speechSerial, appSettings.voiceSpeed);
+        } catch {
+            if (voiceCallActiveRef.current && voiceCallTurnSerialRef.current === turnSerial) {
+                if (!voiceCallMutedRef.current) {
+                    startCallRecognition();
+                } else {
+                    voiceCallPhaseRef.current = 'muted';
+                    setVoiceCallPhase('muted');
+                }
+            }
+        }
+    }, [
+        activeChatModel,
+        appSettings.voiceSpeed,
+        profile,
+        rivoVoiceInput,
+        startCallRecognition,
+        stopReplySpeech,
+    ]);
+
+    const beginLiveVoiceCall = useCallback(async () => {
+        const granted = await ensureVoiceCallPermissions();
+        if (!granted) {
+            Alert.alert('Microphone permission', 'Allow microphone access to use Rivo AI Voice Call.');
+            return;
+        }
+        Keyboard.dismiss();
+        stopReplySpeech();
+        if (voiceListeningRef.current) {
+            cancelVoiceListening();
+        }
+        voiceCallActiveRef.current = true;
+        voiceCallMutedRef.current = false;
+        voiceCallTurnSerialRef.current += 1;
+        setVoiceCallMuted(false);
+        setVoiceCaptions(
+            messagesRef.current.slice(-2).map((m) => ({
+                id: m.id,
+                role: m.role,
+                text: m.text,
+            })),
+        );
+        setVoiceCallVisible(true);
+        rivoVoiceCallNative?.startCall().catch(() => { });
+        startCallRecognition();
+    }, [cancelVoiceListening, startCallRecognition, stopReplySpeech]);
+
+    const handleVoiceCallPress = useCallback(async () => {
+        triggerHaptic('tap');
+        const seen = await hasSeenVoiceCallIntro();
+        if (!seen) {
+            Keyboard.dismiss();
+            setVoiceIntroVisible(true);
+            return;
+        }
+        await beginLiveVoiceCall();
+    }, [beginLiveVoiceCall]);
+
+    const toggleVoiceCallMute = useCallback(() => {
+        if (!voiceCallActiveRef.current) return;
+        triggerHaptic('tap');
+        const nextMuted = !voiceCallMutedRef.current;
+        voiceCallMutedRef.current = nextMuted;
+        setVoiceCallMuted(nextMuted);
+        if (nextMuted) {
+            rivoVoiceInput?.cancelListening().catch(() => { });
+            if (voiceCallPhaseRef.current === 'listening') {
+                voiceCallPhaseRef.current = 'muted';
+                setVoiceCallPhase('muted');
+            }
+        } else if (voiceCallPhaseRef.current === 'muted' || voiceCallPhaseRef.current === 'listening') {
+            startCallRecognition();
+        }
+    }, [rivoVoiceInput, startCallRecognition]);
+
+    useEffect(() => {
+        if (!voiceCallVisible) return undefined;
+        const rmsSub = DeviceEventEmitter.addListener('rivoVoiceRms', (payload?: { rms?: number }) => {
+            if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
+            if (typeof payload?.rms === 'number') {
+                setVoiceCallRms(payload.rms);
+            }
+        });
+        const resSub = DeviceEventEmitter.addListener(
+            'rivoVoiceResult',
+            (payload?: { text?: string; isFinal?: boolean }) => {
+                if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
+                if (voiceCallPhaseRef.current !== 'listening') return;
+                if (payload?.isFinal && payload.text?.trim()) {
+                    handleVoiceCallTurn(payload.text.trim());
+                }
+            },
+        );
+        const errSub = DeviceEventEmitter.addListener('rivoVoiceError', () => {
+            if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
+            if (voiceCallPhaseRef.current !== 'listening') return;
+            setTimeout(() => {
+                if (
+                    voiceCallActiveRef.current &&
+                    !voiceCallMutedRef.current &&
+                    voiceCallPhaseRef.current === 'listening'
+                ) {
+                    rivoVoiceInput?.startListening().catch(() => { });
+                }
+            }, 350);
+        });
+        const speechSub = DeviceEventEmitter.addListener(
+            'RivoSpeechPlayback',
+            ({ serial, playing }: { serial: number; playing: boolean }) => {
+                if (!voiceCallActiveRef.current) return;
+                if (serial === voiceCallSpeechSerialRef.current && !playing) {
+                    if (!voiceCallMutedRef.current) {
+                        startCallRecognition();
+                    } else {
+                        voiceCallPhaseRef.current = 'muted';
+                        setVoiceCallPhase('muted');
+                    }
+                }
+            },
+        );
+        const endSub = DeviceEventEmitter.addListener('rivoVoiceCallEnded', () => {
+            if (voiceCallActiveRef.current) {
+                endLiveVoiceCall();
+            }
+        });
+        return () => {
+            rmsSub.remove();
+            resSub.remove();
+            errSub.remove();
+            speechSub.remove();
+            endSub.remove();
+        };
+    }, [endLiveVoiceCall, handleVoiceCallTurn, rivoVoiceInput, startCallRecognition, voiceCallVisible]);
     const ringRadius = 11;
     const ringCircumference = 2 * Math.PI * ringRadius;
     const ringStrokeOffset =
@@ -7779,7 +8019,7 @@ export default function ChatPage({
                                             }
                                             : hasText
                                                 ? handleSend
-                                                : () => { }
+                                                : handleVoiceCallPress
                                     }
                                     accessibilityLabel={
                                         isGenerating
@@ -8833,6 +9073,30 @@ export default function ChatPage({
                     </Pressable>
                 </View>
             </BottomSheet>
+
+            <VoiceCallOverlay
+                introVisible={voiceIntroVisible}
+                callVisible={voiceCallVisible}
+                isDark={isDark}
+                accentColor={accentBlue}
+                phase={voiceCallPhase}
+                muted={voiceCallMuted}
+                captions={voiceCaptions}
+                rmsLevel={voiceCallRms}
+                onCloseIntro={() => setVoiceIntroVisible(false)}
+                onContinueIntro={async () => {
+                    await markVoiceCallIntroSeen();
+                    setVoiceIntroVisible(false);
+                    await beginLiveVoiceCall();
+                }}
+                onEndCall={endLiveVoiceCall}
+                onToggleMute={toggleVoiceCallMute}
+                onSendTypedMessage={handleVoiceCallTurn}
+                onOpenVoiceSettings={() => {
+                    endLiveVoiceCall();
+                    setSettingsOpen(true);
+                }}
+            />
 
             <SettingsPage
                 visible={settingsOpen}
