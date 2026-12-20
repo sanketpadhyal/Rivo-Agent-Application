@@ -22,6 +22,16 @@ import { sendFreshNotificationNow, syncRivoNotifications } from '../notification
 import type { LocalUserProfile } from '../setup-pages/user-profile';
 
 const DEFAULT_PROFILE_AVATAR = require('../assets/default_profile_avatar.png');
+const SETTINGS_ICONS = {
+    apps: require('../assets/settings-icons/apps.png'),
+    voice: require('../assets/settings-icons/voice.png'),
+    notifications: require('../assets/settings-icons/notifications.png'),
+    appearance: require('../assets/settings-icons/appearance.png'),
+    accent: require('../assets/settings-icons/accent.png'),
+    privacy: require('../assets/settings-icons/privacy.png'),
+    info: require('../assets/settings-icons/info.png'),
+    legal: require('../assets/settings-icons/legal.png'),
+};
 
 export const APP_SETTINGS_KEY = '@rivo_app_settings_v1';
 
@@ -201,12 +211,12 @@ export default function SettingsPage({
 
     const activeAccent =
         ACCENT_OPTIONS.find((a) => a.id === settings.accentId) || ACCENT_OPTIONS[0];
-    const bg = isDark ? '#141517' : '#F3F4F6';
+    const bg = isDark ? '#141517' : '#F2F4F7';
     const cardBg = isDark ? '#1E1F22' : '#FFFFFF';
     const circleBg = isDark ? '#27282C' : '#FFFFFF';
-    const divider = isDark ? 'rgba(255, 255, 255, 0.065)' : 'rgba(15, 23, 42, 0.07)';
-    const textPrimary = isDark ? '#F4F4F5' : '#0F172A';
-    const muted = isDark ? '#8E939C' : '#64748B';
+    const divider = isDark ? 'rgba(255, 255, 255, 0.065)' : 'rgba(15, 23, 42, 0.065)';
+    const textPrimary = isDark ? '#F4F4F5' : '#111827';
+    const muted = isDark ? '#8E939C' : '#6B7280';
     const handleBlue = isDark ? '#4D8EFF' : '#2563EB';
     const danger = isDark ? '#F87171' : '#DC2626';
 
@@ -342,6 +352,7 @@ export default function SettingsPage({
                     style={[
                         styles.circleBtn,
                         { backgroundColor: circleBg },
+                        !isDark ? styles.circleBtnLightShadow : null,
                     ]}
                     hitSlop={8}
                 >
@@ -417,26 +428,19 @@ export default function SettingsPage({
                                 {renderRow(
                                     'Apps & tools',
                                     () => goToRoute('apps'),
-                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                        <Rect x={3.5} y={3.5} width={6.5} height={6.5} rx={1.6} fill="none" stroke={textPrimary} strokeWidth={1.8} />
-                                        <Rect x={14} y={3.5} width={6.5} height={6.5} rx={1.6} fill="none" stroke={textPrimary} strokeWidth={1.8} />
-                                        <Rect x={3.5} y={14} width={6.5} height={6.5} rx={1.6} fill="none" stroke={textPrimary} strokeWidth={1.8} />
-                                        <Path d="M17.25 14l3.25 3.25-3.25 3.25L14 17.25z" fill="none" stroke={textPrimary} strokeWidth={1.8} strokeLinejoin="round" />
-                                    </Svg>,
+                                    <Image
+                                        source={SETTINGS_ICONS.apps}
+                                        style={[styles.rowPngIcon, { tintColor: textPrimary }]}
+                                    />,
                                 )}
                                 <View style={[styles.divider, { backgroundColor: divider }]} />
                                 {renderRow(
                                     'Voice',
                                     () => goToRoute('voice'),
-                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                        <Path
-                                            d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"
-                                            fill="none"
-                                            stroke={textPrimary}
-                                            strokeWidth={1.85}
-                                            strokeLinecap="round"
-                                        />
-                                    </Svg>,
+                                    <Image
+                                        source={SETTINGS_ICONS.voice}
+                                        style={[styles.rowPngIcon, { tintColor: textPrimary }]}
+                                    />,
                                 )}
                             </View>
 
@@ -447,47 +451,28 @@ export default function SettingsPage({
                                 {renderRow(
                                     'Notifications',
                                     () => goToRoute('notifications'),
-                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                        <Path
-                                            d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"
-                                            fill="none"
-                                            stroke={textPrimary}
-                                            strokeWidth={1.8}
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        />
-                                    </Svg>,
+                                    <Image
+                                        source={SETTINGS_ICONS.notifications}
+                                        style={[styles.rowPngIcon, { tintColor: textPrimary }]}
+                                    />,
                                 )}
                                 <View style={[styles.divider, { backgroundColor: divider }]} />
                                 {renderRow(
                                     'App appearance',
                                     () => goToRoute('appearance'),
-                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                        <Circle cx={12} cy={12} r={4} fill="none" stroke={textPrimary} strokeWidth={1.8} />
-                                        <Path
-                                            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
-                                            fill="none"
-                                            stroke={textPrimary}
-                                            strokeWidth={1.8}
-                                            strokeLinecap="round"
-                                        />
-                                    </Svg>,
+                                    <Image
+                                        source={SETTINGS_ICONS.appearance}
+                                        style={[styles.rowPngIcon, { tintColor: textPrimary }]}
+                                    />,
                                 )}
                                 <View style={[styles.divider, { backgroundColor: divider }]} />
                                 {renderRow(
                                     'Accent color',
                                     () => goToRoute('accent'),
-                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                        <Path
-                                            d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 9.8C22 6 17.5 3 12 3z"
-                                            fill="none"
-                                            stroke={textPrimary}
-                                            strokeWidth={1.75}
-                                        />
-                                        <Circle cx={8} cy={11} r={1} fill={textPrimary} />
-                                        <Circle cx={11} cy={7.5} r={1} fill={textPrimary} />
-                                        <Circle cx={15.5} cy={8.5} r={1} fill={textPrimary} />
-                                    </Svg>,
+                                    <Image
+                                        source={SETTINGS_ICONS.accent}
+                                        style={[styles.rowPngIcon, { tintColor: textPrimary }]}
+                                    />,
                                     <View style={styles.accentRight}>
                                         <View style={[styles.accentDotSm, { backgroundColor: activeAccent.color }]} />
                                         <Text style={[styles.rightValue, { color: muted }]}>
@@ -500,39 +485,28 @@ export default function SettingsPage({
                                 {renderRow(
                                     'Data & privacy',
                                     () => goToRoute('privacy'),
-                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                        <Path
-                                            d="M12 3l7 4v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V7l7-4z"
-                                            fill="none"
-                                            stroke={textPrimary}
-                                            strokeWidth={1.8}
-                                            strokeLinejoin="round"
-                                        />
-                                    </Svg>,
+                                    <Image
+                                        source={SETTINGS_ICONS.privacy}
+                                        style={[styles.rowPngIcon, { tintColor: textPrimary }]}
+                                    />,
                                 )}
                                 <View style={[styles.divider, { backgroundColor: divider }]} />
                                 {renderRow(
                                     'App info',
                                     () => goToRoute('info'),
-                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                        <Circle cx={12} cy={12} r={9} fill="none" stroke={textPrimary} strokeWidth={1.8} />
-                                        <Path d="M12 11v5M12 8h.01" fill="none" stroke={textPrimary} strokeWidth={2} strokeLinecap="round" />
-                                    </Svg>,
+                                    <Image
+                                        source={SETTINGS_ICONS.info}
+                                        style={[styles.rowPngIcon, { tintColor: textPrimary }]}
+                                    />,
                                 )}
                                 <View style={[styles.divider, { backgroundColor: divider }]} />
                                 {renderRow(
                                     'Legal & safety',
                                     () => goToRoute('legal'),
-                                    <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                        <Path
-                                            d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4"
-                                            fill="none"
-                                            stroke={textPrimary}
-                                            strokeWidth={1.8}
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        />
-                                    </Svg>,
+                                    <Image
+                                        source={SETTINGS_ICONS.legal}
+                                        style={[styles.rowPngIcon, { tintColor: textPrimary }]}
+                                    />,
                                 )}
                             </View>
 
@@ -919,14 +893,21 @@ const styles = StyleSheet.create({
         paddingBottom: 14,
     },
     circleBtn: {
-        width: 42,
-        height: 42,
-        borderRadius: 21,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
     },
+    circleBtnLightShadow: {
+        shadowColor: '#000000',
+        shadowOpacity: 0.05,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 2,
+    },
     headerTitle: {
-        fontSize: 18.5,
+        fontSize: 19,
         fontWeight: '600',
         letterSpacing: -0.2,
     },
@@ -941,38 +922,38 @@ const styles = StyleSheet.create({
     profileCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: 18,
+        borderRadius: 22,
         paddingHorizontal: 16,
-        paddingVertical: 14,
+        paddingVertical: 16,
         gap: 14,
         overflow: 'hidden',
     },
     profileAvatar: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
+        width: 50,
+        height: 50,
+        borderRadius: 25,
     },
     profileTextCol: {
         flex: 1,
-        gap: 2,
+        gap: 3,
     },
     profileName: {
-        fontSize: 16,
+        fontSize: 16.5,
         fontWeight: '500',
     },
     profileHandle: {
-        fontSize: 13.5,
+        fontSize: 14,
         fontWeight: '400',
     },
     sectionLabel: {
-        fontSize: 13.5,
+        fontSize: 15,
         fontWeight: '500',
         marginTop: 22,
-        marginBottom: 8,
+        marginBottom: 10,
         marginLeft: 4,
     },
     card: {
-        borderRadius: 18,
+        borderRadius: 22,
         overflow: 'hidden',
     },
     cardGap: {
@@ -984,13 +965,13 @@ const styles = StyleSheet.create({
     row: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 15.5,
+        paddingHorizontal: 18,
+        paddingVertical: 17,
         gap: 16,
     },
     infoRow: {
-        paddingHorizontal: 16,
-        paddingVertical: 14,
+        paddingHorizontal: 18,
+        paddingVertical: 15,
         gap: 3,
     },
     rowIcon: {
@@ -998,14 +979,19 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    rowPngIcon: {
+        width: 22,
+        height: 22,
+        resizeMode: 'contain',
+    },
     rowLabel: {
         flex: 1,
-        fontSize: 15.5,
+        fontSize: 16.5,
         fontWeight: '400',
     },
     rowSub: {
-        fontSize: 13,
-        lineHeight: 18,
+        fontSize: 13.5,
+        lineHeight: 19,
     },
     flexCol: {
         flex: 1,
@@ -1013,7 +999,7 @@ const styles = StyleSheet.create({
     },
     divider: {
         height: StyleSheet.hairlineWidth,
-        marginLeft: 16,
+        marginLeft: 18,
     },
     accentRight: {
         flexDirection: 'row',
@@ -1021,9 +1007,9 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     accentDotSm: {
-        width: 11,
-        height: 11,
-        borderRadius: 5.5,
+        width: 12,
+        height: 12,
+        borderRadius: 6,
     },
     accentSwatch: {
         width: 22,
@@ -1031,8 +1017,8 @@ const styles = StyleSheet.create({
         borderRadius: 11,
     },
     rightValue: {
-        fontSize: 14,
-        fontWeight: '500',
+        fontSize: 15.5,
+        fontWeight: '400',
     },
     radioOuter: {
         width: 22,
