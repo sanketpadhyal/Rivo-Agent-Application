@@ -3805,11 +3805,6 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                             </Text>
                         );
                     })()}
-                    {msg.finishedAt ? (
-                        <Text style={[styles.finishedTimeText, { color: mutedColor }]}>
-                            {formatTime12h(msg.finishedAt)}
-                        </Text>
-                    ) : null}
                 </Animated.View>
             ) : null}
         </View>
