@@ -14,7 +14,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class SetupPermissionsPackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-    listOf(SetupPermissionsModule(context))
+    listOf(SetupPermissionsModule(context), RivoSpeechModule(context))
 
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
     emptyList()

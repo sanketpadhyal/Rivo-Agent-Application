@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     AccessibilityInfo,
+    Alert,
     Animated,
     AppState,
     BackHandler,
@@ -3342,6 +3343,11 @@ const EmptyChatHero = React.memo(function EmptyChatHero({
     );
 });
 
+const replySpeech = NativeModules.RivoSpeech as {
+    speak: (text: string) => Promise<void>;
+    stop: () => void;
+} | undefined;
+
 const AssistantMessageView = React.memo(function AssistantMessageView({
     msg,
     isDark,
@@ -3349,6 +3355,8 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     mutedColor,
     accentBlue,
     onFeedback,
+    onSpeak,
+    isSpeaking,
 }: {
     msg: ChatMessage;
     isDark: boolean;
@@ -3356,6 +3364,8 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     mutedColor: string;
     accentBlue: string;
     onFeedback: (id: string, vote: 'up' | 'down') => void;
+    onSpeak: (message: ChatMessage) => void;
+    isSpeaking: boolean;
 }) {
     const [showThinking, setShowThinking] = useState(false);
     const userToggledThinkingRef = useRef(false);
@@ -3685,6 +3695,30 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                                     />
                                 </Svg>
                             </Pressable>
+                            {replySpeech && !isQuizMessage ? (
+                                <Pressable
+                                    onPress={() => onSpeak(msg)}
+                                    hitSlop={8}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={isSpeaking ? 'Stop reading response' : 'Read response aloud'}
+                                    style={styles.assistantActionBtn}
+                                >
+                                    <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                                        {isSpeaking ? (
+                                            <Rect x={6} y={6} width={12} height={12} rx={2} fill={accentBlue} />
+                                        ) : (
+                                            <Path
+                                                d="M3 9v6h4l5 4V5L7 9H3zm13-1a5.5 5.5 0 0 1 0 8m3-11a9.5 9.5 0 0 1 0 14"
+                                                fill="none"
+                                                stroke={mutedColor}
+                                                strokeWidth={1.7}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        )}
+                                    </Svg>
+                                </Pressable>
+                            ) : null}
                         </>
                     ) : null}
                     {msg.interrupted ? (
@@ -3892,6 +3926,52 @@ export default function ChatPage({
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [savedChats, setSavedChats] = useState<SavedChatSession[]>([]);
     const [activeChatId, setActiveChatId] = useState<string | null>(null);
+    const [speakingId, setSpeakingId] = useState<string | null>(null);
+    const speechRequest = useRef({ serial: 0, messageId: null as string | null });
+
+    const stopReplySpeech = useCallback(() => {
+        speechRequest.current = { serial: speechRequest.current.serial + 1, messageId: null };
+        replySpeech?.stop();
+        setSpeakingId(null);
+    }, []);
+
+    useEffect(() => {
+        stopReplySpeech();
+        return () => {
+            speechRequest.current = { serial: speechRequest.current.serial + 1, messageId: null };
+            replySpeech?.stop();
+        };
+    }, [activeChatId, stopReplySpeech]);
+
+    const handleSpeakReply = useCallback(async (message: ChatMessage) => {
+        if (!replySpeech) return;
+        if (speechRequest.current.messageId === message.id) {
+            stopReplySpeech();
+            return;
+        }
+        const text = message.text
+            .replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1')
+            .replace(/^[ \t]*(?:#{1,6}|>|[-*+])\s*/gm, '')
+            .replace(/[*_`~]/g, '')
+            .trim();
+        if (!text) return;
+        const serial = speechRequest.current.serial + 1;
+        speechRequest.current = { serial, messageId: message.id };
+        setSpeakingId(message.id);
+        triggerHaptic('tap');
+        try {
+            await replySpeech.speak(text);
+        } catch (error) {
+            if (speechRequest.current.serial === serial) {
+                Alert.alert('Read aloud', error instanceof Error ? error.message : 'The voice could not play this reply.');
+            }
+        } finally {
+            if (speechRequest.current.serial === serial) {
+                speechRequest.current = { serial, messageId: null };
+                setSpeakingId(null);
+            }
+        }
+    }, [stopReplySpeech]);
     const activeChatIdRef = useRef<string | null>(null);
     activeChatIdRef.current = activeChatId;
     const [ongoingTasks, setOngoingTasks] = useState<
@@ -6904,6 +6984,8 @@ export default function ChatPage({
                                         mutedColor={mutedColor}
                                         accentBlue={accentBlue}
                                         onFeedback={handleMessageFeedback}
+                                        onSpeak={handleSpeakReply}
+                                        isSpeaking={speakingId === msg.id}
                                     />
                                 </View>
                             );

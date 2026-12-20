@@ -1,0 +1,75 @@
+def speechRelease = 'v0.8.61'
+def speechChecksum = 'c997cbeda2c15a338dba0c6c6b107c20ccc872d2879cc86422a7f7aac43aa3e9'
+def speechArchive = layout.buildDirectory.file("rivo-speech/crispasr-${speechRelease}.tar.gz")
+def speechOutput = layout.buildDirectory.dir("generated/rivoSpeech/${speechRelease}")
+
+dependencies {
+    implementation 'net.java.dev.jna:jna:5.18.1@aar'
+}
+
+android.sourceSets.main.jniLibs.srcDir(speechOutput.map { it.dir('jni') })
+android.sourceSets.main.assets.srcDir(speechOutput.map { it.dir('assets') })
+
+def prepareSpeech = tasks.register('prepareRivoSpeech') {
+    inputs.property('release', speechRelease)
+    inputs.property('checksum', speechChecksum)
+    inputs.file(project.file('rivo-speech.gradle'))
+    outputs.dir(speechOutput)
+    doLast {
+        def archive = speechArchive.get().asFile
+        def checksum = { File input ->
+            def digest = java.security.MessageDigest.getInstance('SHA-256')
+            input.withInputStream { stream ->
+                byte[] buffer = new byte[65536]
+                int count
+                while ((count = stream.read(buffer)) != -1) digest.update(buffer, 0, count)
+            }
+            digest.digest().encodeHex().toString()
+        }
+        if (!archive.exists() || checksum(archive) != speechChecksum) {
+            archive.parentFile.mkdirs()
+            def pending = new File(archive.parentFile, archive.name + '.part')
+            def url = "https://github.com/CrispStrobe/CrispASR/releases/download/${speechRelease}/crispasr-android-arm64-v8a.tar.gz"
+            def connection = new URI(url).toURL().openConnection()
+            connection.connectTimeout = 30000
+            connection.readTimeout = 120000
+            connection.inputStream.withCloseable { stream ->
+                pending.withOutputStream { stream.transferTo(it) }
+            }
+            if (checksum(pending) != speechChecksum) {
+                pending.delete()
+                throw new GradleException('CrispASR download did not match the pinned release checksum.')
+            }
+            java.nio.file.Files.move(pending.toPath(), archive.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+        def output = speechOutput.get().asFile
+        project.copy {
+            from project.tarTree(project.resources.gzip(archive))
+            include '**/libcrispasr.so', '**/libggml.so', '**/libggml-base.so', '**/libggml-cpu.so'
+            eachFile { path = name }
+            includeEmptyDirs = false
+            into new File(output, 'jni/arm64-v8a')
+        }
+        project.copy {
+            from project.tarTree(project.resources.gzip(archive))
+            include '**/LICENSE', '**/THIRD_PARTY_NOTICES.txt'
+            eachFile { path = name }
+            includeEmptyDirs = false
+            into new File(output, 'assets/rivo-speech-licenses')
+        }
+        def ndkFiles = project.fileTree(androidComponents.sdkComponents.ndkDirectory.get().asFile)
+        def nativeOutput = new File(output, 'jni/arm64-v8a')
+        def stripTool = ndkFiles.matching { include '**/bin/llvm-strip', '**/bin/llvm-strip.exe' }.singleFile
+        ['libcrispasr.so', 'libggml.so', 'libggml-base.so', 'libggml-cpu.so'].each { name ->
+            def process = new ProcessBuilder(stripTool.absolutePath, '--strip-unneeded', new File(nativeOutput, name).absolutePath)
+                .inheritIO().start()
+            if (process.waitFor() != 0) throw new GradleException("Could not strip ${name}.")
+        }
+        project.copy {
+            from ndkFiles.matching { include '**/aarch64/libomp.so' }.singleFile
+            into nativeOutput
+        }
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn(prepareSpeech) }
