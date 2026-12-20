@@ -13,6 +13,7 @@ import {
     Image,
     type ImageSourcePropType,
     Keyboard,
+    LayoutAnimation,
     NativeModules,
     PanResponder,
     PermissionsAndroid,
@@ -3981,14 +3982,16 @@ export default function ChatPage({
     const [isPlayingSpeech, setIsPlayingSpeech] = useState(false);
     const speechRequest = useRef({ serial: 0, messageId: null as string | null });
     const [voiceListening, setVoiceListening] = useState(false);
+    const [voiceBarMounted, setVoiceBarMounted] = useState(false);
     const [voiceSeconds, setVoiceSeconds] = useState(0);
     const voiceListeningRef = useRef(false);
     const voiceCancelledRef = useRef(false);
     const voiceTranscriptRef = useRef('');
     const voiceAnim = useRef(new Animated.Value(0)).current;
-    const latestRmsRef = useRef(0.25);
-    const eqLevelsRef = useRef<number[]>(Array.from({ length: 22 }, () => 0.25));
-    const eqBars = useRef(Array.from({ length: 22 }, () => new Animated.Value(0.25))).current;
+    const latestRmsRef = useRef(0.15);
+    const lastRmsAtRef = useRef(0);
+    const eqLevelsRef = useRef<number[]>(Array.from({ length: 22 }, () => 0.16));
+    const eqBars = useRef(Array.from({ length: 22 }, () => new Animated.Value(0.16))).current;
 
     const rivoVoiceInput = useMemo(
         () =>
@@ -4003,12 +4006,26 @@ export default function ChatPage({
     );
 
     const animateVoiceBar = useCallback((open: boolean) => {
+        LayoutAnimation.configureNext(
+            LayoutAnimation.create(
+                open ? 220 : 200,
+                LayoutAnimation.Types.easeInEaseOut,
+                LayoutAnimation.Properties.opacity,
+            ),
+        );
+        if (open) {
+            setVoiceBarMounted(true);
+        }
         Animated.timing(voiceAnim, {
             toValue: open ? 1 : 0,
-            duration: open ? 240 : 200,
+            duration: open ? 220 : 200,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: true,
-        }).start();
+        }).start(({ finished }) => {
+            if (finished && !open) {
+                setVoiceBarMounted(false);
+            }
+        });
     }, [voiceAnim]);
 
     const finishVoiceListening = useCallback((commitTranscript: boolean) => {
@@ -4094,30 +4111,34 @@ export default function ChatPage({
         const timer = setInterval(() => {
             setVoiceSeconds((s) => s + 1);
         }, 1000);
-        let phase = 0;
-        const waveTimer = setInterval(() => {
+        const idleDecayTimer = setInterval(() => {
             if (!voiceListeningRef.current) return;
-            phase += 0.55;
-            const liveAmp = Math.min(1, Math.max(0.28, latestRmsRef.current));
-            const next = eqLevelsRef.current.map((_, idx) => {
-                const wave =
-                    0.22 +
-                    liveAmp * (0.45 + 0.35 * Math.sin(phase + idx * 0.6) + 0.2 * Math.cos(phase * 1.5 - idx * 0.4));
-                return Math.min(1, Math.max(0.18, wave));
-            });
+            if (Date.now() - lastRmsAtRef.current < 160) return;
+            const next = [...eqLevelsRef.current.slice(1), 0.14];
             eqLevelsRef.current = next;
             next.forEach((val, idx) => {
                 Animated.timing(eqBars[idx], {
                     toValue: val,
-                    duration: 90,
+                    duration: 80,
                     useNativeDriver: true,
                 }).start();
             });
-        }, 95);
+        }, 90);
         const rmsSub = DeviceEventEmitter.addListener('rivoVoiceRms', (payload?: { rms?: number }) => {
             if (!voiceListeningRef.current) return;
-            const raw = typeof payload?.rms === 'number' ? payload.rms : 0.25;
-            latestRmsRef.current = Math.min(1, Math.max(0.25, raw));
+            lastRmsAtRef.current = Date.now();
+            const raw = typeof payload?.rms === 'number' ? payload.rms : 0.15;
+            const level = Math.min(1, Math.max(0.14, raw));
+            latestRmsRef.current = level;
+            const next = [...eqLevelsRef.current.slice(1), level];
+            eqLevelsRef.current = next;
+            next.forEach((val, idx) => {
+                Animated.timing(eqBars[idx], {
+                    toValue: val,
+                    duration: 55,
+                    useNativeDriver: true,
+                }).start();
+            });
         });
         const resSub = DeviceEventEmitter.addListener(
             'rivoVoiceResult',
@@ -4138,7 +4159,7 @@ export default function ChatPage({
         });
         return () => {
             clearInterval(timer);
-            clearInterval(waveTimer);
+            clearInterval(idleDecayTimer);
             rmsSub.remove();
             resSub.remove();
             errSub.remove();
@@ -7827,6 +7848,7 @@ export default function ChatPage({
                         </View>
                         </Animated.View>
 
+                        {voiceBarMounted ? (
                         <Animated.View
                             pointerEvents={voiceListening ? 'auto' : 'none'}
                             style={[
@@ -7923,6 +7945,7 @@ export default function ChatPage({
                                 />
                             </Pressable>
                         </Animated.View>
+                        ) : null}
                     </View>
                 </Animated.View>
             </Animated.View>
