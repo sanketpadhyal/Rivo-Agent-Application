@@ -2518,7 +2518,7 @@ function useSmoothedStreamText(targetText: string, isStreaming?: boolean): strin
 }
 
 const EMPTY_HERO_PHRASES = [
-    'creates and edits images',
+    'generates HD images',
     'reads PDFs and photos',
     'thinks step by step',
     'quizzes you on any topic',
