@@ -73,18 +73,7 @@ function toFriendlyNetworkError(rawMsg: string): string {
 }
 
 const VOICE_HF_REPO_MAP: Record<string, string> = {
-  'piper-en-us-lessac': 'cstr/piper-en_US-lessac-medium-GGUF',
-  'kokoro-82m': 'ggml-org/Kokoro-82M-GGUF',
   'kokoro-82m-q8': 'cstr/kokoro-82m-GGUF',
-  'vieneu-tts-0.3b': 'pnnbao-ump/VieNeu-TTS-0.3B-q4-gguf',
-  'outetts-1.0-0.6b': 'BricksDisplay/OuteTTS-1.0-0.6B-GGUF',
-  'outetts-0.3-500m': 'BricksDisplay/OuteTTS-0.3-500M-GGUF',
-  'spark-tts-0.5b': 'mradermacher/Spark-TTS-0.5B-GGUF',
-  'qwen3-tts-0.6b': 'Serveurperso/Qwen3-TTS-GGUF',
-  'outetts-1.0-1b': 'OuteAI/Llama-OuteTTS-1.0-1B-GGUF',
-  'audio8-tts-air': 'Hansda/Audio8-TTS-Realistic-Air-GGUF',
-  'orpheus-3b': 'unsloth/orpheus-3b-0.1-ft-GGUF',
-  'llasa-3b': 'mradermacher/llasa-3b-GGUF',
 };
 
 function parseTotalMb(size: string): number {

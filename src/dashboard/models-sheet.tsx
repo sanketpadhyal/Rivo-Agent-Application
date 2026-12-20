@@ -280,10 +280,10 @@ export default function ModelsSheet({
         });
       });
 
-      const voiceIds = parseJsonArray(voiceIdsRaw);
+      const voiceIds = parseJsonArray(voiceIdsRaw).filter((id) => VOICE_MODELS.some((model) => model.id === id));
       const voiceFiles = parseJsonRecord(voiceFilesRaw);
       const voiceCustoms = parseCustomList(voiceCustomRaw);
-      const activeVoiceId = voiceActive || voiceIds[0] || null;
+      const activeVoiceId = voiceActive && voiceIds.includes(voiceActive) ? voiceActive : voiceIds[0] || null;
 
       voiceIds.forEach((id) => {
         const known = VOICE_MODELS.find((m) => m.id === id);

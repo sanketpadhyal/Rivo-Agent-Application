@@ -28,22 +28,7 @@ import {
 const VOICE_PROVIDERS = [
     {
         company: 'Kokoro',
-        model: 'Kokoro 82M · Natural Talk-Back Voice',
-        logo: require('../assets/hugging-face.png'),
-    },
-    {
-        company: 'Alibaba Qwen',
-        model: 'Qwen3 TTS 0.6B · Voice Call Talker',
-        logo: require('../assets/model-logos/qwen.png'),
-    },
-    {
-        company: 'OuteAI',
-        model: 'OuteTTS 1.0 · Expressive Speech',
-        logo: require('../assets/hugging-face.png'),
-    },
-    {
-        company: 'Canopy Labs',
-        model: 'Orpheus 3B · Human-Like Voice',
+        model: 'US English',
         logo: require('../assets/hugging-face.png'),
     },
 ] as const;
@@ -376,7 +361,7 @@ export default function VoiceModelPage({
                             Voice Model
                         </Text>
                         <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-                            Download local talk-back voice models so Rivo can speak during voice calls.
+                            Download an offline English voice to read chat replies aloud.
                         </Text>
                     </View>
 
@@ -409,8 +394,8 @@ export default function VoiceModelPage({
                     <View style={styles.infoGap}>
                         <AppleCard>
                             <AppleInfoRow
-                                title="Offline Talk-Back Voices"
-                                description="Once you continue, you can download local voice models so Rivo can talk back naturally during voice calls."
+                                title="Offline read aloud"
+                                description="After downloading Kokoro, tap the speaker below a chat reply to hear it."
                                 iconBg={isDark ? '#1D2D33' : '#F4F5F7'}
                                 icon={
                                     <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>

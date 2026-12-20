@@ -8,7 +8,13 @@ module.exports = function withSetupPermissions(config) {
     if (!config.modResults.contents.includes(statement)) {
       config.modResults.contents += '\n' + statement + '\n';
     }
-    await fs.copyFile(path.join(__dirname, 'rivo-speech.gradle'), path.join(config.modRequest.platformProjectRoot, 'app', 'rivo-speech.gradle'));
+    const appDir = path.join(config.modRequest.platformProjectRoot, 'app');
+    await fs.copyFile(path.join(__dirname, 'rivo-speech.gradle'), path.join(appDir, 'rivo-speech.gradle'));
+    const assetsDir = path.join(appDir, 'src', 'main', 'assets');
+    await fs.mkdir(assetsDir, { recursive: true });
+    for (const filename of ['kokoro-voice-af_heart.gguf', 'kokoro-voice-LICENSE.txt']) {
+      await fs.copyFile(path.join(__dirname, 'assets', filename), path.join(assetsDir, filename));
+    }
     return config;
   });
 

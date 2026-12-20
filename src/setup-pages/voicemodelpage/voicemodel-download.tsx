@@ -69,201 +69,24 @@ const ALL_STACK_LOGOS = [
     require('../../assets/hugging-face.png'),
 ] as const;
 
-const PROVIDER_FILTERS: {
-    key: FilterKey;
-    label: string;
-    logo?: ReturnType<typeof require>;
-}[] = [
-        { key: 'all', label: 'All' },
-        { key: 'recommended', label: 'Recommended' },
-        {
-            key: 'kokoro',
-            label: 'Kokoro',
-            logo: require('../../assets/hugging-face.png'),
-        },
-        {
-            key: 'outetts',
-            label: 'OuteTTS',
-            logo: require('../../assets/hugging-face.png'),
-        },
-        {
-            key: 'qwen',
-            label: 'Qwen3 TTS',
-            logo: require('../../assets/model-logos/qwen.png'),
-        },
-        {
-            key: 'orpheus',
-            label: 'Orpheus',
-            logo: require('../../assets/hugging-face.png'),
-        },
-        {
-            key: 'huggingface',
-            label: 'Hugging Face',
-            logo: require('../../assets/hugging-face.png'),
-        },
-    ];
+const PROVIDER_FILTERS: { key: FilterKey; label: string; logo?: ReturnType<typeof require> }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'kokoro', label: 'US English' },
+];
 
 export const VOICE_MODELS: VoiceModelItem[] = [
     {
-        id: 'piper-en-us-lessac',
-        name: 'Piper US Lessac',
-        company: 'Piper',
-        providerKey: 'huggingface',
-        params: '60M',
-        quant: 'F16',
-        size: '30 MB',
-        downloads: '420K',
-        summary: 'Ultra-lightweight instant English talk-back voice',
-        tts: true,
-        recommended: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'kokoro-82m',
-        name: 'Kokoro 82M',
-        company: 'Kokoro',
-        providerKey: 'kokoro',
-        params: '82M',
-        quant: 'F32',
-        size: '59 MB',
-        downloads: '310K',
-        summary: 'Natural offline talk-back voice for any phone',
-        tts: true,
-        recommended: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
         id: 'kokoro-82m-q8',
-        name: 'Kokoro 82M HQ',
+        name: 'Kokoro US English',
         company: 'Kokoro',
         providerKey: 'kokoro',
         params: '82M',
         quant: 'Q8_0',
-        size: '135 MB',
-        downloads: '185K',
-        summary: 'Crisp studio-quality conversational voice synthesis',
+        size: '141 MB',
+        downloads: '',
+        summary: 'American English voice for reading replies aloud',
         tts: true,
         recommended: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'vieneu-tts-0.3b',
-        name: 'VieNeu TTS 0.3B',
-        company: 'VieNeu',
-        providerKey: 'huggingface',
-        params: '0.3B',
-        quant: 'Q4_0',
-        size: '193 MB',
-        downloads: '271K',
-        summary: 'Fast lightweight voice synthesis for mobile calls',
-        tts: true,
-        recommended: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'outetts-1.0-0.6b',
-        name: 'OuteTTS 1.0 0.6B',
-        company: 'OuteAI',
-        providerKey: 'outetts',
-        params: '0.6B',
-        quant: 'Q4_K_M',
-        size: '383 MB',
-        downloads: '220K',
-        summary: 'Expressive natural talk-back voice for live calls',
-        tts: true,
-        recommended: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'outetts-0.3-500m',
-        name: 'OuteTTS 0.3 500M',
-        company: 'OuteAI',
-        providerKey: 'outetts',
-        params: '0.5B',
-        quant: 'Q4_K_M',
-        size: '385 MB',
-        downloads: '165K',
-        summary: 'Compact conversational voice with low latency',
-        tts: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'spark-tts-0.5b',
-        name: 'Spark TTS 0.5B',
-        company: 'SparkAudio',
-        providerKey: 'huggingface',
-        params: '0.5B',
-        quant: 'Q4_K_M',
-        size: '393 MB',
-        downloads: '140K',
-        summary: 'Smooth zero-shot voice output on mobile CPUs',
-        tts: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'qwen3-tts-0.6b',
-        name: 'Qwen3 TTS 0.6B',
-        company: 'Alibaba Qwen',
-        providerKey: 'qwen',
-        params: '0.6B',
-        quant: 'Q4_K_M',
-        size: '600 MB',
-        downloads: '1.8M',
-        summary: 'High-clarity Qwen3 talker voice for voice calls',
-        tts: true,
-        recommended: true,
-        logo: require('../../assets/model-logos/qwen.png'),
-    },
-    {
-        id: 'outetts-1.0-1b',
-        name: 'OuteTTS 1.0 1B',
-        company: 'OuteAI',
-        providerKey: 'outetts',
-        params: '1B',
-        quant: 'Q4_K_M',
-        size: '780 MB',
-        downloads: '195K',
-        summary: 'Rich human-like cadence for extended voice chats',
-        tts: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'audio8-tts-air',
-        name: 'Audio8 Realistic Air',
-        company: 'Audio8',
-        providerKey: 'huggingface',
-        params: '1.5B',
-        quant: 'Q8_0',
-        size: '1.43 GB',
-        downloads: '112K',
-        summary: 'Natural breathing & realistic phone-call voice',
-        tts: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'orpheus-3b',
-        name: 'Orpheus 3B Voice',
-        company: 'Canopy Labs',
-        providerKey: 'orpheus',
-        params: '3B',
-        quant: 'Q4_K_M',
-        size: '2.00 GB',
-        downloads: '390K',
-        summary: 'Ultra-expressive emotional voice for 6 GB+ RAM',
-        tts: true,
-        logo: require('../../assets/hugging-face.png'),
-    },
-    {
-        id: 'llasa-3b',
-        name: 'Llasa 3B Voice',
-        company: 'HKUST',
-        providerKey: 'huggingface',
-        params: '3B',
-        quant: 'Q4_K_M',
-        size: '2.40 GB',
-        downloads: '125K',
-        summary: 'Multilingual natural speech synthesis for 6 GB+ RAM',
-        tts: true,
         logo: require('../../assets/hugging-face.png'),
     },
 ];
@@ -966,7 +789,7 @@ export default function VoiceModelDownload({
 
     const filteredModels = useMemo(() => {
         const q = query.trim().toLowerCase();
-        const allModels = [...customModels, ...VOICE_MODELS];
+        const allModels = VOICE_MODELS;
         const tierRank: Record<CompatTier, number> = {
             perfect: 0,
             tight: 1,
@@ -1003,7 +826,7 @@ export default function VoiceModelDownload({
                 }
                 return a.compat.sizeGb - b.compat.sizeGb;
             });
-    }, [query, provider, customModels, deviceSpecs]);
+    }, [query, provider, deviceSpecs]);
 
     const handleImportHfItem = (hf: HfFetchedItem) => {
         if (!isVoiceModelRepo(hf.repo) || NON_VOICE_PATTERN.test(hf.name)) {
@@ -1298,7 +1121,7 @@ export default function VoiceModelDownload({
                                     Download Voice Model
                                 </Text>
                                 <Text style={[styles.subtitle, isDark && styles.subtitleDark]}>
-                                    Pick a local talk-back voice GGUF model for offline voice calls.
+                                    Download an offline voice for reading replies aloud.
                                 </Text>
                             </View>
 
@@ -1531,8 +1354,7 @@ export default function VoiceModelDownload({
                                                             >
                                                                 {item.company} · {item.params} · {item.size}
                                                                 {item.streaming ? ' · Live STT' : item.tts ? ' · TTS' : ''}
-                                                                {' · ↓ '}
-                                                                {item.downloads}
+                                                                {item.downloads ? ` · ↓ ${item.downloads}` : ''}
                                                             </Text>
                                                             <Text
                                                                 numberOfLines={1}
@@ -1620,23 +1442,6 @@ export default function VoiceModelDownload({
                         </ScrollView>
 
                         <View style={[styles.floatingDock, { bottom: 8 }]}>
-                            <UniversalButton
-                                onPress={() => {
-                                    setImportError('');
-                                    setImportOpen(true);
-                                }}
-                                accessibilityRole="button"
-                                accessibilityLabel="Import voice model from Hugging Face"
-                                pressedScale={0.92}
-                                style={[styles.dockButton, isDark && styles.dockButtonDark]}
-                            >
-                                <Image
-                                    source={require('../../assets/hugging-face.png')}
-                                    accessibilityElementsHidden
-                                    style={styles.dockHfIcon}
-                                    resizeMode="contain"
-                                />
-                            </UniversalButton>
                             <UniversalButton
                                 onPress={() => setSpecsOpen(true)}
                                 accessibilityRole="button"
