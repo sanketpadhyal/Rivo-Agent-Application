@@ -3,7 +3,7 @@
     "name": "Rivo",
     "slug": "rivoagent-v4",
     "scheme": "rivo",
-    "version": "0.1.0",
+    "version": "4.0.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./store/google-play/icon-512.png",

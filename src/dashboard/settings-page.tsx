@@ -995,7 +995,7 @@ export default function SettingsPage({
                         <View style={[styles.card, { backgroundColor: cardBg }]}>
                             <View style={styles.infoRow}>
                                 <Text style={[styles.rowLabel, { color: textPrimary }]}>App version</Text>
-                                <Text style={[styles.rowSub, { color: muted }]}>0.1.0</Text>
+                                <Text style={[styles.rowSub, { color: muted }]}>4.0.0</Text>
                             </View>
                             <View style={[styles.divider, { backgroundColor: divider }]} />
                             <View style={styles.infoRow}>
