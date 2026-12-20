@@ -240,6 +240,11 @@ function decodeEntities(s: string): string {
 }
 
 const INLINE_BOLD_WEIGHT: '600' | '700' = Platform.OS === 'ios' ? '600' : '700';
+const ESCAPED_DOLLAR_TOKEN = '\uE000';
+
+function restoreEscapedDollars(s: string): string {
+    return s.replace(/\uE000/g, '$');
+}
 
 function renderInlineMarkdown(
     line: string,
@@ -248,6 +253,8 @@ function renderInlineMarkdown(
     keyPrefix: string,
 ) {
     let normalized = decodeEntities(line)
+        .replace(/\$\s*\\\$/g, ESCAPED_DOLLAR_TOKEN)
+        .replace(/\\+\$/g, ESCAPED_DOLLAR_TOKEN)
         .replace(/\\\(([^)<]+?)<\/>/g, '$1')
         .replace(/<\/>/g, '')
         .replace(/\\\((?!.*\\\))/g, '')
@@ -259,10 +266,10 @@ function renderInlineMarkdown(
     if ((normalized.match(/\*\*/g) || []).length % 2 === 1 && normalized.trimEnd().endsWith('**')) {
         normalized = normalized.replace(/\*\*\s*$/, '');
     }
-    const tokens = normalized.split(/(\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|<kbd>[^<\n]+<\/kbd>|\[[^\]]+\]\([^)]+\)|\\\([\s\S]*?\\\)|\$[^$\n]+\$|\*\S[^*\n]*\S\*|\*\S\*)/gi);
+    const tokens = normalized.split(/(\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|<kbd>[^<\n]+<\/kbd>|\[[^\]]+\]\([^)]+\)|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$[^$\n]+\$|\*\S[^*\n]*\S\*|\*\S\*)/gi);
     return tokens.map((tok, i) => {
         if (tok.startsWith('***') && tok.endsWith('***') && tok.length > 6) {
-            const inner = tok.slice(3, -3);
+            const inner = restoreEscapedDollars(tok.slice(3, -3));
             return (
                 <Text
                     key={`${keyPrefix}-bi-${i}`}
@@ -276,9 +283,9 @@ function renderInlineMarkdown(
             const inner = tok.slice(2, -2);
             return (
                 <Text key={`${keyPrefix}-b-${i}`} style={{ fontWeight: INLINE_BOLD_WEIGHT, color: textColor }}>
-                    {/\$.*\$|\\\(|\*[^*]+\*|`[^`]+`/.test(inner)
+                    {/\$.*\$|\\\(|\\\[|\*[^*]+\*|`[^`]+`|\uE000/.test(inner)
                         ? renderInlineMarkdown(inner, textColor, isDark, `${keyPrefix}-bi-${i}`)
-                        : inner}
+                        : restoreEscapedDollars(inner)}
                 </Text>
             );
         }
@@ -288,7 +295,7 @@ function renderInlineMarkdown(
                     key={`${keyPrefix}-s-${i}`}
                     style={{ textDecorationLine: 'line-through', opacity: 0.72, color: textColor }}
                 >
-                    {tok.slice(2, -2)}
+                    {restoreEscapedDollars(tok.slice(2, -2))}
                 </Text>
             );
         }
@@ -306,7 +313,7 @@ function renderInlineMarkdown(
                         },
                     ]}
                 >
-                    {` ${tok.slice(5, -6).trim()} `}
+                    {` ${restoreEscapedDollars(tok.slice(5, -6).trim())} `}
                 </Text>
             );
         }
@@ -324,22 +331,26 @@ function renderInlineMarkdown(
                         },
                     ]}
                 >
-                    {` ${tok.slice(1, -1)} `}
+                    {` ${restoreEscapedDollars(tok.slice(1, -1))} `}
                 </Text>
             );
         }
-        if (tok.startsWith('\\(') && tok.endsWith('\\)') && tok.length > 4) {
+        if (
+            ((tok.startsWith('\\(') && tok.endsWith('\\)')) ||
+                (tok.startsWith('\\[') && tok.endsWith('\\]'))) &&
+            tok.length > 4
+        ) {
             return (
                 <Text
                     key={`${keyPrefix}-im-${i}`}
                     style={{ fontStyle: 'italic', color: textColor }}
                 >
-                    {prettifyLatex(tok.slice(2, -2))}
+                    {prettifyLatex(restoreEscapedDollars(tok.slice(2, -2)))}
                 </Text>
             );
         }
         if (tok.startsWith('$') && tok.endsWith('$') && tok.length > 2) {
-            const innerMath = tok.slice(1, -1);
+            const innerMath = restoreEscapedDollars(tok.slice(1, -1));
             if (/[=+\-^_\\/*<>]|^[A-Za-z][A-Za-z0-9]{0,3}$/.test(innerMath.trim())) {
                 return (
                     <Text
@@ -350,7 +361,7 @@ function renderInlineMarkdown(
                     </Text>
                 );
             }
-            return tok;
+            return restoreEscapedDollars(tok);
         }
         const linkMatch = tok.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
         if (linkMatch) {
@@ -359,18 +370,18 @@ function renderInlineMarkdown(
                     key={`${keyPrefix}-l-${i}`}
                     style={{ color: '#0088FF', textDecorationLine: 'underline' }}
                 >
-                    {linkMatch[1]}
+                    {restoreEscapedDollars(linkMatch[1])}
                 </Text>
             );
         }
         if (tok.startsWith('*') && tok.endsWith('*') && tok.length > 2) {
             return (
                 <Text key={`${keyPrefix}-i-${i}`} style={{ fontStyle: 'italic', color: textColor }}>
-                    {tok.slice(1, -1)}
+                    {restoreEscapedDollars(tok.slice(1, -1))}
                 </Text>
             );
         }
-        return tok;
+        return restoreEscapedDollars(tok);
     });
 }
 
@@ -648,19 +659,29 @@ function splitStreamingBlocks(
                 i += 1;
                 continue;
             }
-            if (/^\s*\\\[\s*$/.test(line)) {
+            const openBracketWithContent = line.match(/^\s*\\\[(.*)$/);
+            if (openBracketWithContent) {
                 flushText();
                 inMath = true;
+                if (openBracketWithContent[1].trim()) {
+                    buffer.push(openBracketWithContent[1]);
+                }
                 i += 1;
                 continue;
             }
         }
-        if (inMath && /^\s*\\\]\s*$/.test(line)) {
-            blocks.push({ type: 'math', content: buffer.join('\n').trim() });
-            buffer = [];
-            inMath = false;
-            i += 1;
-            continue;
+        if (inMath) {
+            const closeBracketWithContent = line.match(/^(.*)\\\]\s*$/);
+            if (closeBracketWithContent) {
+                if (closeBracketWithContent[1].trim()) {
+                    buffer.push(closeBracketWithContent[1]);
+                }
+                blocks.push({ type: 'math', content: buffer.join('\n').trim() });
+                buffer = [];
+                inMath = false;
+                i += 1;
+                continue;
+            }
         }
         if (!inCode && line.trim() === '$$') {
             if (!inMath) {

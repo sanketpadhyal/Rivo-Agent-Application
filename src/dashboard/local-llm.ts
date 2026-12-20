@@ -69,6 +69,12 @@ function isCodingQuery(prompt: string): boolean {
   );
 }
 
+function isMathQuery(prompt: string): boolean {
+  return /(\bcost|total|equation|solve|calculate|compute|algebra|sum|difference|percent|percentage|molarity|\bph\b|how much|how many|widgets|machines|\$\d+)/i.test(
+    prompt,
+  );
+}
+
 export function isQuizQuery(prompt: string): boolean {
   return /\b(quiz|quizzes|mcq|mcqs|multiple[\s-]?choice|test me|quiz me|ask me questions|practice questions?|mock test|trivia|pop quiz|exam questions?)\b/i.test(
     prompt,
@@ -84,6 +90,7 @@ function getModelRuntimeConfig(
   const hay = `${modelId} ${modelName}`.toLowerCase();
   const coding = isCodingQuery(prompt);
   const quiz = isQuizQuery(prompt);
+  const math = isMathQuery(prompt);
   const isLarge = /(7b|8b|9b|12b|14b)/i.test(hay);
   const isMedium = /(3b|4b)/i.test(hay);
 
@@ -105,7 +112,7 @@ function getModelRuntimeConfig(
         ? 2304
         : 1536;
 
-  const temperature = coding ? 0.18 : quiz ? 0.28 : mode === 'Thinking' ? 0.28 : 0.25;
+  const temperature = coding ? 0.18 : math ? 0.12 : quiz ? 0.28 : mode === 'Thinking' ? 0.28 : 0.25;
   const topP = coding ? 0.85 : 0.88;
 
   return {
@@ -149,6 +156,7 @@ function buildSystemPrompt(
 ): string {
   const coding = isCodingQuery(prompt);
   const quiz = isQuizQuery(prompt);
+  const math = isMathQuery(prompt);
   const greeting = isSimpleGreeting(prompt);
   const userName = profile?.name?.trim();
   const about = profile?.about?.trim();
@@ -196,6 +204,10 @@ function buildSystemPrompt(
     );
   } else if (greeting) {
     parts.push('Reply warmly in one short friendly sentence with an emoji.');
+  } else if (math) {
+    parts.push(
+      'Solve math and word problems step by step cleanly. Always double-check arithmetic by plugging your numbers back into every condition in the question before giving your final answer, write dollar amounts simply like $1.05 (never \\$), and state the summary once without repeating yourself.',
+    );
   } else if (mode === 'Instant') {
     parts.push(
       'Write in a natural, conversational style with short, airy paragraphs. Highlight key terms, names, and numbers in **bold**, and use bullet lists or fenced code blocks only when helpful.',
@@ -312,9 +324,19 @@ function delay(ms: number): Promise<void> {
 }
 
 function findRepetitionLoopStart(text: string): number {
-  if (text.length < 320) return -1;
+  if (text.length < 90) return -1;
   const tailOffset = Math.max(0, text.length - 2600);
   const sample = text.slice(tailOffset);
+
+  const inlineRepeatMatch = sample.match(/(.{42,180}?)\s*\1(?:\s*\1)*/);
+  if (inlineRepeatMatch && inlineRepeatMatch.index !== undefined) {
+    const firstChunk = inlineRepeatMatch[1].trim();
+    if (firstChunk.length >= 42 && /[A-Za-z]{4,}/.test(firstChunk)) {
+      return tailOffset + inlineRepeatMatch.index + inlineRepeatMatch[1].length;
+    }
+  }
+
+  if (text.length < 320) return -1;
 
   const lines = sample.split('\n');
   const seenCounts = new Map<string, number>();
@@ -770,8 +792,8 @@ export async function generateLocalReply(params: {
       temperature: cfg.temperature,
       top_p: cfg.topP,
       penalty_last_n: 192,
-      penalty_repeat: isContinuation ? 1.22 : 1.15,
-      penalty_freq: isContinuation ? 0.25 : 0.18,
+      penalty_repeat: isContinuation ? 1.24 : 1.2,
+      penalty_freq: isContinuation ? 0.28 : 0.22,
       penalty_present: 0.15,
       stop: STOP_TOKENS,
     };
