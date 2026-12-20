@@ -8256,14 +8256,14 @@ const styles = StyleSheet.create({
     emptyStage: {
         flex: 1,
         alignItems: 'center',
-        justifyContent: 'space-between',
+        justifyContent: 'center',
         paddingHorizontal: 16,
+        paddingTop: 58,
+        gap: 24,
     },
     emptyHeroCenter: {
-        flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingTop: 36,
     },
     emptySuggestionsWrap: {
         alignSelf: 'stretch',
