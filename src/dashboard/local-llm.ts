@@ -1227,7 +1227,7 @@ export async function generateChatTitle(
   history: ChatHistoryTurn[],
   modelId?: string,
 ): Promise<string | null> {
-  if (history.length < 2) return null;
+  if (history.length < 1) return null;
   if (activeCtx) return null;
 
   let ctx = cachedCtx;
@@ -1261,7 +1261,11 @@ export async function generateChatTitle(
       .replace(/[*_`~#>•]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-  const snippet = `User asked: ${cleanSnippetText(firstUser).slice(0, 220)}\nAssistant answer summary: ${cleanSnippetText(firstAi).slice(0, 220)}`;
+  const cleanUser = cleanSnippetText(firstUser).slice(0, 240);
+  const cleanAi = cleanSnippetText(firstAi).slice(0, 200);
+  const snippet = cleanAi
+    ? `User asked: ${cleanUser}\nAssistant answer summary: ${cleanAi}`
+    : `User prompt: ${cleanUser}`;
 
   try {
     const res = await ctx.completion({

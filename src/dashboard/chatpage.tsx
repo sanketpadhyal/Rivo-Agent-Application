@@ -2881,6 +2881,7 @@ const DROPDOWN_ROW_HEIGHT = 48;
 interface SavedChatSession {
     id: string;
     title: string;
+    titleLocked?: boolean;
     updatedAt: number;
     messages: ChatMessage[];
     pinned?: boolean;
@@ -3627,6 +3628,7 @@ export default function ChatPage({
             ...prev,
             [targetChatId]: { label: initialTaskLabel, kind: taskKind },
         }));
+        const isFirstPromptOfChat = messages.length === 0;
         setSavedChats((prev) => {
             const existing = prev.find((c) => c.id === targetChatId);
             const title = existing?.title || deriveChatTitle(seedMessages);
@@ -3635,6 +3637,7 @@ export default function ChatPage({
                 {
                     id: targetChatId,
                     title,
+                    titleLocked: existing?.titleLocked,
                     updatedAt: now,
                     messages: seedMessages,
                     pinned: existing?.pinned,
@@ -3691,7 +3694,9 @@ export default function ChatPage({
                     if (!aiTitle) return;
                     setSavedChats((prev) => {
                         const next = prev.map((c) =>
-                            c.id === targetSessionId ? { ...c, title: aiTitle } : c,
+                            c.id === targetSessionId && !c.titleLocked
+                                ? { ...c, title: aiTitle, titleLocked: true }
+                                : c,
                         );
                         AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
                         return next;
@@ -3770,6 +3775,27 @@ export default function ChatPage({
         };
         const yieldFrame = (ms: number) =>
             new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+        if (isFirstPromptOfChat && trimmed.length > 0 && !wantImageGen && sentAttachments.length === 0) {
+            try {
+                const firstTitle = await generateChatTitle(
+                    [{ role: 'user', text: trimmed }],
+                    activeChatModel?.id,
+                );
+                if (firstTitle) {
+                    setSavedChats((prev) => {
+                        const next = prev.map((c) =>
+                            c.id === targetChatId && !c.titleLocked
+                                ? { ...c, title: firstTitle, titleLocked: true }
+                                : c,
+                        );
+                        AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+                        return next;
+                    });
+                }
+            } catch {
+            }
+        }
 
         if (sentAttachments.length > 0) {
             await yieldFrame(180);
@@ -4560,7 +4586,7 @@ export default function ChatPage({
         const targetId = renameTarget.id;
         setSavedChats((prev) => {
             const next = prev.map((c) =>
-                c.id === targetId ? { ...c, title: nextTitle } : c,
+                c.id === targetId ? { ...c, title: nextTitle, titleLocked: true } : c,
             );
             AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
             return next;
