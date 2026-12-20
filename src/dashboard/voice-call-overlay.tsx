@@ -486,6 +486,9 @@ export default function VoiceCallOverlay({
                             <Text style={[styles.timerText, { color: textPrimary }]}>
                                 {timerLabel}
                             </Text>
+                            <Text style={[styles.voiceCallLabel, { color: mutedColor }]}>
+                                Voice Call
+                            </Text>
                         </View>
 
                         <View style={styles.centerStage}>
@@ -773,6 +776,11 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: '500',
         fontVariant: ['tabular-nums'],
+    },
+    voiceCallLabel: {
+        fontSize: 15,
+        fontWeight: '600',
+        letterSpacing: 0.2,
     },
     topRightPill: {
         flexDirection: 'row',
