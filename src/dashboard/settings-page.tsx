@@ -103,7 +103,6 @@ interface SettingsPageProps {
     onSignOut?: () => void | Promise<void>;
 }
 
-const VOICE_CHOICES = ['Lessac (US)', 'Helio', 'Nova', 'Echo'];
 const SPEED_CHOICES = [0.75, 1, 1.25, 1.5];
 
 export default function SettingsPage({
@@ -638,29 +637,7 @@ export default function SettingsPage({
 
                     {subRoute === 'voice' ? (
                         <>
-                            <Text style={[styles.sectionLabel, { color: muted }]}>
-                                Voice controls
-                            </Text>
                             <View style={[styles.card, { backgroundColor: cardBg }]}>
-                                {VOICE_CHOICES.map((v, idx) => (
-                                    <View key={v}>
-                                        <Pressable
-                                            onPress={() => updateSetting('voiceName', v)}
-                                            style={styles.row}
-                                        >
-                                            <Text style={[styles.rowLabel, { color: textPrimary }]}>
-                                                {v}
-                                            </Text>
-                                            {renderRadio(settings.voiceName === v)}
-                                        </Pressable>
-                                        {idx < VOICE_CHOICES.length - 1 ? (
-                                            <View style={[styles.divider, { backgroundColor: divider }]} />
-                                        ) : null}
-                                    </View>
-                                ))}
-                            </View>
-
-                            <View style={[styles.card, styles.cardGap, { backgroundColor: cardBg }]}>
                                 <View style={styles.speedHeader}>
                                     <Text style={[styles.rowLabel, { color: textPrimary }]}>Speed</Text>
                                     <Text style={[styles.rightValue, { color: textPrimary }]}>
