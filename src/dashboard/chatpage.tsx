@@ -7422,25 +7422,25 @@ export default function ChatPage({
                                                     {
                                                         translateX: modeMenuAnim.interpolate({
                                                             inputRange: [0, 1],
-                                                            outputRange: [62, 0],
+                                                            outputRange: [48, 0],
                                                         }),
                                                     },
                                                     {
                                                         translateY: modeMenuAnim.interpolate({
                                                             inputRange: [0, 1],
-                                                            outputRange: [57, 0],
+                                                            outputRange: [37, 0],
                                                         }),
                                                     },
                                                     {
                                                         scaleX: modeMenuAnim.interpolate({
                                                             inputRange: [0, 1],
-                                                            outputRange: [0.32, 1],
+                                                            outputRange: [0.35, 1],
                                                         }),
                                                     },
                                                     {
                                                         scaleY: modeMenuAnim.interpolate({
                                                             inputRange: [0, 1],
-                                                            outputRange: [0.25, 1],
+                                                            outputRange: [0.34, 1],
                                                         }),
                                                     },
                                                 ],
@@ -7453,12 +7453,12 @@ export default function ChatPage({
                                                     {
                                                         key: 'Instant' as const,
                                                         title: 'Instant',
-                                                        description: 'Fast, direct replies for everyday chat',
+                                                        description: 'Fast, direct replies',
                                                     },
                                                     {
                                                         key: 'Thinking' as const,
                                                         title: 'Thinking',
-                                                        description: 'Step-by-step reasoning for complex tasks',
+                                                        description: 'Step-by-step reasoning',
                                                     },
                                                 ] as const
                                             ).map((opt, idx) => {
@@ -10970,28 +10970,28 @@ const styles = StyleSheet.create({
     },
     modeMorphBox: {
         position: 'absolute',
-        right: -32,
+        right: -24,
         bottom: 0,
-        width: 276,
-        height: 152,
-        borderRadius: 20,
+        width: 244,
+        height: 112,
+        borderRadius: 18,
         borderWidth: StyleSheet.hairlineWidth,
         overflow: 'hidden',
         shadowColor: '#000000',
         shadowOpacity: 0.2,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 8 },
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 6 },
         elevation: 10,
     },
     modeMorphPanelFace: {
-        width: 276,
+        width: 244,
     },
     modeOptionRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        gap: 11,
+        paddingHorizontal: 13,
+        paddingVertical: 10,
+        gap: 10,
     },
     modeOptionIconWrap: {
         width: 24,
