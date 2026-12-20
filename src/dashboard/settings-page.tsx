@@ -518,8 +518,17 @@ export default function SettingsPage({
                                             onClose();
                                             onSignOut();
                                         },
+                                        <Svg width={24} height={24} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
+                                                fill="none"
+                                                stroke={danger}
+                                                strokeWidth={2}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </Svg>,
                                         undefined,
-                                        <View />,
                                         true,
                                     )}
                                 </View>
@@ -889,13 +898,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
-        paddingHorizontal: 18,
+        paddingHorizontal: 14,
         paddingBottom: 14,
     },
     circleBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: 46,
+        height: 46,
+        borderRadius: 23,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -907,53 +916,53 @@ const styles = StyleSheet.create({
         elevation: 2,
     },
     headerTitle: {
-        fontSize: 19,
+        fontSize: 20.5,
         fontWeight: '600',
-        letterSpacing: -0.2,
+        letterSpacing: -0.25,
     },
     bodyWrap: {
         flex: 1,
     },
     scrollContent: {
-        paddingHorizontal: 18,
-        paddingBottom: 32,
-        paddingTop: 6,
+        paddingHorizontal: 14,
+        paddingBottom: 36,
+        paddingTop: 8,
     },
     profileCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: 22,
+        borderRadius: 24,
         paddingHorizontal: 16,
         paddingVertical: 16,
-        gap: 14,
+        gap: 15,
         overflow: 'hidden',
     },
     profileAvatar: {
-        width: 50,
-        height: 50,
-        borderRadius: 25,
+        width: 54,
+        height: 54,
+        borderRadius: 27,
     },
     profileTextCol: {
         flex: 1,
         gap: 3,
     },
     profileName: {
-        fontSize: 16.5,
+        fontSize: 18,
         fontWeight: '500',
     },
     profileHandle: {
-        fontSize: 14,
+        fontSize: 14.5,
         fontWeight: '400',
     },
     sectionLabel: {
-        fontSize: 15,
+        fontSize: 15.5,
         fontWeight: '500',
         marginTop: 22,
         marginBottom: 10,
         marginLeft: 4,
     },
     card: {
-        borderRadius: 22,
+        borderRadius: 24,
         overflow: 'hidden',
     },
     cardGap: {
@@ -966,7 +975,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 18,
-        paddingVertical: 17,
+        paddingVertical: 18.5,
         gap: 16,
     },
     infoRow: {
@@ -975,23 +984,23 @@ const styles = StyleSheet.create({
         gap: 3,
     },
     rowIcon: {
-        width: 24,
+        width: 26,
         alignItems: 'center',
         justifyContent: 'center',
     },
     rowPngIcon: {
-        width: 22,
-        height: 22,
+        width: 25,
+        height: 25,
         resizeMode: 'contain',
     },
     rowLabel: {
         flex: 1,
-        fontSize: 16.5,
+        fontSize: 17.5,
         fontWeight: '400',
     },
     rowSub: {
-        fontSize: 13.5,
-        lineHeight: 19,
+        fontSize: 14,
+        lineHeight: 20,
     },
     flexCol: {
         flex: 1,
@@ -1007,9 +1016,9 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     accentDotSm: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
+        width: 13,
+        height: 13,
+        borderRadius: 6.5,
     },
     accentSwatch: {
         width: 22,
@@ -1017,7 +1026,7 @@ const styles = StyleSheet.create({
         borderRadius: 11,
     },
     rightValue: {
-        fontSize: 15.5,
+        fontSize: 16,
         fontWeight: '400',
     },
     radioOuter: {
