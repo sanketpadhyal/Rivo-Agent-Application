@@ -837,14 +837,22 @@ export default function VoiceModelDownload({
     const shownDeviceVoices = provider === 'all' && deviceVoices
         ? DEVICE_VOICES.filter(({ name, detail }) => `${name} ${detail}`.toLowerCase().includes(query.trim().toLowerCase()))
         : [];
+    const activateVoice = async (id: string) => {
+        try {
+            await AsyncStorage.setItem(ACTIVE_MODEL_KEY, id);
+            setActiveId(id);
+        } catch (error) {
+            Alert.alert('Offline voice', error instanceof Error ? error.message : 'The voice could not be selected.');
+        }
+    };
+
     const selectDeviceVoice = async (voice: typeof DEVICE_VOICES[number]) => {
         try {
             if (!deviceVoices?.[voice.availability]) {
                 await deviceSpeech?.installDeviceVoices?.();
                 return;
             }
-            await AsyncStorage.setItem(ACTIVE_MODEL_KEY, voice.id);
-            setActiveId(voice.id);
+            await activateVoice(voice.id);
         } catch (error) {
             Alert.alert('Offline voice', error instanceof Error ? error.message : 'The device voice is unavailable.');
         }
@@ -1433,9 +1441,11 @@ export default function VoiceModelDownload({
 
                                                         <UniversalButton
                                                             onPress={() =>
-                                                                isCachedResume
-                                                                    ? handleResumeFromList(item, compat)
-                                                                    : handleOpenModelInfo(item, compat)
+                                                                isDownloaded
+                                                                    ? activateVoice(item.id)
+                                                                    : isCachedResume
+                                                                        ? handleResumeFromList(item, compat)
+                                                                        : handleOpenModelInfo(item, compat)
                                                             }
                                                             accessibilityRole="button"
                                                             pressedScale={0.93}
@@ -1464,7 +1474,7 @@ export default function VoiceModelDownload({
                                                                         styles.actionTextSelected,
                                                                     ]}
                                                                 >
-                                                                    {isSelected ? 'Active' : 'Ready'}
+                                                                    {isSelected ? 'Active' : 'Use'}
                                                                 </Text>
                                                             ) : isCachedResume ? (
                                                                 <Text
