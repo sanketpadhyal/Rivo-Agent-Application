@@ -468,7 +468,7 @@ export default function VoiceCallOverlay({
                                 paddingTop: insets.top + 10,
                                 paddingBottom:
                                     keyboardHeight > 0
-                                        ? keyboardHeight + 10
+                                        ? keyboardHeight + insets.bottom + 12
                                         : Math.max(16, insets.bottom + 8),
                                 opacity: openAnim,
                                 transform: [
