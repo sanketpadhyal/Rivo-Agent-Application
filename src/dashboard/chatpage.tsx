@@ -4059,6 +4059,42 @@ export default function ChatPage({
     });
     const chatMenuAnim = useRef(new Animated.Value(0)).current;
     const chatMenuClosingRef = useRef(false);
+    const [modeMenuOpen, setModeMenuOpen] = useState(false);
+    const modeMenuAnim = useRef(new Animated.Value(0)).current;
+    const modeMenuClosingRef = useRef(false);
+
+    const toggleModeMenu = useCallback(
+        (open: boolean) => {
+            if (open) {
+                modeMenuClosingRef.current = false;
+                setModeMenuOpen(true);
+                modeMenuAnim.stopAnimation();
+                Animated.spring(modeMenuAnim, {
+                    toValue: 1,
+                    stiffness: 340,
+                    damping: 26,
+                    mass: 0.78,
+                    useNativeDriver: true,
+                }).start();
+                return;
+            }
+            if (!modeMenuOpen || modeMenuClosingRef.current) return;
+            modeMenuClosingRef.current = true;
+            modeMenuAnim.stopAnimation();
+            Animated.timing(modeMenuAnim, {
+                toValue: 0,
+                duration: 170,
+                easing: Easing.bezier(0.32, 0.72, 0, 1),
+                useNativeDriver: true,
+            }).start(({ finished }) => {
+                modeMenuClosingRef.current = false;
+                if (finished) {
+                    setModeMenuOpen(false);
+                }
+            });
+        },
+        [modeMenuAnim, modeMenuOpen],
+    );
     const [renameTarget, setRenameTarget] = useState<SavedChatSession | null>(null);
     const [renameDraft, setRenameDraft] = useState('');
     const [accountOpen, setAccountOpen] = useState(false);
@@ -7090,6 +7126,14 @@ export default function ChatPage({
                     </Svg>
                 </Animated.View>
 
+                {modeMenuOpen ? (
+                    <Pressable
+                        style={styles.modeBackdropOverlay}
+                        onPress={() => toggleModeMenu(false)}
+                        accessibilityLabel="Close mode selector"
+                    />
+                ) : null}
+
                 <Animated.View
                     pointerEvents="box-none"
                     style={[
@@ -7154,6 +7198,125 @@ export default function ChatPage({
                                     />
                                 </Svg>
                             </TactilePillButton>
+                        </Animated.View>
+                    ) : null}
+
+                    {modeMenuOpen ? (
+                        <Animated.View
+                            style={[
+                                styles.modePopoverCard,
+                                {
+                                    backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
+                                    borderColor: isDark
+                                        ? 'rgba(255, 255, 255, 0.14)'
+                                        : 'rgba(60, 60, 67, 0.14)',
+                                    opacity: modeMenuAnim,
+                                    transform: [
+                                        {
+                                            translateY: modeMenuAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [16, 0],
+                                            }),
+                                        },
+                                        {
+                                            scale: modeMenuAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [0.84, 1],
+                                            }),
+                                        },
+                                    ],
+                                },
+                            ]}
+                        >
+                            {(
+                                [
+                                    {
+                                        key: 'Instant' as const,
+                                        title: 'Instant',
+                                        description: 'Fast, direct replies for everyday chat',
+                                    },
+                                    {
+                                        key: 'Thinking' as const,
+                                        title: 'Thinking',
+                                        description: 'Step-by-step reasoning for complex tasks',
+                                    },
+                                ] as const
+                            ).map((opt, idx) => {
+                                const selected = mode === opt.key;
+                                return (
+                                    <Pressable
+                                        key={opt.key}
+                                        onPress={() => {
+                                            triggerHaptic('select');
+                                            setMode(opt.key);
+                                            toggleModeMenu(false);
+                                        }}
+                                        android_ripple={{
+                                            color: isDark
+                                                ? 'rgba(255, 255, 255, 0.07)'
+                                                : 'rgba(15, 23, 42, 0.05)',
+                                        }}
+                                        style={[
+                                            styles.modeOptionRow,
+                                            idx === 0 && {
+                                                borderBottomWidth: StyleSheet.hairlineWidth,
+                                                borderBottomColor: isDark
+                                                    ? 'rgba(255, 255, 255, 0.1)'
+                                                    : 'rgba(60, 60, 67, 0.12)',
+                                            },
+                                        ]}
+                                    >
+                                        <View style={styles.modeOptionIconWrap}>
+                                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                                {opt.key === 'Instant' ? (
+                                                    <Path
+                                                        d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"
+                                                        fill="none"
+                                                        stroke={selected ? accentBlue : textPrimary}
+                                                        strokeWidth={1.85}
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                    />
+                                                ) : (
+                                                    <Path
+                                                        d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.1V17h6v-.2c0-.8.3-1.6 1-2.1A7 7 0 0 0 12 2z"
+                                                        fill="none"
+                                                        stroke={selected ? accentBlue : textPrimary}
+                                                        strokeWidth={1.85}
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                    />
+                                                )}
+                                            </Svg>
+                                        </View>
+                                        <View style={styles.modeOptionTextCol}>
+                                            <Text
+                                                style={[
+                                                    styles.modeOptionTitle,
+                                                    { color: selected ? accentBlue : textPrimary },
+                                                ]}
+                                            >
+                                                {opt.title}
+                                            </Text>
+                                            <Text style={[styles.modeOptionDesc, { color: mutedColor }]}>
+                                                {opt.description}
+                                            </Text>
+                                        </View>
+                                        {selected ? (
+                                            <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                                <Path
+                                                    d="M5 13l4 4L19 7"
+                                                    fill="none"
+                                                    stroke={accentBlue}
+                                                    strokeWidth={2.3}
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                />
+                                            </Svg>
+                                        ) : null}
+                                    </Pressable>
+                                );
+                            })}
                         </Animated.View>
                     ) : null}
 
@@ -7248,13 +7411,19 @@ export default function ChatPage({
                             </ScrollView>
                         ) : null}
                         <Pressable
-                            onPress={() => inputRef.current?.focus()}
+                            onPress={() => {
+                                if (modeMenuOpen) toggleModeMenu(false);
+                                inputRef.current?.focus();
+                            }}
                             style={styles.inputTapArea}
                         >
                             <TextInput
                                 ref={inputRef}
                                 value={input}
                                 onChangeText={setInput}
+                                onFocus={() => {
+                                    if (modeMenuOpen) toggleModeMenu(false);
+                                }}
                                 editable={!settingsOpen}
                                 placeholder={messages.length > 0 ? 'Reply...' : 'Ask Rivo AI...'}
                                 placeholderTextColor={mutedColor}
@@ -7322,18 +7491,56 @@ export default function ChatPage({
                                 </TactilePillButton>
 
                                 <TactilePillButton
-                                    onPress={() =>
-                                        setMode((prev) => (prev === 'Instant' ? 'Thinking' : 'Instant'))
-                                    }
+                                    onPress={() => toggleModeMenu(!modeMenuOpen)}
                                     accessibilityLabel={`Mode ${mode}`}
                                     isDark={isDark}
                                     radius={19}
-                                    horizontalPadding={15}
-                                    style={[styles.modePill, { borderColor: actionBorder }]}
+                                    horizontalPadding={14}
+                                    style={[
+                                        styles.modePill,
+                                        {
+                                            borderColor: modeMenuOpen ? accentBlue : actionBorder,
+                                            backgroundColor: modeMenuOpen
+                                                ? isDark
+                                                    ? 'rgba(10, 132, 255, 0.14)'
+                                                    : 'rgba(0, 122, 255, 0.09)'
+                                                : 'transparent',
+                                        },
+                                    ]}
                                 >
-                                    <Text style={[styles.modePillText, { color: textPrimary }]}>
-                                        {mode}
-                                    </Text>
+                                    <View style={styles.modePillInner}>
+                                        <Text
+                                            style={[
+                                                styles.modePillText,
+                                                { color: modeMenuOpen ? accentBlue : textPrimary },
+                                            ]}
+                                        >
+                                            {mode}
+                                        </Text>
+                                        <Animated.View
+                                            style={{
+                                                transform: [
+                                                    {
+                                                        rotate: modeMenuAnim.interpolate({
+                                                            inputRange: [0, 1],
+                                                            outputRange: ['0deg', '180deg'],
+                                                        }),
+                                                    },
+                                                ],
+                                            }}
+                                        >
+                                            <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
+                                                <Path
+                                                    d="M6 15l6-6 6 6"
+                                                    fill="none"
+                                                    stroke={modeMenuOpen ? accentBlue : mutedColor}
+                                                    strokeWidth={2.2}
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                />
+                                            </Svg>
+                                        </Animated.View>
+                                    </View>
                                 </TactilePillButton>
 
                                 <TactilePillButton
@@ -10745,10 +10952,63 @@ const styles = StyleSheet.create({
         height: 38,
         borderWidth: 1,
     },
+    modePillInner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+    },
     modePillText: {
         fontSize: 14.5,
-        fontWeight: '400',
+        fontWeight: '500',
         letterSpacing: -0.1,
+    },
+    modeBackdropOverlay: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        zIndex: 11,
+    },
+    modePopoverCard: {
+        position: 'absolute',
+        right: 60,
+        bottom: 58,
+        width: 268,
+        borderRadius: 20,
+        borderWidth: StyleSheet.hairlineWidth,
+        overflow: 'hidden',
+        zIndex: 40,
+        shadowColor: '#000000',
+        shadowOpacity: 0.22,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 10,
+    },
+    modeOptionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        gap: 11,
+    },
+    modeOptionIconWrap: {
+        width: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    modeOptionTextCol: {
+        flex: 1,
+        gap: 2,
+    },
+    modeOptionTitle: {
+        fontSize: 15,
+        fontWeight: '600',
+        letterSpacing: -0.15,
+    },
+    modeOptionDesc: {
+        fontSize: 12.5,
+        lineHeight: 16.5,
     },
     primaryAction: {
         width: 38,
