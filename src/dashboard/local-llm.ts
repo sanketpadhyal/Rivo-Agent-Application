@@ -167,10 +167,11 @@ function buildSystemPrompt(
   const activeModel = modelName?.trim() || 'local on-device model';
 
   const parts: string[] = [
-    'Always respond in English unless the user explicitly writes in another language.',
+    'Use each language the user requests, even when the request is written in English. Otherwise answer in the language of the user’s message.',
     'You are Rivo Agent, an accurate, helpful offline AI assistant.',
     'Be scientifically and factually accurate; use exact terminology, double-check formulas, and finish every sentence cleanly.',
     'Do not guess or hallucinate facts; be honest and concise if uncertain.',
+    'When translating, use the target language’s usual writing system unless asked otherwise. Preserve names, numbers, times, places, and meaning across versions.',
   ];
 
   if (isCreatorQuery(prompt)) {
@@ -1133,43 +1134,6 @@ export async function generateLocalReply(params: {
       activeCtx = null;
     }
   }
-  if (!/[\u4e00-\u9fff]/.test(lastUserTurn) && /[\u4e00-\u9fff]/.test(finalContent) && !stopRequested) {
-    try {
-      activeCtx = ctx;
-      const retryMessages = messages.map((message, index) =>
-        index === 0
-          ? { ...message, content: `${systemPrompt} Reply in English while preserving all requested sections.` }
-          : message,
-      );
-      const englishRetry = await ctx.completion({
-        messages: retryMessages,
-        jinja: true,
-        reasoning_format: 'auto',
-        n_predict: Math.min(cfg.nPredict, remainingGenerationTokens(retryMessages, cfg.nCtx)),
-        enable_thinking: false,
-        thinking_budget_tokens: 0,
-        temperature: 0.35,
-        top_p: 0.9,
-        chat_template_kwargs: {
-          enable_thinking: false,
-        },
-        stop: STOP_TOKENS,
-      });
-      const retried = splitReasoningTags(
-        stripControlTokens(englishRetry.content || englishRetry.text || ''),
-      ).content.trim();
-      if (retried && !/[\u4e00-\u9fff]/.test(retried) && !englishRetry.context_full &&
-          !englishRetry.truncated && !englishRetry.stopped_limit && !englishRetry.interrupted &&
-          !hasStructuralTruncation(retried)) {
-        finalContent = retried;
-        emitStream('generating', '', finalContent, accumulatedThinking);
-      }
-    } catch {
-    } finally {
-      activeCtx = null;
-    }
-  }
-
   if (!stopRequested) {
     const cleanedFinal = trimDanglingFragment(finalContent);
     if (cleanedFinal !== finalContent) {
