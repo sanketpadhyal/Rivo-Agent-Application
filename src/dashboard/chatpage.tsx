@@ -262,9 +262,9 @@ function formatBareInlineMath(text: string): string {
                 .join('');
             return `${base}${sup}`;
         })
-        .replace(/([A-Za-z0-9\]\)])\^([0-9]*[+\-]|-[0-9]+|[0-9]{1,2})(?![A-Za-z0-9_])/g, (_m, base, grp) => {
+        .replace(/([A-Za-z0-9\]\)])\^([0-9]*[+\-\u2212]|[-\u2212][0-9]+|[0-9]{1,2})(?![A-Za-z0-9_])/g, (_m, base, grp) => {
             const sup = [...grp]
-                .map((c) => (c === '+' ? '⁺' : c === '-' ? '⁻' : BARE_SUP_CHARS[Number(c)] || c))
+                .map((c) => (c === '+' ? '⁺' : c === '-' || c === '\u2212' ? '⁻' : BARE_SUP_CHARS[Number(c)] || c))
                 .join('');
             return `${base}${sup}`;
         })
@@ -308,6 +308,9 @@ function renderInlineMarkdown(
         normalized = normalized.replace(/\\(?:text|mathrm|mathbf|mathit|mathsf|operatorname)\{([^{}]*)\}/g, '$1');
     }
     normalized = normalized
+        .replace(/([0-9.])~([A-Za-z])/g, '$1 $2')
+        .replace(/\\\[([^\\\n]{1,42})\\\)/g, (_m, inner) => prettifyLatex(inner))
+        .replace(/\\\(([^\\\n]{1,42})\\\]/g, (_m, inner) => prettifyLatex(inner))
         .replace(/\\\[(\[[^\]\n]{1,36}\])(?!.*\\\])/g, '$1')
         .replace(/\\\[([^\\\n\]]{1,42})\](?!\\)(?!.*\\\])/g, (_m, inner) => `[${prettifyLatex(inner)}]`)
         .replace(/\\\(([^()\n]{1,36})\)(?!.*\\\))/g, (_m, inner) => prettifyLatex(inner))
@@ -1045,13 +1048,13 @@ const CodeBlockView = React.memo(function CodeBlockView({
 const SUPERSCRIPT_MAP: Record<string, string> = {
     '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴',
     '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
-    '+': '⁺', '-': '⁻', '=': '⁼', '(': '⁽', ')': '⁾',
+    '+': '⁺', '-': '⁻', '\u2212': '⁻', '=': '⁼', '(': '⁽', ')': '⁾',
     'n': 'ⁿ', 'i': 'ⁱ', '°': '°', 'o': '°',
 };
 const SUBSCRIPT_MAP: Record<string, string> = {
     '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄',
     '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
-    '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎',
+    '+': '₊', '-': '₋', '\u2212': '₋', '=': '₌', '(': '₍', ')': '₎',
     'a': 'ₐ', 'e': 'ₑ', 'o': 'ₒ', 'x': 'ₓ', 'n': 'ₙ',
 };
 
@@ -1140,14 +1143,15 @@ function prettifyLatex(input: string): string {
         .replace(/\\tan\b/g, 'tan')
         .replace(/\^\{([^{}]*)\}/g, (_m, grp) => convertScriptGroup(grp, SUPERSCRIPT_MAP, '^'))
         .replace(/_\{([^{}]*)\}/g, (_m, grp) => convertScriptGroup(grp, SUBSCRIPT_MAP, '_'))
-        .replace(/\^([0-9+\-ni°])/g, (_m, c) => SUPERSCRIPT_MAP[c] || `^${c}`)
-        .replace(/_([0-9+\-aeoxn])/g, (_m, c) => SUBSCRIPT_MAP[c] || `_${c}`)
+        .replace(/\^([0-9+\-\u2212ni°])/g, (_m, c) => SUPERSCRIPT_MAP[c] || `^${c}`)
+        .replace(/_([0-9+\-\u2212aeoxn])/g, (_m, c) => SUBSCRIPT_MAP[c] || `_${c}`)
         .replace(/\\?\bfrac\{1\}\{2\}/g, '½')
         .replace(/\\?\bfrac\{1\}\{3\}/g, '⅓')
         .replace(/\\?\bfrac\{1\}\{4\}/g, '¼')
         .replace(/\\?\bfrac\{3\}\{4\}/g, '¾')
         .replace(/\\?\bfrac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
         .replace(/(^|[^_^\\])\{([A-Za-z0-9]{1,8})\}/g, '$1$2')
+        .replace(/~/g, ' ')
         .replace(/\\(?:quad|qquad|,|;|:|!)/g, ' ')
         .replace(/\\/g, '');
 
