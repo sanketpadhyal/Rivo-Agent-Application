@@ -2923,12 +2923,12 @@ function deriveChatTitle(msgs: ChatMessage[]): string {
         if (/python/.test(lower)) return 'Python Coding';
         return 'Coding Help';
     }
-    if (/(newton|photosynthesis|tcp vs udp|ram and storage|exam|study|quiz|flashcard)/.test(lower)) {
-        if (/newton/.test(lower)) return "Newton's Laws Notes";
-        if (/photosynthesis/.test(lower)) return 'Photosynthesis Notes';
-        if (/tcp|udp/.test(lower)) return 'TCP vs UDP Study';
-        if (/ram|storage/.test(lower)) return 'RAM vs Storage';
-        if (/exam|stressed|study plan/.test(lower)) return 'Exam Study Plan';
+    if (/\b(newton|photosynthesis|tcp vs udp|ram and storage|exam|study|quiz|flashcard)\b/.test(lower)) {
+        if (/\bnewton\b/.test(lower)) return "Newton's Laws Notes";
+        if (/\bphotosynthesis\b/.test(lower)) return 'Photosynthesis Notes';
+        if (/\b(tcp|udp)\b/.test(lower)) return 'TCP vs UDP Study';
+        if (/\bram\b.*\bstorage\b/.test(lower)) return 'RAM vs Storage';
+        if (/\b(exam|stressed|study plan)\b/.test(lower)) return 'Exam Study Plan';
         return 'Study Session';
     }
     if (/(git |rest api|graphql|json )/.test(lower)) {
