@@ -5598,14 +5598,15 @@ export default function ChatPage({
         if (!activeChatId) {
             setActiveChatId(sessionId);
         }
-        const title = deriveChatTitle(messages);
-        const cleaned = messages.map((m) => ({
-            ...m,
-            streaming: false,
-            statusText: undefined,
-        }));
         setSavedChats((prev) => {
             const existing = prev.find((c) => c.id === sessionId);
+            if (existing?.messages === messages) return prev;
+            const title = deriveChatTitle(messages);
+            const cleaned = messages.map((m) => ({
+                ...m,
+                streaming: false,
+                statusText: undefined,
+            }));
             const others = prev.filter((c) => c.id !== sessionId);
             const resolvedTitle = existing?.title || title;
             const next: SavedChatSession[] = [
