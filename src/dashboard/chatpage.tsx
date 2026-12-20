@@ -3986,9 +3986,9 @@ export default function ChatPage({
     const voiceCancelledRef = useRef(false);
     const voiceTranscriptRef = useRef('');
     const voiceAnim = useRef(new Animated.Value(0)).current;
-    const lastRmsAtRef = useRef(0);
-    const eqLevelsRef = useRef<number[]>(Array.from({ length: 22 }, () => 0.22));
-    const eqBars = useRef(Array.from({ length: 22 }, () => new Animated.Value(0.22))).current;
+    const latestRmsRef = useRef(0.25);
+    const eqLevelsRef = useRef<number[]>(Array.from({ length: 22 }, () => 0.25));
+    const eqBars = useRef(Array.from({ length: 22 }, () => new Animated.Value(0.25))).current;
 
     const rivoVoiceInput = useMemo(
         () =>
@@ -4097,35 +4097,27 @@ export default function ChatPage({
         let phase = 0;
         const waveTimer = setInterval(() => {
             if (!voiceListeningRef.current) return;
-            if (Date.now() - lastRmsAtRef.current < 220) return;
-            phase += 0.45;
+            phase += 0.55;
+            const liveAmp = Math.min(1, Math.max(0.28, latestRmsRef.current));
             const next = eqLevelsRef.current.map((_, idx) => {
-                const wave = 0.28 + 0.22 * Math.sin(phase + idx * 0.55) + 0.1 * Math.cos(phase * 1.7 - idx * 0.35);
-                return Math.min(0.75, Math.max(0.16, wave));
+                const wave =
+                    0.22 +
+                    liveAmp * (0.45 + 0.35 * Math.sin(phase + idx * 0.6) + 0.2 * Math.cos(phase * 1.5 - idx * 0.4));
+                return Math.min(1, Math.max(0.18, wave));
             });
             eqLevelsRef.current = next;
             next.forEach((val, idx) => {
                 Animated.timing(eqBars[idx], {
                     toValue: val,
-                    duration: 110,
+                    duration: 90,
                     useNativeDriver: true,
                 }).start();
             });
-        }, 120);
+        }, 95);
         const rmsSub = DeviceEventEmitter.addListener('rivoVoiceRms', (payload?: { rms?: number }) => {
             if (!voiceListeningRef.current) return;
-            lastRmsAtRef.current = Date.now();
-            const raw = typeof payload?.rms === 'number' ? payload.rms : 0.22;
-            const clamped = Math.min(1, Math.max(0.18, raw));
-            const next = [...eqLevelsRef.current.slice(1), clamped];
-            eqLevelsRef.current = next;
-            next.forEach((val, idx) => {
-                Animated.timing(eqBars[idx], {
-                    toValue: val,
-                    duration: 75,
-                    useNativeDriver: true,
-                }).start();
-            });
+            const raw = typeof payload?.rms === 'number' ? payload.rms : 0.25;
+            latestRmsRef.current = Math.min(1, Math.max(0.25, raw));
         });
         const resSub = DeviceEventEmitter.addListener(
             'rivoVoiceResult',
@@ -7855,11 +7847,13 @@ export default function ChatPage({
                                 },
                             ]}
                         >
-                            <TactilePillButton
+                            <Pressable
                                 onPress={cancelVoiceListening}
                                 accessibilityLabel="Cancel voice input"
-                                isDark={isDark}
-                                radius={20}
+                                android_ripple={{
+                                    color: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)',
+                                    borderless: true,
+                                }}
                                 style={styles.voiceCancelBtn}
                             >
                                 <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
@@ -7871,7 +7865,7 @@ export default function ChatPage({
                                         strokeLinecap="round"
                                     />
                                 </Svg>
-                            </TactilePillButton>
+                            </Pressable>
 
                             <Text style={[styles.voiceTimerText, { color: mutedColor }]}>
                                 {`${String(Math.floor(voiceSeconds / 60)).padStart(2, '0')}:${String(voiceSeconds % 60).padStart(2, '0')}`}
@@ -7901,11 +7895,13 @@ export default function ChatPage({
                                 })}
                             </View>
 
-                            <TactilePillButton
+                            <Pressable
                                 onPress={stopVoiceListening}
                                 accessibilityLabel="Stop listening"
-                                isDark={isDark}
-                                radius={20}
+                                android_ripple={{
+                                    color: isDark ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.2)',
+                                    borderless: true,
+                                }}
                                 style={[
                                     styles.voiceStopBtn,
                                     {
@@ -7925,7 +7921,7 @@ export default function ChatPage({
                                         },
                                     ]}
                                 />
-                            </TactilePillButton>
+                            </Pressable>
                         </Animated.View>
                     </View>
                 </Animated.View>
@@ -11208,8 +11204,9 @@ const styles = StyleSheet.create({
         gap: 10,
     },
     voiceCancelBtn: {
-        width: 38,
-        height: 38,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -11233,9 +11230,9 @@ const styles = StyleSheet.create({
         borderRadius: 1.5,
     },
     voiceStopBtn: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
     },
