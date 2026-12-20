@@ -20,6 +20,8 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { PAGE_SLIDE_DURATION, PAGE_SLIDE_EASING, useReduceMotion } from '../navigation/page-transition';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
 
+const DEFAULT_PROFILE_AVATAR = require('../assets/default_profile_avatar.png');
+
 export const APP_SETTINGS_KEY = '@rivo_app_settings_v1';
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
@@ -195,12 +197,13 @@ export default function SettingsPage({
 
     const activeAccent =
         ACCENT_OPTIONS.find((a) => a.id === settings.accentId) || ACCENT_OPTIONS[0];
-    const bg = isDark ? '#111214' : '#F3F4F6';
-    const cardBg = isDark ? '#1C1D20' : '#FFFFFF';
-    const circleBg = isDark ? '#242528' : '#FFFFFF';
-    const divider = isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(15, 23, 42, 0.07)';
-    const textPrimary = isDark ? '#FFFFFF' : '#0F172A';
-    const muted = isDark ? '#9A9EA6' : '#64748B';
+    const bg = isDark ? '#141517' : '#F3F4F6';
+    const cardBg = isDark ? '#1E1F22' : '#FFFFFF';
+    const circleBg = isDark ? '#27282C' : '#FFFFFF';
+    const divider = isDark ? 'rgba(255, 255, 255, 0.065)' : 'rgba(15, 23, 42, 0.07)';
+    const textPrimary = isDark ? '#F4F4F5' : '#0F172A';
+    const muted = isDark ? '#8E939C' : '#64748B';
+    const handleBlue = isDark ? '#4D8EFF' : '#2563EB';
     const danger = isDark ? '#F87171' : '#DC2626';
 
     const translateY = slideAnim.interpolate({
@@ -212,10 +215,18 @@ export default function SettingsPage({
         outputRange: [route === 'main' ? -18 : 26, 0],
     });
 
-    const interestsText =
-        profile?.interests && profile.interests.length > 0
-            ? profile.interests.join(' · ')
-            : '';
+    const normalizedName = displayName
+        .normalize('NFKD')
+        .replace(/[ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ]/g, (ch) => {
+            const idx = 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ'.indexOf(ch);
+            return idx >= 0 ? 'abcdefghijklmnopqrstuvwxyz'[idx] : ch;
+        });
+    const handleSlug =
+        normalizedName
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '') || 'rivo_user';
+    const profileSubtitle = `@${handleSlug}`;
 
     const headerTitle: Record<SettingsRoute, string> = {
         main: 'Settings',
@@ -370,30 +381,30 @@ export default function SettingsPage({
                 >
                     {route === 'main' ? (
                         <>
-                            <View style={[styles.profileCard, { backgroundColor: cardBg }]}>
-                                {photoUrl ? (
-                                    <Image source={{ uri: photoUrl }} style={styles.profileAvatar} />
-                                ) : (
-                                    <View style={[styles.profileFallback, { backgroundColor: activeAccent.color }]}>
-                                        <Text style={styles.profileInitial}>
-                                            {displayName.slice(0, 1).toUpperCase()}
-                                        </Text>
-                                    </View>
-                                )}
+                            <Pressable
+                                onPress={() => goToRoute('info')}
+                                android_ripple={{
+                                    color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+                                }}
+                                style={[styles.profileCard, { backgroundColor: cardBg }]}
+                            >
+                                <Image
+                                    source={photoUrl ? { uri: photoUrl } : DEFAULT_PROFILE_AVATAR}
+                                    style={styles.profileAvatar}
+                                />
                                 <View style={styles.profileTextCol}>
                                     <Text style={[styles.profileName, { color: textPrimary }]}>
                                         {displayName}
                                     </Text>
-                                    {interestsText ? (
-                                        <Text
-                                            numberOfLines={2}
-                                            style={[styles.profileHandle, { color: muted }]}
-                                        >
-                                            {interestsText}
-                                        </Text>
-                                    ) : null}
+                                    <Text
+                                        numberOfLines={1}
+                                        style={[styles.profileHandle, { color: handleBlue }]}
+                                    >
+                                        {profileSubtitle}
+                                    </Text>
                                 </View>
-                            </View>
+                                {renderChevron()}
+                            </Pressable>
 
                             <Text style={[styles.sectionLabel, { color: muted }]}>
                                 Rivo AI settings
@@ -856,52 +867,42 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
-        paddingHorizontal: 16,
-        paddingBottom: 12,
+        paddingHorizontal: 18,
+        paddingBottom: 14,
     },
     circleBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: 42,
+        height: 42,
+        borderRadius: 21,
         alignItems: 'center',
         justifyContent: 'center',
     },
     headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
+        fontSize: 18.5,
+        fontWeight: '600',
+        letterSpacing: -0.2,
     },
     bodyWrap: {
         flex: 1,
     },
     scrollContent: {
-        paddingHorizontal: 16,
+        paddingHorizontal: 18,
         paddingBottom: 32,
         paddingTop: 6,
     },
     profileCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: 22,
-        paddingHorizontal: 14,
+        borderRadius: 18,
+        paddingHorizontal: 16,
         paddingVertical: 14,
-        gap: 12,
+        gap: 14,
+        overflow: 'hidden',
     },
     profileAvatar: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-    },
-    profileFallback: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    profileInitial: {
-        color: '#FFFFFF',
-        fontSize: 18,
-        fontWeight: '700',
+        width: 48,
+        height: 48,
+        borderRadius: 24,
     },
     profileTextCol: {
         flex: 1,
@@ -909,35 +910,35 @@ const styles = StyleSheet.create({
     },
     profileName: {
         fontSize: 16,
-        fontWeight: '600',
+        fontWeight: '500',
     },
     profileHandle: {
         fontSize: 13.5,
-        fontWeight: '500',
+        fontWeight: '400',
     },
     sectionLabel: {
         fontSize: 13.5,
         fontWeight: '500',
         marginTop: 22,
         marginBottom: 8,
-        marginLeft: 6,
+        marginLeft: 4,
     },
     card: {
-        borderRadius: 22,
+        borderRadius: 18,
         overflow: 'hidden',
     },
     cardGap: {
         marginTop: 14,
     },
     signOutCard: {
-        marginTop: 20,
+        marginTop: 18,
     },
     row: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 16,
-        paddingVertical: 15,
-        gap: 14,
+        paddingVertical: 15.5,
+        gap: 16,
     },
     infoRow: {
         paddingHorizontal: 16,
@@ -952,7 +953,7 @@ const styles = StyleSheet.create({
     rowLabel: {
         flex: 1,
         fontSize: 15.5,
-        fontWeight: '500',
+        fontWeight: '400',
     },
     rowSub: {
         fontSize: 13,
@@ -972,9 +973,9 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     accentDotSm: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
+        width: 11,
+        height: 11,
+        borderRadius: 5.5,
     },
     accentSwatch: {
         width: 22,
