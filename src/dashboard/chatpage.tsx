@@ -3473,8 +3473,16 @@ export default function ChatPage({
     const scrollAfterSendRef = useRef(false);
     const userScrolledUpRef = useRef(false);
     const isUserDraggingRef = useRef(false);
+    const dragResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const lastScrollYRef = useRef(0);
+    const lastScrollDirRef = useRef<'up' | 'down' | 'none'>('none');
+    const lastLayoutHRef = useRef(0);
+    const programmaticScrollUntilRef = useRef(0);
+    const currentSpacerHeightRef = useRef(0);
     const lastContentHeightRef = useRef(0);
     const lastAutoScrollAtRef = useRef(0);
+    const prevIsGeneratingRef = useRef(false);
+    const lastStreamEndAtRef = useRef(0);
     const cancelledChatIdsRef = useRef<Set<string>>(new Set());
     const modalOpenRef = useRef(false);
     const closeModelRef = useRef<(() => void) | null>(null);
@@ -3829,26 +3837,19 @@ export default function ChatPage({
         outputRange: [1, 0.84],
     });
 
-    const handleChatScroll = (event: {
-        nativeEvent: {
-            contentOffset: { y: number };
-            contentSize: { height: number };
-            layoutMeasurement: { height: number };
-        };
-    }) => {
-        const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-        const distanceFromBottom =
-            contentSize.height - (contentOffset.y + layoutMeasurement.height);
-        const minScrollSpacer = Math.round(Dimensions.get('window').height * 0.56);
-        if (distanceFromBottom < 200) {
-            userScrolledUpRef.current = false;
-        } else if (isUserDraggingRef.current && distanceFromBottom > 240) {
-            userScrolledUpRef.current = true;
-        }
-        const shouldShow =
-            distanceFromBottom > minScrollSpacer &&
-            contentSize.height > layoutMeasurement.height + 160;
-        if (shouldShow !== showScrollDownRef.current) {
+    if (prevIsGeneratingRef.current && !isGenerating) {
+        lastStreamEndAtRef.current = Date.now();
+    }
+    prevIsGeneratingRef.current = isGenerating;
+    const activeWindowHeight = Dimensions.get('window').height;
+    const currentSpacerHeight = isGenerating
+        ? Math.max(0, Math.round(activeWindowHeight * 0.62) - lastReplyHeight)
+        : 0;
+    currentSpacerHeightRef.current = currentSpacerHeight;
+
+    const updateScrollDownVisibility = useCallback(
+        (shouldShow: boolean) => {
+            if (shouldShow === showScrollDownRef.current) return;
             showScrollDownRef.current = shouldShow;
             setShowScrollDown(shouldShow);
             Animated.timing(scrollBtnAnim, {
@@ -3857,13 +3858,82 @@ export default function ChatPage({
                 easing: Easing.out(Easing.cubic),
                 useNativeDriver: true,
             }).start();
+        },
+        [scrollBtnAnim],
+    );
+
+    const handleChatScroll = (event: {
+        nativeEvent: {
+            contentOffset: { y: number };
+            contentSize: { height: number };
+            layoutMeasurement: { height: number };
+        };
+    }) => {
+        const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+        const y = Math.max(0, contentOffset.y);
+        const viewportH = layoutMeasurement.height;
+        const spacerH = currentSpacerHeightRef.current;
+        const realContentH = Math.max(0, contentSize.height - spacerH);
+        const maxRealOffset = Math.max(0, realContentH - viewportH);
+        const effectiveDistanceFromBottom = Math.max(0, maxRealOffset - y);
+        const prevY = lastScrollYRef.current;
+        const scrolledUpDelta = prevY - y;
+        const layoutStable =
+            lastLayoutHRef.current <= 0 ||
+            Math.abs(viewportH - lastLayoutHRef.current) < 4;
+        const sizeShrank = contentSize.height < lastContentHeightRef.current - 4;
+        const isProgrammatic = Date.now() < programmaticScrollUntilRef.current;
+
+        lastLayoutHRef.current = viewportH;
+        lastScrollYRef.current = y;
+        if (contentSize.height > 0 && lastContentHeightRef.current <= 0) {
+            lastContentHeightRef.current = contentSize.height;
         }
+
+        if (scrolledUpDelta > 2) {
+            lastScrollDirRef.current = 'up';
+        } else if (scrolledUpDelta < -2) {
+            lastScrollDirRef.current = 'down';
+        }
+
+        if (!isProgrammatic && layoutStable && !sizeShrank) {
+            if (scrolledUpDelta > 2 || (isUserDraggingRef.current && effectiveDistanceFromBottom > 24)) {
+                userScrolledUpRef.current = true;
+                scrollAfterSendRef.current = false;
+            } else if (
+                userScrolledUpRef.current &&
+                effectiveDistanceFromBottom <= 24 &&
+                lastScrollDirRef.current === 'down'
+            ) {
+                userScrolledUpRef.current = false;
+            }
+        } else if (scrolledUpDelta > 2 && layoutStable && !sizeShrank && isUserDraggingRef.current) {
+            userScrolledUpRef.current = true;
+            scrollAfterSendRef.current = false;
+        }
+
+        const shouldShow =
+            effectiveDistanceFromBottom > 120 &&
+            realContentH > viewportH + 100;
+        updateScrollDownVisibility(shouldShow);
     };
 
     const handleScrollToBottom = () => {
         triggerHaptic('tap');
         userScrolledUpRef.current = false;
-        scrollRef.current?.scrollToEnd({ animated: true });
+        scrollAfterSendRef.current = false;
+        lastScrollDirRef.current = 'down';
+        updateScrollDownVisibility(false);
+        programmaticScrollUntilRef.current = Date.now() + 450;
+        if (currentSpacerHeightRef.current > 0 && lastContentHeightRef.current > 0 && lastLayoutHRef.current > 0) {
+            const targetY = Math.max(
+                0,
+                lastContentHeightRef.current - currentSpacerHeightRef.current - lastLayoutHRef.current,
+            );
+            scrollRef.current?.scrollTo({ y: targetY, animated: true });
+        } else {
+            scrollRef.current?.scrollToEnd({ animated: true });
+        }
     };
 
     const handleMessageFeedback = useCallback((id: string, vote: 'up' | 'down') => {
@@ -4071,6 +4141,8 @@ export default function ChatPage({
         latestUserBubbleLayoutRef.current = null;
         scrollAfterSendRef.current = true;
         userScrolledUpRef.current = false;
+        lastScrollDirRef.current = 'none';
+        programmaticScrollUntilRef.current = Date.now() + 500;
         lastContentHeightRef.current = 0;
         showScrollDownRef.current = false;
         setShowScrollDown(false);
@@ -4516,6 +4588,7 @@ export default function ChatPage({
                 height > maxVisiblePromptHeight
                     ? y + height - maxVisiblePromptHeight - headerBottom
                     : y - headerBottom;
+            programmaticScrollUntilRef.current = Date.now() + 450;
             scrollRef.current?.scrollTo({
                 y: Math.max(0, targetY),
                 animated: true,
@@ -4656,8 +4729,16 @@ export default function ChatPage({
             );
             finishTask();
             triggerHaptic('done');
-            if (!userScrolledUpRef.current && activeChatIdRef.current === targetChatId && finalReplyText.length > 260) {
+            if (
+                !userScrolledUpRef.current &&
+                !isUserDraggingRef.current &&
+                currentSpacerHeightRef.current === 0 &&
+                activeChatIdRef.current === targetChatId &&
+                finalReplyText.length > 260
+            ) {
                 setTimeout(() => {
+                    if (userScrolledUpRef.current || isUserDraggingRef.current) return;
+                    programmaticScrollUntilRef.current = Date.now() + 450;
                     scrollRef.current?.scrollToEnd({ animated: true });
                 }, 240);
             }
@@ -4928,6 +5009,14 @@ export default function ChatPage({
 
     const handleNewChat = () => {
         activeChatIdRef.current = null;
+        userScrolledUpRef.current = false;
+        scrollAfterSendRef.current = false;
+        lastScrollYRef.current = 0;
+        lastScrollDirRef.current = 'none';
+        lastContentHeightRef.current = 0;
+        showScrollDownRef.current = false;
+        setShowScrollDown(false);
+        scrollBtnAnim.setValue(0);
         setIsGenerating(false);
         setActiveChatId(null);
         setMessages([]);
@@ -4942,12 +5031,19 @@ export default function ChatPage({
     const handleOpenSavedChat = (session: SavedChatSession) => {
         triggerHaptic('select');
         scrollAfterSendRef.current = false;
+        userScrolledUpRef.current = false;
+        lastScrollDirRef.current = 'none';
+        lastContentHeightRef.current = 0;
+        showScrollDownRef.current = false;
+        setShowScrollDown(false);
+        scrollBtnAnim.setValue(0);
         activeChatIdRef.current = session.id;
         setActiveChatId(session.id);
         setMessages(session.messages);
         setIsGenerating(Boolean(ongoingTasksRef.current[session.id]));
         animateDrawer(false);
         setTimeout(() => {
+            programmaticScrollUntilRef.current = Date.now() + 260;
             scrollRef.current?.scrollToEnd({ animated: false });
         }, 90);
     };
@@ -5863,33 +5959,54 @@ export default function ChatPage({
                         ]}
                         showsVerticalScrollIndicator={false}
                         keyboardShouldPersistTaps="handled"
-                        scrollEventThrottle={32}
+                        scrollEventThrottle={16}
+                        onLayout={(e) => {
+                            lastLayoutHRef.current = e.nativeEvent.layout.height;
+                        }}
                         onScroll={handleChatScroll}
                         onScrollBeginDrag={() => {
+                            if (dragResetTimerRef.current) {
+                                clearTimeout(dragResetTimerRef.current);
+                                dragResetTimerRef.current = null;
+                            }
                             isUserDraggingRef.current = true;
+                            programmaticScrollUntilRef.current = 0;
                         }}
-                        onScrollEndDrag={() => {
-                            isUserDraggingRef.current = false;
+                        onScrollEndDrag={(e) => {
+                            const vy = Math.abs(e.nativeEvent.velocity?.y ?? 0);
+                            if (dragResetTimerRef.current) {
+                                clearTimeout(dragResetTimerRef.current);
+                            }
+                            dragResetTimerRef.current = setTimeout(
+                                () => {
+                                    isUserDraggingRef.current = false;
+                                    dragResetTimerRef.current = null;
+                                },
+                                vy > 0.05 ? 420 : 80,
+                            );
                         }}
                         onMomentumScrollEnd={() => {
+                            if (dragResetTimerRef.current) {
+                                clearTimeout(dragResetTimerRef.current);
+                                dragResetTimerRef.current = null;
+                            }
                             isUserDraggingRef.current = false;
                         }}
                         onContentSizeChange={(_w, h) => {
                             const prevH = lastContentHeightRef.current;
                             lastContentHeightRef.current = h;
-                            const lastMsg = messages[messages.length - 1];
-                            const hasSubstantialReply =
-                                Boolean(lastMsg && lastMsg.role === 'assistant' && lastMsg.text.length > 220);
                             const nowMs = Date.now();
+                            const activeStreamWindow =
+                                isGenerating || nowMs - lastStreamEndAtRef.current < 450;
                             if (
-                                isGenerating &&
-                                hasSubstantialReply &&
+                                activeStreamWindow &&
+                                currentSpacerHeightRef.current === 0 &&
                                 !scrollAfterSendRef.current &&
                                 !userScrolledUpRef.current &&
                                 !isUserDraggingRef.current &&
                                 prevH > 0 &&
-                                h > prevH + 8 &&
-                                nowMs - lastAutoScrollAtRef.current >= 85
+                                h > prevH + 2 &&
+                                nowMs - lastAutoScrollAtRef.current >= 48
                             ) {
                                 lastAutoScrollAtRef.current = nowMs;
                                 scrollRef.current?.scrollToEnd({ animated: false });
@@ -5932,6 +6049,7 @@ export default function ChatPage({
                                                         height > maxVisiblePromptHeight
                                                             ? y + height - maxVisiblePromptHeight - headerBottom
                                                             : y - headerBottom;
+                                                    programmaticScrollUntilRef.current = Date.now() + 450;
                                                     scrollRef.current?.scrollTo({
                                                         y: Math.max(0, targetY),
                                                         animated: true,
@@ -6050,15 +6168,7 @@ export default function ChatPage({
                             );
                         })}
                         {isGenerating ? (
-                            <View
-                                style={{
-                                    height: Math.max(
-                                        0,
-                                        Math.round(Dimensions.get('window').height * 0.62) -
-                                            lastReplyHeight,
-                                    ),
-                                }}
-                            />
+                            <View style={{ height: currentSpacerHeight }} />
                         ) : null}
                     </ScrollView>
                 )}
