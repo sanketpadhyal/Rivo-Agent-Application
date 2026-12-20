@@ -1112,22 +1112,46 @@ export async function generateVisionReply(params: {
 
 export async function generateChatTitle(
   history: ChatHistoryTurn[],
+  modelId?: string,
 ): Promise<string | null> {
-  if (!cachedCtx || history.length < 2) return null;
+  if (history.length < 2) return null;
   if (activeCtx) return null;
+
+  let ctx = cachedCtx;
+  if (!ctx && modelId) {
+    try {
+      const fp = await getModelFilePath(modelId);
+      if (fp) {
+        ctx = await initLlama({
+          model: fp,
+          n_ctx: 1024,
+          n_batch: 256,
+          n_threads: 4,
+          flash_attn_type: 'auto',
+          cache_type_k: 'q8_0',
+          cache_type_v: 'q8_0',
+        });
+        cachedCtx = ctx;
+        cachedModelId = modelId;
+      }
+    } catch {
+      ctx = null;
+    }
+  }
+  if (!ctx) return null;
 
   const snippet = history
     .slice(-4)
-    .map((m) => `${m.role === 'user' ? 'User' : 'AI'}: ${m.text.slice(0, 180)}`)
+    .map((m) => `${m.role === 'user' ? 'User' : 'AI'}: ${m.text.slice(0, 220)}`)
     .join('\n');
 
   try {
-    const res = await cachedCtx.completion({
+    const res = await ctx.completion({
       messages: [
         {
           role: 'system',
           content:
-            'Summarize what you are helping the user do in 2 to 4 words as a short topic label (for example: "Building C++ Calculator", "Explaining TCP vs UDP", "Planning Exam Study", "Casual Check-In"). Do not repeat the user command. Reply with only the label.',
+            'Write a crisp, descriptive 2 to 5 word title summarizing what this conversation is about based on both the prompt and AI reply (for example: "Wooden Tabletop Overview", "Water Bottle Identification", "Crying Boy Portrait", "TCP vs UDP Guide"). Never copy generic phrases like "What is this" or "Explain this". Reply with ONLY the title.',
         },
         {
           role: 'user',
@@ -1135,8 +1159,8 @@ export async function generateChatTitle(
         },
       ],
       jinja: true,
-      n_predict: 12,
-      temperature: 0.3,
+      n_predict: 14,
+      temperature: 0.25,
       top_p: 0.9,
       chat_template_kwargs: {
         enable_thinking: false,
@@ -1149,9 +1173,15 @@ export async function generateChatTitle(
       .replace(/\s+/g, ' ')
       .trim()
       .split(' ')
-      .slice(0, 4)
+      .slice(0, 5)
       .join(' ');
-    if (!cleaned || cleaned.length < 3) return null;
+    if (
+      !cleaned ||
+      cleaned.length < 3 ||
+      /^(what is this|explain this|describe this|new chat|untitled)$/i.test(cleaned)
+    ) {
+      return null;
+    }
     return cleaned;
   } catch {
     return null;

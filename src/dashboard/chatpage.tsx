@@ -2896,6 +2896,9 @@ function deriveChatTitle(msgs: ChatMessage[]): string {
         if (/^(hi+|h+e+y+|h+y+|hello+|yo+|sup+|good\s*(morning|afternoon|evening|night))[!.,?\s]*$/i.test(trimmedUser)) {
             return 'Quick Greeting';
         }
+        if (/^(what('?s| is) (this|that)|explain( this| that)?|describe( this| that)?|tell me about this|analyze this)[!.,?\s]*$/i.test(trimmedUser)) {
+            return 'Visual Analysis';
+        }
         const words = cleanText(trimmedUser)
             .split(' ')
             .filter((w) => w.length > 1)
@@ -3628,6 +3631,24 @@ export default function ChatPage({
                 setIsGenerating(false);
             }
         };
+        const updateSessionAiTitle = (
+            targetSessionId: string,
+            titleHistory: Array<{ role: 'user' | 'assistant'; text: string }>,
+        ) => {
+            generateChatTitle(titleHistory, targetModel?.id)
+                .then((aiTitle) => {
+                    if (!aiTitle) return;
+                    setSavedChats((prev) => {
+                        const next = prev.map((c) =>
+                            c.id === targetSessionId ? { ...c, title: aiTitle } : c,
+                        );
+                        AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+                        return next;
+                    });
+                })
+                .catch(() => { });
+        };
+
         let attachmentNote = '';
         if (sentAttachments.length > 0) {
             const mediaLib = NativeModules.RivoMediaLibrary as
@@ -3804,6 +3825,13 @@ export default function ChatPage({
                             ),
                         true,
                     );
+                    updateSessionAiTitle(targetChatId, [
+                        ...nextHistory,
+                        {
+                            role: 'assistant',
+                            text: `Generated image of ${imageSubject}`,
+                        },
+                    ]);
                 } else {
                     const interrupted = imgResult.errorCode === 'cancelled';
                     applyChatUpdate(
@@ -3886,6 +3914,12 @@ export default function ChatPage({
                                 : m,
                         ),
                     );
+                    if (visionFinal.content.trim()) {
+                        updateSessionAiTitle(targetChatId, [
+                            ...nextHistory,
+                            { role: 'assistant', text: visionFinal.content },
+                        ]);
+                    }
                 } catch (err) {
                     const errMsg =
                         err instanceof Error
@@ -4110,18 +4144,7 @@ export default function ChatPage({
                 ...nextHistory,
                 { role: 'assistant' as const, text: finalReplyText },
             ];
-            generateChatTitle(titleHistory)
-                .then((aiTitle) => {
-                    if (!aiTitle) return;
-                    setSavedChats((prev) => {
-                        const next = prev.map((c) =>
-                            c.id === sessionId ? { ...c, title: aiTitle } : c,
-                        );
-                        AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
-                        return next;
-                    });
-                })
-                .catch(() => { });
+            updateSessionAiTitle(sessionId, titleHistory);
         } catch (err) {
             const errMsg =
                 err instanceof Error
