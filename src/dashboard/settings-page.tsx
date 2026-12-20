@@ -617,8 +617,14 @@ export default function SettingsPage({
                                                     {status}
                                                 </Text>
                                             </View>
-                                            <View style={[styles.statusBadge, { backgroundColor: 'rgba(34, 197, 94, 0.14)' }]}>
-                                                <Text style={styles.statusBadgeText}>On</Text>
+                                            <View
+                                                pointerEvents="none"
+                                                accessible
+                                                accessibilityRole="switch"
+                                                accessibilityState={{ checked: true, disabled: true }}
+                                                style={styles.appleToggleLockedOn}
+                                            >
+                                                <View style={styles.appleToggleThumb} />
                                             </View>
                                         </View>
                                         {idx < arr.length - 1 ? (
@@ -1115,15 +1121,21 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         lineHeight: 20,
     },
-    statusBadge: {
-        borderRadius: 999,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
+    appleToggleLockedOn: {
+        width: 50,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: '#34C759',
+        padding: 2,
+        justifyContent: 'center',
+        alignItems: 'flex-end',
+        opacity: 0.45,
     },
-    statusBadgeText: {
-        color: '#22C55E',
-        fontSize: 12,
-        fontWeight: '600',
+    appleToggleThumb: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        backgroundColor: '#FFFFFF',
     },
     speedHeader: {
         flexDirection: 'row',
