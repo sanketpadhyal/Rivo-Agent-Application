@@ -134,20 +134,24 @@ export default function SettingsPage({
     const [mounted, setMounted] = useState(visible);
     const [modalReady, setModalReady] = useState(false);
     const [route, setRoute] = useState<SettingsRoute>('main');
+    const [subRoute, setSubRoute] = useState<SettingsRoute | null>(null);
     const [clearedHint, setClearedHint] = useState('');
     const [notifSentHint, setNotifSentHint] = useState('');
 
     const slideAnim = useRef(new Animated.Value(0)).current;
-    const subAnim = useRef(new Animated.Value(1)).current;
+    const subProgress = useRef(new Animated.Value(0)).current;
+    const subAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
     useLayoutEffect(() => {
         if (!visible) return;
         Keyboard.dismiss();
+        subAnimRef.current?.stop();
         setRoute('main');
+        setSubRoute(null);
         setClearedHint('');
-        subAnim.setValue(1);
+        subProgress.setValue(0);
         setMounted(true);
-    }, [visible, subAnim]);
+    }, [visible, subProgress]);
 
     useEffect(() => {
         if (!mounted || !modalReady) return;
@@ -169,31 +173,48 @@ export default function SettingsPage({
 
     const goToRoute = useCallback((nextRoute: SettingsRoute) => {
         if (nextRoute === route) return;
-        subAnim.setValue(reduceMotion ? 1 : 0);
-        setRoute(nextRoute);
-    }, [route, reduceMotion, subAnim]);
-
-    useEffect(() => {
-        if (!visible || reduceMotion) {
-            subAnim.setValue(1);
-            return;
-        }
-        let animation: Animated.CompositeAnimation | null = null;
-        const raf = requestAnimationFrame(() => {
-            animation = Animated.timing(subAnim, {
-                toValue: 1,
-                duration: 210,
+        subAnimRef.current?.stop();
+        if (nextRoute === 'main') {
+            setRoute('main');
+            if (reduceMotion) {
+                subProgress.setValue(0);
+                setSubRoute(null);
+                return;
+            }
+            const anim = Animated.timing(subProgress, {
+                toValue: 0,
+                duration: 200,
                 easing: Easing.out(Easing.cubic),
                 useNativeDriver: true,
                 isInteraction: false,
             });
-            animation.start();
+            subAnimRef.current = anim;
+            anim.start(({ finished }) => {
+                if (finished) {
+                    setSubRoute(null);
+                }
+            });
+            return;
+        }
+        setRoute(nextRoute);
+        setSubRoute(nextRoute);
+        if (reduceMotion) {
+            subProgress.setValue(1);
+            return;
+        }
+        subProgress.setValue(0);
+        requestAnimationFrame(() => {
+            const anim = Animated.timing(subProgress, {
+                toValue: 1,
+                duration: 220,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+                isInteraction: false,
+            });
+            subAnimRef.current = anim;
+            anim.start();
         });
-        return () => {
-            cancelAnimationFrame(raf);
-            animation?.stop();
-        };
-    }, [route, visible, reduceMotion, subAnim]);
+    }, [route, reduceMotion, subProgress]);
 
     useEffect(() => {
         if (!visible) return undefined;
@@ -231,13 +252,21 @@ export default function SettingsPage({
         inputRange: [0, 1],
         outputRange: [screenHeight, 0],
     });
-    const subTranslateX = subAnim.interpolate({
+    const mainTranslateX = subProgress.interpolate({
         inputRange: [0, 1],
-        outputRange: [route === 'main' ? -22 : 34, 0],
+        outputRange: [0, -28],
     });
-    const subOpacity = subAnim.interpolate({
+    const mainOpacity = subProgress.interpolate({
         inputRange: [0, 1],
-        outputRange: [0.25, 1],
+        outputRange: [1, 0.15],
+    });
+    const subTranslateX = subProgress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [44, 0],
+    });
+    const subOpacity = subProgress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, 1],
     });
 
     const normalizedName = displayName
@@ -392,21 +421,21 @@ export default function SettingsPage({
                 </Text>
             </View>
 
-            <Animated.View
-                style={[
-                    styles.bodyWrap,
-                    {
-                        opacity: reduceMotion ? 1 : subOpacity,
-                        transform: [{ translateX: reduceMotion ? 0 : subTranslateX }],
-                    },
-                ]}
-            >
-                <ScrollView
-                    showsVerticalScrollIndicator={false}
-                    contentContainerStyle={styles.scrollContent}
+            <View style={styles.bodyWrap}>
+                <Animated.View
+                    pointerEvents={route === 'main' ? 'auto' : 'none'}
+                    style={[
+                        styles.stackLayer,
+                        {
+                            opacity: reduceMotion ? (route === 'main' ? 1 : 0) : mainOpacity,
+                            transform: [{ translateX: reduceMotion ? 0 : mainTranslateX }],
+                        },
+                    ]}
                 >
-                    {route === 'main' ? (
-                        <>
+                    <ScrollView
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={styles.scrollContent}
+                    >
                             <Pressable
                                 onPress={() => goToRoute('info')}
                                 android_ripple={{
@@ -544,10 +573,26 @@ export default function SettingsPage({
                                     )}
                                 </View>
                             ) : null}
-                        </>
-                    ) : null}
+                    </ScrollView>
+                </Animated.View>
 
-                    {route === 'apps' ? (
+                {subRoute ? (
+                    <Animated.View
+                        pointerEvents={route !== 'main' ? 'auto' : 'none'}
+                        style={[
+                            styles.stackLayer,
+                            {
+                                backgroundColor: bg,
+                                opacity: reduceMotion ? 1 : subOpacity,
+                                transform: [{ translateX: reduceMotion ? 0 : subTranslateX }],
+                            },
+                        ]}
+                    >
+                        <ScrollView
+                            showsVerticalScrollIndicator={false}
+                            contentContainerStyle={styles.scrollContent}
+                        >
+                            {subRoute === 'apps' ? (
                         <>
                             <Text style={[styles.pageHeroTitle, { color: textPrimary }]}>
                                 Built-in offline tools
@@ -585,7 +630,7 @@ export default function SettingsPage({
                         </>
                     ) : null}
 
-                    {route === 'voice' ? (
+                    {subRoute === 'voice' ? (
                         <>
                             <Text style={[styles.sectionLabel, { color: muted }]}>
                                 Voice controls
@@ -669,7 +714,7 @@ export default function SettingsPage({
                         </>
                     ) : null}
 
-                    {route === 'notifications' ? (
+                    {subRoute === 'notifications' ? (
                         <View style={[styles.card, { backgroundColor: cardBg }]}>
                             <View style={styles.row}>
                                 <View style={styles.flexCol}>
@@ -734,7 +779,7 @@ export default function SettingsPage({
                         </View>
                     ) : null}
 
-                    {route === 'appearance' ? (
+                    {subRoute === 'appearance' ? (
                         <View style={[styles.card, { backgroundColor: cardBg }]}>
                             {(
                                 [
@@ -761,7 +806,7 @@ export default function SettingsPage({
                         </View>
                     ) : null}
 
-                    {route === 'accent' ? (
+                    {subRoute === 'accent' ? (
                         <View style={[styles.card, { backgroundColor: cardBg }]}>
                             {ACCENT_OPTIONS.map((opt, idx) => (
                                 <View key={opt.id}>
@@ -783,7 +828,7 @@ export default function SettingsPage({
                         </View>
                     ) : null}
 
-                    {route === 'privacy' ? (
+                    {subRoute === 'privacy' ? (
                         <>
                             <View style={[styles.card, { backgroundColor: cardBg }]}>
                                 <View style={styles.row}>
@@ -830,7 +875,7 @@ export default function SettingsPage({
                         </>
                     ) : null}
 
-                    {route === 'info' ? (
+                    {subRoute === 'info' ? (
                         <View style={[styles.card, { backgroundColor: cardBg }]}>
                             <View style={styles.infoRow}>
                                 <Text style={[styles.rowLabel, { color: textPrimary }]}>App version</Text>
@@ -856,7 +901,7 @@ export default function SettingsPage({
                         </View>
                     ) : null}
 
-                    {route === 'legal' ? (
+                    {subRoute === 'legal' ? (
                         <>
                             <View style={[styles.card, styles.aboutAiCard, { backgroundColor: cardBg }]}>
                                 <Text style={[styles.rowLabel, { color: textPrimary }]}>
@@ -888,8 +933,10 @@ export default function SettingsPage({
                             </View>
                         </>
                     ) : null}
-                </ScrollView>
-            </Animated.View>
+                        </ScrollView>
+                    </Animated.View>
+                ) : null}
+            </View>
         </Animated.View>
         </Modal>
     );
@@ -926,6 +973,14 @@ const styles = StyleSheet.create({
     },
     bodyWrap: {
         flex: 1,
+        position: 'relative',
+    },
+    stackLayer: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
     },
     scrollContent: {
         paddingHorizontal: 14,
