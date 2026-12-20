@@ -5930,7 +5930,8 @@ export default function ChatPage({
         stopReplySpeech();
         stopLocalGeneration();
         rivoVoiceCallNative?.stopCall().catch(() => { });
-    }, [rivoVoiceInput, stopReplySpeech]);
+        headerModeAnim.setValue(messagesRef.current.length > 0 ? 1 : 0);
+    }, [headerModeAnim, rivoVoiceInput, stopReplySpeech]);
 
     const handleVoiceCallTurn = useCallback(async (rawText: string) => {
         const clean = rawText.trim();
@@ -6798,18 +6799,6 @@ export default function ChatPage({
                                             }),
                                         },
                                     ],
-                                    ...(SUPPORTS_HEADER_BLUR
-                                        ? {
-                                              filter: [
-                                                  {
-                                                      blur: headerModeAnim.interpolate({
-                                                          inputRange: [0, 1],
-                                                          outputRange: [0, 8],
-                                                      }),
-                                                  },
-                                              ],
-                                          }
-                                        : null),
                                 },
                             ]}
                         >
@@ -6882,18 +6871,6 @@ export default function ChatPage({
                                             }),
                                         },
                                     ],
-                                    ...(SUPPORTS_HEADER_BLUR
-                                        ? {
-                                              filter: [
-                                                  {
-                                                      blur: headerModeAnim.interpolate({
-                                                          inputRange: [0, 1],
-                                                          outputRange: [8, 0],
-                                                      }),
-                                                  },
-                                              ],
-                                          }
-                                        : null),
                                 },
                             ]}
                         >
