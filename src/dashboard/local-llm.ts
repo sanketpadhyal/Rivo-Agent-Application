@@ -198,24 +198,26 @@ function buildSystemPrompt(
     parts.push(
       'You are creating an interactive quiz. Output ONLY quiz blocks using this exact format (no intro text, no markdown bold around labels):\n:::quiz\nQ: Write one clear, factual question?\nA) First choice\nB) Second choice\nC) Third choice\nD) Fourth choice\nAnswer: B\nExplanation: Brief 1-sentence reason why B is correct.\n:::\nMake every question distinct, accurate, and have 4 realistic options with exactly one correct letter (A, B, C, or D).',
     );
-  } else if (coding) {
-    parts.push(
-      'Format clearly like ChatGPT: use fenced code blocks with the language tag, concise bullet points, and a short comparison table when comparing approaches.',
-    );
   } else if (greeting) {
     parts.push('Reply warmly in one short friendly sentence with an emoji.');
-  } else if (math) {
-    parts.push(
-      'Solve math, chemistry, and word problems step by step once cleanly without restarting or repeating steps. Always double-check arithmetic by plugging your numbers back into every condition before writing **Final Answer** once at the end, write dollar amounts simply like $1.05 (never \\$), close every math delimiter cleanly, and stop immediately after finishing.',
-    );
-  } else if (mode === 'Instant') {
-    parts.push(
-      'Write in a natural, conversational style with short, airy paragraphs. Highlight key terms, names, and numbers in **bold**, and use bullet lists or fenced code blocks only when helpful.',
-    );
   } else {
-    parts.push(
-      'Write in a clean, natural Meta AI style with well-spaced paragraphs. Highlight key terms, names, and takeaways in **bold**, and use short headings, bullet lists, tables, or fenced code blocks cleanly when organizing multi-part answers.',
-    );
+    if (math) {
+      parts.push(
+        'Solve math, chemistry, and word problems step by step once cleanly without restarting or repeating steps. For strong acids like H2SO4 assuming complete dissociation, compute [H+] directly from stoichiometry (2 × molarity for diprotic H2SO4) and pH = -log10([H+]) without inventing Kw or Ka values not in the question. Double-check arithmetic, write dollar amounts simply like $1.05 (never \\$), close every math delimiter cleanly, and state **Final Answer** once at the end before stopping.',
+      );
+    }
+    if (coding) {
+      parts.push(
+        'Include clean fenced code blocks with the language tag, concise bullet points, and short markdown tables when asked or comparing approaches.',
+      );
+    }
+    if (!math && !coding) {
+      parts.push(
+        mode === 'Instant'
+          ? 'Write in a natural, conversational style with short, airy paragraphs. Highlight key terms, names, and numbers in **bold**, and use bullet lists or fenced code blocks only when helpful.'
+          : 'Write in a clean, natural Meta AI style with well-spaced paragraphs. Highlight key terms, names, and takeaways in **bold**, and use short headings, bullet lists, tables, or fenced code blocks cleanly when organizing multi-part answers.',
+      );
+    }
   }
 
   if (mode === 'Thinking' && !quiz && !greeting) {

@@ -246,6 +246,50 @@ function restoreEscapedDollars(s: string): string {
     return s.replace(/\uE000/g, '$');
 }
 
+const BARE_SUP_CHARS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const BARE_SUB_MAP: Record<string, string> = {
+    '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄',
+    '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+    'a': 'ₐ', 'e': 'ₑ', 'o': 'ₒ', 'x': 'ₓ', 'n': 'ₙ',
+};
+
+function formatBareInlineMath(text: string): string {
+    if (!text || /^https?:\/\//i.test(text.trim())) return text;
+    return text
+        .replace(/(\d+|\)|[A-Za-z\]])\^\((-?[0-9+n]+)\)/g, (_m, base, grp) => {
+            const sup = [...grp]
+                .map((c) => (c === '+' ? '⁺' : c === '-' ? '⁻' : c === 'n' ? 'ⁿ' : BARE_SUP_CHARS[Number(c)] || c))
+                .join('');
+            return `${base}${sup}`;
+        })
+        .replace(/([A-Za-z0-9\]\)])\^([0-9]*[+\-]|-[0-9]+|[0-9]{1,2})(?![A-Za-z0-9_])/g, (_m, base, grp) => {
+            const sup = [...grp]
+                .map((c) => (c === '+' ? '⁺' : c === '-' ? '⁻' : BARE_SUP_CHARS[Number(c)] || c))
+                .join('');
+            return `${base}${sup}`;
+        })
+        .replace(/\bH2SO4\b/g, 'H₂SO₄')
+        .replace(/\bH2O\b/g, 'H₂O')
+        .replace(/\bCO2\b/g, 'CO₂')
+        .replace(/\bH3O\+/g, 'H₃O⁺')
+        .replace(
+            /\b(HSO|SO|NO|NH|PO|HCO|H2PO|HPO)([2-4])([+\-])?(?![A-Za-z0-9])/g,
+            (_m, head, num, charge) => {
+                const headSub = head.replace('2', '₂');
+                const numSub = BARE_SUB_MAP[num] || num;
+                const chg = charge === '+' ? '⁺' : charge === '-' ? '⁻' : '';
+                return `${headSub}${numSub}${chg}`;
+            },
+        )
+        .replace(/(?<![A-Za-z0-9])H\+(?![A-Za-z0-9])/g, 'H⁺')
+        .replace(/(?<![A-Za-z0-9\-])OH-(?![A-Za-z0-9\-])/g, 'OH⁻')
+        .replace(/([A-Za-z\]\)])_([0-9]{1,2}|[aeoxn])(?![A-Za-z0-9_])/g, (_m, base, grp) => {
+            const sub = [...grp].map((c) => BARE_SUB_MAP[c] || c).join('');
+            return `${base}${sub}`;
+        })
+        .replace(/(\d)\s*[xX]\s*(10[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, '$1 × $2');
+}
+
 function renderInlineMarkdown(
     line: string,
     textColor: string,
@@ -296,7 +340,7 @@ function renderInlineMarkdown(
                 <Text key={`${keyPrefix}-b-${i}`} style={{ fontWeight: INLINE_BOLD_WEIGHT, color: textColor }}>
                     {/\$.*\$|\\\(|\\\[|\*[^*]+\*|`[^`]+`|\uE000|[_^]/.test(inner)
                         ? renderInlineMarkdown(inner, textColor, isDark, `${keyPrefix}-bi-${i}`)
-                        : restoreEscapedDollars(inner)}
+                        : formatBareInlineMath(restoreEscapedDollars(inner))}
                 </Text>
             );
         }
@@ -391,11 +435,11 @@ function renderInlineMarkdown(
         if (tok.startsWith('*') && tok.endsWith('*') && tok.length > 2) {
             return (
                 <Text key={`${keyPrefix}-i-${i}`} style={{ fontStyle: 'italic', color: textColor }}>
-                    {restoreEscapedDollars(tok.slice(1, -1))}
+                    {formatBareInlineMath(restoreEscapedDollars(tok.slice(1, -1)))}
                 </Text>
             );
         }
-        return restoreEscapedDollars(tok);
+        return formatBareInlineMath(restoreEscapedDollars(tok));
     });
 }
 
@@ -3831,6 +3875,8 @@ export default function ChatPage({
     const programmaticScrollUntilRef = useRef(0);
     const currentSpacerHeightRef = useRef(0);
     const lastContentHeightRef = useRef(0);
+    const lastScrollContentHRef = useRef(0);
+    const lastShrinkAtRef = useRef(0);
     const lastAutoScrollAtRef = useRef(0);
     const prevIsGeneratingRef = useRef(false);
     const lastStreamEndAtRef = useRef(0);
@@ -4232,11 +4278,17 @@ export default function ChatPage({
         const layoutStable =
             lastLayoutHRef.current <= 0 ||
             Math.abs(viewportH - lastLayoutHRef.current) < 4;
-        const sizeShrank = contentSize.height < lastContentHeightRef.current - 4;
+        const prevScrollContentH = lastScrollContentHRef.current;
+        const sizeShrank =
+            (prevScrollContentH > 0 && contentSize.height < prevScrollContentH - 4) ||
+            Date.now() < lastShrinkAtRef.current;
         const isProgrammatic = Date.now() < programmaticScrollUntilRef.current;
 
         lastLayoutHRef.current = viewportH;
         lastScrollYRef.current = y;
+        if (contentSize.height > 0) {
+            lastScrollContentHRef.current = contentSize.height;
+        }
         if (contentSize.height > 0 && lastContentHeightRef.current <= 0) {
             lastContentHeightRef.current = contentSize.height;
         }
@@ -4247,8 +4299,9 @@ export default function ChatPage({
             lastScrollDirRef.current = 'down';
         }
 
+        const isManualInput = Platform.OS === 'web' || isUserDraggingRef.current;
         if (!isProgrammatic && layoutStable && !sizeShrank) {
-            if (scrolledUpDelta > 2 || (isUserDraggingRef.current && effectiveDistanceFromBottom > 24)) {
+            if ((scrolledUpDelta > 2 && isManualInput) || (isUserDraggingRef.current && effectiveDistanceFromBottom > 24)) {
                 userScrolledUpRef.current = true;
                 scrollAfterSendRef.current = false;
             } else if (
@@ -4497,8 +4550,10 @@ export default function ChatPage({
         scrollAfterSendRef.current = true;
         userScrolledUpRef.current = false;
         lastScrollDirRef.current = 'none';
-        programmaticScrollUntilRef.current = Date.now() + 500;
+        programmaticScrollUntilRef.current = Date.now() + 900;
         lastContentHeightRef.current = 0;
+        lastScrollContentHRef.current = 0;
+        lastShrinkAtRef.current = Date.now() + 700;
         showScrollDownRef.current = false;
         setShowScrollDown(false);
         scrollBtnAnim.setValue(0);
@@ -4961,6 +5016,10 @@ export default function ChatPage({
                 setTimeout(() => tryScrollToNewTurn(attempt + 1), 65);
             } else {
                 scrollAfterSendRef.current = false;
+                if (!userScrolledUpRef.current && !isUserDraggingRef.current) {
+                    programmaticScrollUntilRef.current = Date.now() + 450;
+                    scrollRef.current?.scrollToEnd({ animated: true });
+                }
             }
         };
         setTimeout(() => tryScrollToNewTurn(0), 50);
@@ -5043,6 +5102,20 @@ export default function ChatPage({
                         },
                     ];
                     applyChatUpdate(() => compactedMessages, true);
+                    lastSentUserMsgIdRef.current = userMsg.id;
+                    latestUserBubbleLayoutRef.current = null;
+                    scrollAfterSendRef.current = true;
+                    userScrolledUpRef.current = false;
+                    lastScrollDirRef.current = 'none';
+                    lastScrollYRef.current = 0;
+                    lastContentHeightRef.current = 0;
+                    lastScrollContentHRef.current = 0;
+                    lastShrinkAtRef.current = Date.now() + 800;
+                    programmaticScrollUntilRef.current = Date.now() + 950;
+                    showScrollDownRef.current = false;
+                    setShowScrollDown(false);
+                    scrollBtnAnim.setValue(0);
+                    setTimeout(() => tryScrollToNewTurn(0), 65);
                     const lastHistoryTurn = nextHistory[nextHistory.length - 1];
                     effectiveHistory = [
                         { role: 'assistant', text: summary },
@@ -5244,7 +5317,22 @@ export default function ChatPage({
                     isCompactBanner: true,
                 };
                 const compacted = [summaryMsg, ...kept];
+                userScrolledUpRef.current = false;
+                scrollAfterSendRef.current = false;
+                lastScrollDirRef.current = 'down';
+                lastScrollYRef.current = 0;
+                lastContentHeightRef.current = 0;
+                lastScrollContentHRef.current = 0;
+                lastShrinkAtRef.current = Date.now() + 800;
+                programmaticScrollUntilRef.current = Date.now() + 950;
+                showScrollDownRef.current = false;
+                setShowScrollDown(false);
+                scrollBtnAnim.setValue(0);
                 setMessages(compacted);
+                setTimeout(() => {
+                    programmaticScrollUntilRef.current = Date.now() + 450;
+                    scrollRef.current?.scrollToEnd({ animated: false });
+                }, 90);
                 if (activeChatId) {
                     setSavedChats((prev) => {
                         const next = prev.map((c) =>
@@ -5438,6 +5526,8 @@ export default function ChatPage({
         lastScrollYRef.current = 0;
         lastScrollDirRef.current = 'none';
         lastContentHeightRef.current = 0;
+        lastScrollContentHRef.current = 0;
+        lastShrinkAtRef.current = 0;
         showScrollDownRef.current = false;
         setShowScrollDown(false);
         scrollBtnAnim.setValue(0);
@@ -5458,6 +5548,8 @@ export default function ChatPage({
         userScrolledUpRef.current = false;
         lastScrollDirRef.current = 'none';
         lastContentHeightRef.current = 0;
+        lastScrollContentHRef.current = 0;
+        lastShrinkAtRef.current = 0;
         showScrollDownRef.current = false;
         setShowScrollDown(false);
         scrollBtnAnim.setValue(0);
@@ -6420,6 +6512,9 @@ export default function ChatPage({
                             const prevH = lastContentHeightRef.current;
                             lastContentHeightRef.current = h;
                             const nowMs = Date.now();
+                            if (prevH > 0 && h < prevH - 4) {
+                                lastShrinkAtRef.current = nowMs + 550;
+                            }
                             const activeStreamWindow =
                                 isGenerating || nowMs - lastStreamEndAtRef.current < 450;
                             if (
