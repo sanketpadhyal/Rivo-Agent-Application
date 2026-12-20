@@ -693,7 +693,7 @@ export async function generateLocalReply(params: {
   history: ChatHistoryTurn[];
   profile?: LocalUserProfile | null;
   onUpdate: (update: StreamUpdate) => void;
-  hasUsableQuiz?: (text: string) => boolean;
+  getQuizCards?: (text: string) => string[];
 }): Promise<{ content: string; thinking: string }> {
   const { modelId, modelName, mode, history, profile, onUpdate } = params;
   const lastUserTurn = history[history.length - 1]?.text ?? '';
@@ -777,8 +777,11 @@ export async function generateLocalReply(params: {
 
   const enableThinking = cfg.enableThinking;
 
-  const systemPrompt = buildSystemPrompt(profile, mode, lastUserTurn, modelName);
   const quizMode = isQuizQuery(lastUserTurn);
+  const requestedCount = lastUserTurn.match(/\b(\d+)\s*[- ]?\s*(?:mcqs?|(?:multiple[ -]choice |practice )?questions|quiz questions)\b/i);
+  const quizTarget = requestedCount ? Math.min(20, Math.max(1, Number(requestedCount[1]))) : null;
+  const prompt = buildSystemPrompt(profile, mode, lastUserTurn, modelName);
+  const systemPrompt = quizMode && quizTarget ? `${prompt} Produce exactly ${quizTarget} questions before stopping.` : prompt;
   onUpdate({
     phase: 'processing',
     statusText: quizMode ? 'Creating quiz...' : enableThinking ? 'Analyzing prompt...' : 'Reading prompt...',
@@ -791,7 +794,7 @@ export async function generateLocalReply(params: {
   let accumulatedThinking = '';
   let lastEmitAt = 0;
   let lastPhase: GenerationPhase = 'processing';
-  const maxContinuations = quizMode ? 1 : 3;
+  const maxContinuations = quizMode ? 2 : 3;
   let emitTimer: ReturnType<typeof setTimeout> | null = null;
   let queuedUpdate: StreamUpdate | null = null;
 
@@ -985,18 +988,26 @@ export async function generateLocalReply(params: {
 
     while (pass <= maxContinuations && !stopRequested) {
       const isContinuation = pass > 0 && accumulatedContent.trim().length > 0;
-      const passMessages = isContinuation || forceCompact
-        ? buildCompactContinuationMessages(
+      let passMessages = messages;
+      if (quizMode && pass > 0 && params.getQuizCards) {
+        const completed = params.getQuizCards(accumulatedContent).length;
+        const missing = Math.max(1, (quizTarget ?? 1) - completed);
+        const request = completed > 0
+          ? `Original request: ${lastUserTurn}\n\nAlready completed:\n${accumulatedContent}\n\nWrite exactly ${missing} new questions to complete the quiz. Do not repeat the completed questions.`
+          : `${lastUserTurn}\n\nStart immediately with :::quiz and finish each question before starting the next.`;
+        passMessages = [
+          { role: 'system', content: prompt },
+          ...messages.slice(1, -1),
+          { role: 'user', content: request },
+        ];
+      } else if (isContinuation || forceCompact) {
+        passMessages = buildCompactContinuationMessages(
           systemPrompt,
           lastUserTurn,
           accumulatedContent,
           forceCompact || pass >= 2,
-        )
-        : quizMode && pass > 0
-          ? messages.map((message, index) => index === 0
-            ? { ...message, content: `${systemPrompt} Start immediately with :::quiz and finish each question before starting another.` }
-            : message)
-          : messages;
+        );
+      }
       const remainingCtx = remainingGenerationTokens(passMessages, cfg.nCtx);
       if (remainingCtx === 0) {
         if (accumulatedContent.trim()) break;
@@ -1051,6 +1062,16 @@ export async function generateLocalReply(params: {
         continue;
       }
 
+      if (quizMode && params.getQuizCards) {
+        const cards = params.getQuizCards([accumulatedContent, outcome.content].filter(Boolean).join('\n\n'));
+        accumulatedContent = (quizTarget ? cards.slice(0, quizTarget) : cards).join('\n\n');
+        if (stopRequested || outcome.result.interrupted && !outcome.loopDetected ||
+            cards.length >= (quizTarget ?? 1) || pass >= maxContinuations) break;
+        emitStream('processing', cards.length ? 'Creating remaining questions...' : 'Retrying quiz format...', accumulatedContent, '', true);
+        pass += 1;
+        continue;
+      }
+
       const prevLength = accumulatedContent.length;
       if (isContinuation) {
         accumulatedContent = sanitizeRepeatedOutput(
@@ -1075,14 +1096,6 @@ export async function generateLocalReply(params: {
         (!cleanStop && !hitLimit && !concluded && looksCutOff(accumulatedContent));
 
       if (stopRequested) break;
-      if (quizMode && params.hasUsableQuiz) {
-        if (params.hasUsableQuiz(accumulatedContent) || pass >= maxContinuations) break;
-        accumulatedContent = '';
-        forceCompact = false;
-        emitStream('processing', 'Retrying quiz format...', '', '', true);
-        pass += 1;
-        continue;
-      }
       if (outcome.loopDetected) {
         if (concluded || retriedLoop || pass >= maxContinuations) break;
         retriedLoop = true;
@@ -1120,7 +1133,7 @@ export async function generateLocalReply(params: {
     activeCtx = null;
   }
 
-  let finalContent = sanitizeRepeatedOutput(accumulatedContent).trim();
+  let finalContent = (quizMode ? accumulatedContent : sanitizeRepeatedOutput(accumulatedContent)).trim();
   if (!finalContent && !stopRequested && !quizMode) {
     try {
       activeCtx = ctx;
@@ -1158,7 +1171,7 @@ export async function generateLocalReply(params: {
       activeCtx = null;
     }
   }
-  if (!stopRequested) {
+  if (!stopRequested && !quizMode) {
     const cleanedFinal = trimDanglingFragment(finalContent);
     if (cleanedFinal !== finalContent) {
       finalContent = cleanedFinal;

@@ -5358,9 +5358,23 @@ export default function ChatPage({
                 mode,
                 history: effectiveHistory,
                 profile,
-                hasUsableQuiz: wantQuiz
-                    ? (text) => splitStreamingBlocks(text, false, true).some((block) => block.type === 'quiz')
-                    : undefined,
+                getQuizCards: wantQuiz ? (text) => {
+                    const cards = new Map<string, string>();
+                    for (const block of splitStreamingBlocks(text, false, true)) {
+                        if (block.type !== 'quiz') continue;
+                        const key = block.question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+                        if (cards.has(key)) continue;
+                        cards.set(key, [
+                            ':::quiz',
+                            `Q: ${block.question}`,
+                            ...block.options.map((option) => `${option.label}) ${option.text}`),
+                            `Answer: ${block.answer}`,
+                            `Explanation: ${block.explanation}`,
+                            ':::',
+                        ].join('\n'));
+                    }
+                    return [...cards.values()];
+                } : undefined,
                 onUpdate: (update) => {
                     if (update.phase === 'thinking' && thoughtStart === null) {
                         thoughtStart = Date.now();
