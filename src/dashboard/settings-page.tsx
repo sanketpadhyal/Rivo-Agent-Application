@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import BottomSheet from '../components/bottom-sheet';
 import { PAGE_SLIDE_DURATION, PAGE_SLIDE_EASING, useReduceMotion } from '../navigation/page-transition';
 import { syncRivoNotifications } from '../notifications/rivo-notifications';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
@@ -228,6 +229,7 @@ export default function SettingsPage({
     const [route, setRoute] = useState<SettingsRoute>('main');
     const [subRoute, setSubRoute] = useState<SettingsRoute | null>(null);
     const [clearedHint, setClearedHint] = useState('');
+    const [confirmAction, setConfirmAction] = useState<'media' | 'chats' | null>(null);
 
     const slideAnim = useRef(new Animated.Value(0)).current;
     const subProgress = useRef(new Animated.Value(0)).current;
@@ -240,6 +242,7 @@ export default function SettingsPage({
         setRoute('main');
         setSubRoute(null);
         setClearedHint('');
+        setConfirmAction(null);
         subProgress.setValue(0);
         setMounted(true);
     }, [visible, subProgress]);
@@ -943,18 +946,12 @@ export default function SettingsPage({
                             <View style={[styles.card, { backgroundColor: cardBg }]}>
                                 {renderRow(
                                     'Clear recent media cache',
-                                    () => {
-                                        onClearMediaCache();
-                                        setClearedHint('Recent media cache cleared.');
-                                    },
+                                    () => setConfirmAction('media'),
                                 )}
                                 <View style={[styles.divider, { backgroundColor: divider }]} />
                                 {renderRow(
                                     'Clear all chats',
-                                    () => {
-                                        onClearChats();
-                                        setClearedHint('All saved chats cleared.');
-                                    },
+                                    () => setConfirmAction('chats'),
                                     undefined,
                                     <View />,
                                     true,
@@ -1031,6 +1028,62 @@ export default function SettingsPage({
                 ) : null}
             </View>
         </Animated.View>
+        <BottomSheet
+            visible={confirmAction !== null}
+            onClose={() => setConfirmAction(null)}
+            header={
+                <Text style={[styles.confirmTitle, { color: textPrimary }]}>
+                    {confirmAction === 'chats' ? 'Clear all chats?' : 'Clear recent media cache?'}
+                </Text>
+            }
+            footer={
+                <View style={styles.confirmActions}>
+                    <Pressable
+                        onPress={() => setConfirmAction(null)}
+                        android_ripple={{
+                            color: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)',
+                        }}
+                        style={[
+                            styles.confirmBtn,
+                            {
+                                backgroundColor: isDark
+                                    ? 'rgba(255,255,255,0.09)'
+                                    : 'rgba(15,23,42,0.07)',
+                            },
+                        ]}
+                    >
+                        <Text style={[styles.confirmBtnText, { color: textPrimary }]}>
+                            Cancel
+                        </Text>
+                    </Pressable>
+                    <Pressable
+                        onPress={() => {
+                            const action = confirmAction;
+                            setConfirmAction(null);
+                            if (action === 'chats') {
+                                onClearChats();
+                                setClearedHint('All saved chats cleared.');
+                            } else if (action === 'media') {
+                                onClearMediaCache();
+                                setClearedHint('Recent media cache cleared.');
+                            }
+                        }}
+                        android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
+                        style={[styles.confirmBtn, { backgroundColor: danger }]}
+                    >
+                        <Text style={[styles.confirmBtnText, { color: '#FFFFFF' }]}>
+                            {confirmAction === 'chats' ? 'Clear all' : 'Clear cache'}
+                        </Text>
+                    </Pressable>
+                </View>
+            }
+        >
+            <Text style={[styles.confirmBody, { color: muted }]}>
+                {confirmAction === 'chats'
+                    ? 'Are you sure you want to permanently delete all saved conversations? This action cannot be undone.'
+                    : 'Are you sure you want to clear cached recent media? Generated images saved to your Gallery will remain safe.'}
+            </Text>
+        </BottomSheet>
         </Modal>
     );
 }
@@ -1270,5 +1323,30 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         marginTop: 12,
         marginLeft: 8,
+    },
+    confirmTitle: {
+        fontSize: 19,
+        fontWeight: '600',
+    },
+    confirmBody: {
+        fontSize: 15,
+        lineHeight: 22,
+        paddingBottom: 6,
+    },
+    confirmActions: {
+        flexDirection: 'row',
+        gap: 10,
+    },
+    confirmBtn: {
+        flex: 1,
+        borderRadius: 999,
+        paddingVertical: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    confirmBtnText: {
+        fontSize: 15.5,
+        fontWeight: '600',
     },
 });
