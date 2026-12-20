@@ -361,7 +361,7 @@ function findRepetitionLoopStart(text: string): number {
   }
 
   const conclusionMatch = text.match(
-    /(?:^|\n)(?:#{1,4}\s*)?(?:\*\*)?(?:Final Answer|In summary|To summarize)\b[:\s*]*[^\n]{8,}[.!?:)"'\]*]/im,
+    /(?:^|\n)(?:#{1,4}\s*|\d+\.\s+)?(?:\*\*)?(?:Final Answer|In summary|To summarize)\b[:\s*]*[^\n]{8,}[.!?:)"'\]*]/im,
   );
   if (conclusionMatch && conclusionMatch.index !== undefined) {
     const afterConclusionStart = conclusionMatch.index + conclusionMatch[0].length;
@@ -924,6 +924,7 @@ export async function generateLocalReply(params: {
         {
           ...baseParams,
           jinja: true,
+          reasoning_format: 'auto',
           enable_thinking: allowThinking && thinkingBudget > 0,
           thinking_budget_tokens: thinkingBudget,
           chat_template_kwargs: {
@@ -952,7 +953,8 @@ export async function generateLocalReply(params: {
     }
 
     const finalReasoning = stripControlTokens(result.reasoning_content?.trim() || passThinking);
-    const finalRawContent = result.content || result.text || passContent || rawStream;
+    const finalRawContent = result.content || passContent ||
+      (result.reasoning_content ? '' : result.text || rawStream);
     const parsedFinal = splitReasoningTags(finalRawContent);
     const finalPassContent = parsedFinal.content;
 
@@ -1094,6 +1096,7 @@ export async function generateLocalReply(params: {
       const recoveryRes = await ctx.completion({
         messages: recoveryMessages,
         jinja: true,
+        reasoning_format: 'auto',
         n_predict: Math.min(cfg.nPredict, remainingGenerationTokens(recoveryMessages, cfg.nCtx)),
         enable_thinking: false,
         thinking_budget_tokens: 0,
@@ -1133,6 +1136,7 @@ export async function generateLocalReply(params: {
       const englishRetry = await ctx.completion({
         messages: retryMessages,
         jinja: true,
+        reasoning_format: 'auto',
         n_predict: Math.min(cfg.nPredict, remainingGenerationTokens(retryMessages, cfg.nCtx)),
         enable_thinking: false,
         thinking_budget_tokens: 0,
