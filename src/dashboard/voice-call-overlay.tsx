@@ -215,6 +215,29 @@ export default function VoiceCallOverlay({
     }, [callVisible]);
 
     useEffect(() => {
+        if (!callVisible) {
+            setKeyboardHeight(0);
+            return undefined;
+        }
+        const showSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+            (e) => {
+                setKeyboardHeight(e.endCoordinates?.height ?? 0);
+            },
+        );
+        const hideSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+            () => {
+                setKeyboardHeight(0);
+            },
+        );
+        return () => {
+            showSub.remove();
+            hideSub.remove();
+        };
+    }, [callVisible]);
+
+    useEffect(() => {
         if (!callVisible) return undefined;
         const sub = BackHandler.addEventListener('hardwareBackPress', () => {
             if (keyboardMode) {

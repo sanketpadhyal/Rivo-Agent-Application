@@ -4003,6 +4003,7 @@ export default function ChatPage({
                     startListening: () => Promise<boolean>;
                     stopListening: () => Promise<boolean>;
                     cancelListening: () => Promise<boolean>;
+                    setCallSilentMode?: (enabled: boolean) => void;
                 } | undefined)
                 : undefined,
         [],
@@ -5925,6 +5926,7 @@ export default function ChatPage({
         setVoiceCallMuted(false);
         setVoiceCallPhase('listening');
         rivoVoiceInput?.cancelListening().catch(() => { });
+        rivoVoiceInput?.setCallSilentMode?.(false);
         stopReplySpeech();
         stopLocalGeneration();
         rivoVoiceCallNative?.stopCall().catch(() => { });
@@ -5937,6 +5939,7 @@ export default function ChatPage({
         const turnSerial = voiceCallTurnSerialRef.current + 1;
         voiceCallTurnSerialRef.current = turnSerial;
         rivoVoiceInput?.cancelListening().catch(() => { });
+        rivoVoiceInput?.setCallSilentMode?.(false);
         stopReplySpeech();
 
         const userMsgId = `${Date.now()}_vc_u`;
@@ -6037,9 +6040,10 @@ export default function ChatPage({
             })),
         );
         setVoiceCallVisible(true);
+        rivoVoiceInput?.setCallSilentMode?.(true);
         rivoVoiceCallNative?.startCall().catch(() => { });
         startCallRecognition();
-    }, [cancelVoiceListening, startCallRecognition, stopReplySpeech]);
+    }, [cancelVoiceListening, rivoVoiceInput, startCallRecognition, stopReplySpeech]);
 
     const handleVoiceCallPress = useCallback(async () => {
         triggerHaptic('tap');
