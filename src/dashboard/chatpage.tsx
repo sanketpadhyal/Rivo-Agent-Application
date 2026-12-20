@@ -7495,7 +7495,7 @@ export default function ChatPage({
                                     accessibilityLabel={`Mode ${mode}`}
                                     isDark={isDark}
                                     radius={19}
-                                    horizontalPadding={14}
+                                    horizontalPadding={15}
                                     style={[
                                         styles.modePill,
                                         {
@@ -7508,39 +7508,14 @@ export default function ChatPage({
                                         },
                                     ]}
                                 >
-                                    <View style={styles.modePillInner}>
-                                        <Text
-                                            style={[
-                                                styles.modePillText,
-                                                { color: modeMenuOpen ? accentBlue : textPrimary },
-                                            ]}
-                                        >
-                                            {mode}
-                                        </Text>
-                                        <Animated.View
-                                            style={{
-                                                transform: [
-                                                    {
-                                                        rotate: modeMenuAnim.interpolate({
-                                                            inputRange: [0, 1],
-                                                            outputRange: ['0deg', '180deg'],
-                                                        }),
-                                                    },
-                                                ],
-                                            }}
-                                        >
-                                            <Svg width={12} height={12} viewBox="0 0 24 24" accessible={false}>
-                                                <Path
-                                                    d="M6 15l6-6 6 6"
-                                                    fill="none"
-                                                    stroke={modeMenuOpen ? accentBlue : mutedColor}
-                                                    strokeWidth={2.2}
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                />
-                                            </Svg>
-                                        </Animated.View>
-                                    </View>
+                                    <Text
+                                        style={[
+                                            styles.modePillText,
+                                            { color: modeMenuOpen ? accentBlue : textPrimary },
+                                        ]}
+                                    >
+                                        {mode}
+                                    </Text>
                                 </TactilePillButton>
 
                                 <TactilePillButton
@@ -10951,11 +10926,6 @@ const styles = StyleSheet.create({
     modePill: {
         height: 38,
         borderWidth: 1,
-    },
-    modePillInner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
     },
     modePillText: {
         fontSize: 14.5,
