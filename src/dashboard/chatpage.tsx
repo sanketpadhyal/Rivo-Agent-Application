@@ -8067,11 +8067,13 @@ const styles = StyleSheet.create({
         lineHeight: 18,
     },
     assistantBody: {
-        gap: 8,
+        gap: 11,
     },
     assistantText: {
-        fontSize: 16.5,
-        lineHeight: 25,
+        fontSize: 16,
+        lineHeight: 24.5,
+        fontWeight: '400',
+        letterSpacing: -0.1,
     },
     codeBlockWrap: {
         borderRadius: 12,
@@ -8148,12 +8150,13 @@ const styles = StyleSheet.create({
         gap: 3,
     },
     mdSpacer: {
-        height: 5,
+        height: 8,
     },
     mdHeading: {
-        fontWeight: '600',
+        fontWeight: '700',
+        letterSpacing: -0.2,
         lineHeight: 24,
-        marginTop: 4,
+        marginTop: 6,
     },
     mdListRow: {
         flexDirection: 'row',

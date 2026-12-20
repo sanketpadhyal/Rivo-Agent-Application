@@ -189,11 +189,11 @@ function buildSystemPrompt(
     parts.push('Reply warmly in one short friendly sentence with an emoji.');
   } else if (mode === 'Instant') {
     parts.push(
-      'Answer directly and cleanly. Use Markdown tables for comparisons, bullet points for lists, > [!TIP] for key takeaways, and fenced code blocks with language tags for code.',
+      'Write in a natural, conversational style with short, airy paragraphs. Highlight key terms, names, and numbers in **bold**, and use bullet lists or fenced code blocks only when helpful.',
     );
   } else {
     parts.push(
-      'Answer thoroughly and clearly like ChatGPT. Use headings, bullet points, Markdown tables for comparisons, > [!TIP] or > [!IMPORTANT] callouts for key notes, checklists for revision steps, and fenced code blocks with language tags for code.',
+      'Write in a clean, natural Meta AI style with well-spaced paragraphs. Highlight key terms, names, and takeaways in **bold**, and use short headings, bullet lists, tables, or fenced code blocks cleanly when organizing multi-part answers.',
     );
   }
 
