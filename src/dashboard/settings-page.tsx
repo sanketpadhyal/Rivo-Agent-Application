@@ -893,23 +893,6 @@ export default function SettingsPage({
                     {subRoute === 'privacy' ? (
                         <>
                             <View style={[styles.card, { backgroundColor: cardBg }]}>
-                                <View style={styles.row}>
-                                    <View style={styles.flexCol}>
-                                        <Text style={[styles.rowLabel, { color: textPrimary }]}>
-                                            Incognito chat
-                                        </Text>
-                                        <Text style={[styles.rowSub, { color: muted }]}>
-                                            Do not save new conversations to history.
-                                        </Text>
-                                    </View>
-                                    <Switch
-                                        value={settings.incognitoChat}
-                                        onValueChange={(v) => updateSetting('incognitoChat', v)}
-                                        trackColor={{ false: '#64748B55', true: activeAccent.color }}
-                                        thumbColor="#FFFFFF"
-                                    />
-                                </View>
-                                <View style={[styles.divider, { backgroundColor: divider }]} />
                                 {renderRow(
                                     'Clear recent media cache',
                                     () => {
