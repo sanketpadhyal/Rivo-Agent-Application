@@ -4,14 +4,12 @@ import {
   Animated,
   Easing,
   InteractionManager,
-  Platform,
   StyleSheet,
   View,
 } from 'react-native';
 
-const TRANSITION_DURATION_MS = 220;
-const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
-const FAST_OUT_SLOW_IN = Easing.bezier(0.2, 0, 0, 1);
+export const PAGE_SLIDE_DURATION = 260;
+export const PAGE_SLIDE_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 
 interface PageTransitionProps<T> {
   items: readonly T[];
@@ -20,7 +18,7 @@ interface PageTransitionProps<T> {
   renderPage: (item: T, index: number) => React.ReactNode;
 }
 
-function useReduceMotion(): boolean {
+export function useReduceMotion(): boolean {
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
@@ -49,15 +47,18 @@ function useReduceMotion(): boolean {
 
 function TransitionPage({
   animateOnMount,
+  direction,
   reduceMotion,
   children,
 }: {
   animateOnMount: boolean;
+  direction: number;
   reduceMotion: boolean;
   children: React.ReactNode;
 }) {
   const [transitioning, setTransitioning] = useState(animateOnMount);
   const progress = useRef(new Animated.Value(0)).current;
+  const entryDirection = useRef(direction).current;
 
   useLayoutEffect(() => {
     if (!transitioning) return;
@@ -70,9 +71,10 @@ function TransitionPage({
 
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: TRANSITION_DURATION_MS,
-      easing: FAST_OUT_SLOW_IN,
-      useNativeDriver: !SUPPORTS_BLUR,
+      duration: PAGE_SLIDE_DURATION,
+      easing: PAGE_SLIDE_EASING,
+      useNativeDriver: true,
+      isInteraction: false,
     });
     animation.start(({ finished }) => {
       if (finished) setTransitioning(false);
@@ -80,13 +82,9 @@ function TransitionPage({
     return () => animation.stop();
   }, [progress, reduceMotion, transitioning]);
 
-  const opacity = progress.interpolate({
+  const translateX = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.72, 1],
-  });
-  const blur = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [8, 0],
+    outputRange: [entryDirection * 28, 0],
   });
 
   return (
@@ -94,7 +92,7 @@ function TransitionPage({
       style={[
         styles.page,
         transitioning &&
-          !reduceMotion && { opacity, filter: SUPPORTS_BLUR ? [{ blur }] : undefined },
+          !reduceMotion && { transform: [{ translateX }] },
       ]}
     >
       {children}
@@ -109,17 +107,20 @@ export default function PageTransition<T>({
   renderPage,
 }: PageTransitionProps<T>) {
   const reduceMotion = useReduceMotion();
-  const initialPage = useRef(true);
+  const previousIndex = useRef(activeIndex);
+  const direction = activeIndex < previousIndex.current ? -1 : 1;
+  const animateOnMount = activeIndex !== previousIndex.current;
 
   useLayoutEffect(() => {
-    initialPage.current = false;
-  }, []);
+    previousIndex.current = activeIndex;
+  }, [activeIndex]);
 
   return (
     <View style={[styles.root, { backgroundColor }]}>
       <TransitionPage
         key={activeIndex}
-        animateOnMount={!initialPage.current}
+        animateOnMount={animateOnMount}
+        direction={direction}
         reduceMotion={reduceMotion}
       >
         {renderPage(items[activeIndex], activeIndex)}

@@ -1,10 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     Animated,
     BackHandler,
-    Dimensions,
-    Easing,
     Image,
     Keyboard,
     Modal,
@@ -15,9 +13,11 @@ import {
     Text,
     View,
     useColorScheme,
+    useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { PAGE_SLIDE_DURATION, PAGE_SLIDE_EASING, useReduceMotion } from '../navigation/page-transition';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
 
 export const APP_SETTINGS_KEY = '@rivo_app_settings_v1';
@@ -112,56 +112,65 @@ export default function SettingsPage({
                 ? false
                 : systemIsDark;
     const insets = useSafeAreaInsets();
-    const { height: screenH } = Dimensions.get('window');
+    const { width: screenWidth } = useWindowDimensions();
+    const reduceMotion = useReduceMotion();
 
     const [mounted, setMounted] = useState(visible);
+    const [modalReady, setModalReady] = useState(false);
     const [route, setRoute] = useState<SettingsRoute>('main');
     const [clearedHint, setClearedHint] = useState('');
 
     const slideAnim = useRef(new Animated.Value(0)).current;
     const subAnim = useRef(new Animated.Value(1)).current;
 
-    useEffect(() => {
-        if (visible) {
-            Keyboard.dismiss();
-            const t = setTimeout(() => Keyboard.dismiss(), 120);
-            setRoute('main');
-            setClearedHint('');
-            setMounted(true);
-            slideAnim.setValue(0);
-            Animated.timing(slideAnim, {
-                toValue: 1,
-                duration: 280,
-                easing: Easing.out(Easing.cubic),
-                useNativeDriver: true,
-            }).start();
-            return () => clearTimeout(t);
-        } else if (mounted) {
-            Animated.timing(slideAnim, {
-                toValue: 0,
-                duration: 210,
-                easing: Easing.in(Easing.cubic),
-                useNativeDriver: true,
-            }).start(({ finished }) => {
-                if (finished) setMounted(false);
-            });
-        }
-        return undefined;
-    }, [visible, mounted, slideAnim]);
+    useLayoutEffect(() => {
+        if (!visible) return;
+        Keyboard.dismiss();
+        setRoute('main');
+        setClearedHint('');
+        subAnim.setValue(1);
+        setMounted(true);
+    }, [visible, subAnim]);
 
-    const goToRoute = useCallback(
-        (nextRoute: SettingsRoute) => {
-            setRoute(nextRoute);
-            subAnim.setValue(0);
-            Animated.timing(subAnim, {
-                toValue: 1,
-                duration: 210,
-                easing: Easing.out(Easing.cubic),
-                useNativeDriver: true,
-            }).start();
-        },
-        [subAnim],
-    );
+    useEffect(() => {
+        if (!mounted || !modalReady) return;
+        const animation = Animated.timing(slideAnim, {
+            toValue: visible ? 1 : 0,
+            duration: reduceMotion ? 0 : PAGE_SLIDE_DURATION,
+            easing: PAGE_SLIDE_EASING,
+            useNativeDriver: true,
+            isInteraction: false,
+        });
+        animation.start(({ finished }) => {
+            if (finished && !visible) {
+                setModalReady(false);
+                setMounted(false);
+            }
+        });
+        return () => animation.stop();
+    }, [visible, mounted, modalReady, reduceMotion, slideAnim]);
+
+    const goToRoute = useCallback((nextRoute: SettingsRoute) => {
+        if (nextRoute === route) return;
+        subAnim.setValue(reduceMotion ? 1 : 0);
+        setRoute(nextRoute);
+    }, [route, reduceMotion, subAnim]);
+
+    useLayoutEffect(() => {
+        if (!visible || reduceMotion) {
+            subAnim.setValue(1);
+            return;
+        }
+        const animation = Animated.timing(subAnim, {
+            toValue: 1,
+            duration: PAGE_SLIDE_DURATION,
+            easing: PAGE_SLIDE_EASING,
+            useNativeDriver: true,
+            isInteraction: false,
+        });
+        animation.start();
+        return () => animation.stop();
+    }, [route, visible, reduceMotion, subAnim]);
 
     useEffect(() => {
         if (!visible) return undefined;
@@ -194,9 +203,9 @@ export default function SettingsPage({
     const muted = isDark ? '#9A9EA6' : '#64748B';
     const danger = isDark ? '#F87171' : '#DC2626';
 
-    const translateY = slideAnim.interpolate({
+    const translateX = slideAnim.interpolate({
         inputRange: [0, 1],
-        outputRange: [screenH, 0],
+        outputRange: [screenWidth, 0],
     });
     const subTranslateX = subAnim.interpolate({
         inputRange: [0, 1],
@@ -285,6 +294,7 @@ export default function SettingsPage({
             transparent
             statusBarTranslucent
             animationType="none"
+            onShow={() => setModalReady(true)}
             onRequestClose={() => {
                 if (route !== 'main') {
                     goToRoute('main');
@@ -299,8 +309,7 @@ export default function SettingsPage({
                 styles.overlay,
                 {
                     backgroundColor: bg,
-                    opacity: slideAnim,
-                    transform: [{ translateY }],
+                    transform: [{ translateX: reduceMotion ? 0 : translateX }],
                     paddingTop: insets.top + 8,
                     paddingBottom: Math.max(16, insets.bottom),
                 },
@@ -351,7 +360,6 @@ export default function SettingsPage({
                 style={[
                     styles.bodyWrap,
                     {
-                        opacity: subAnim,
                         transform: [{ translateX: subTranslateX }],
                     },
                 ]}
