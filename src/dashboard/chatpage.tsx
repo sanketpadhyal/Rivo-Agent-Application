@@ -2897,18 +2897,8 @@ function deriveChatTitle(msgs: ChatMessage[]): string {
         if (/^(hi+|h+e+y+|h+y+|hello+|yo+|sup+|good\s*(morning|afternoon|evening|night))[!.,?\s]*$/i.test(trimmedUser)) {
             return 'Quick Greeting';
         }
-        if (/^(what('?s| is) (this|that)|explain( this| that)?|describe( this| that)?|tell me about this|analyze this)[!.,?\s]*$/i.test(trimmedUser)) {
-            return 'Visual Analysis';
-        }
-        const words = cleanText(trimmedUser)
-            .split(' ')
-            .filter((w) => w.length > 1)
-            .slice(0, 3);
-        if (words.length > 0) {
-            return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-        }
     }
-    return 'New conversation';
+    return 'New chat';
 }
 
 function TactilePillButton({

@@ -1180,7 +1180,7 @@ export async function generateChatTitle(
 
   const snippet = history
     .slice(-4)
-    .map((m) => `${m.role === 'user' ? 'User' : 'AI'}: ${m.text.slice(0, 220)}`)
+    .map((m) => `${m.role === 'user' ? 'User' : 'AI'}: ${m.text.slice(0, 260)}`)
     .join('\n');
 
   try {
@@ -1189,7 +1189,7 @@ export async function generateChatTitle(
         {
           role: 'system',
           content:
-            'Write a crisp, descriptive 2 to 5 word title summarizing what this conversation is about based on both the prompt and AI reply (for example: "Wooden Tabletop Overview", "Water Bottle Identification", "Crying Boy Portrait", "TCP vs UDP Guide"). Never copy generic phrases like "What is this" or "Explain this". Reply with ONLY the title.',
+            'Write a clear, descriptive 3 to 6 word title describing what the user asked and what this chat is about (for example: "pH Calculation of H2SO4 Solution", "Water Bottle Image Analysis", "TCP vs UDP Comparison"). Always write in English. Never copy only the first words like "Calculate the pH". Reply with ONLY the title.',
         },
         {
           role: 'user',
@@ -1197,7 +1197,7 @@ export async function generateChatTitle(
         },
       ],
       jinja: true,
-      n_predict: 14,
+      n_predict: 48,
       temperature: 0.25,
       top_p: 0.9,
       chat_template_kwargs: {
@@ -1205,13 +1205,17 @@ export async function generateChatTitle(
       },
       stop: ['\n', '.', '</s>', '<|im_end|>', '<|eot_id|>', '<end_of_turn>'],
     });
-    const raw = splitReasoningTags(res.content || res.text || '').content;
+    const rawOut = res.content || res.text || '';
+    const parsedOut = splitReasoningTags(rawOut).content.trim();
+    const fallbackOut = rawOut.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '').trim();
+    const raw = parsedOut || fallbackOut;
     const cleaned = raw
+      .replace(/^title\s*:\s*/i, '')
       .replace(/["'`#*.:!?]/g, '')
       .replace(/\s+/g, ' ')
       .trim()
       .split(' ')
-      .slice(0, 5)
+      .slice(0, 6)
       .join(' ');
     if (
       !cleaned ||
