@@ -5358,10 +5358,19 @@ export default function ChatPage({
                             />
                         </Animated.View>
                         <Animated.View
-                            pointerEvents={input.trim().length > 0 ? 'none' : 'auto'}
+                            pointerEvents={keyboardOverlap > 0 || input.trim().length > 0 ? 'none' : 'auto'}
                             style={[
                                 styles.emptySuggestionsWrap,
-                                { opacity: logoOpacity },
+                                {
+                                    opacity: Animated.multiply(
+                                        logoOpacity,
+                                        keyboardShiftAnim.interpolate({
+                                            inputRange: [0, 40],
+                                            outputRange: [1, 0],
+                                            extrapolate: 'clamp',
+                                        }),
+                                    ),
+                                },
                             ]}
                         >
                             {(
