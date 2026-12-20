@@ -490,7 +490,11 @@ export default function VoiceCallOverlay({
 
                         <View style={styles.centerStage}>
                             <Image
-                                source={RIVO_THINKING_GIF}
+                                source={
+                                    !muted && (phase === 'thinking' || phase === 'speaking')
+                                        ? RIVO_THINKING_GIF
+                                        : RIVO_LOGO
+                                }
                                 style={[
                                     styles.centerLogoGif,
                                     muted ? { opacity: 0.45 } : null,
