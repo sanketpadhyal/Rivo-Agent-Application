@@ -3541,6 +3541,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
 type ChatMode = 'Instant' | 'Thinking';
 
 interface SelectableChatModel {
+    summary?: string;
     id: string;
     name: string;
     params?: string;
@@ -3552,7 +3553,7 @@ const CHAT_ACTIVE_KEY = 'rivo_selected_chat_model';
 const CHAT_CUSTOM_KEY = '@rivo_imported_chat_models_v1';
 const SAVED_CHATS_KEY = '@rivo_saved_chats_v1';
 const HF_LOGO = require('../assets/hugging-face.png');
-const DROPDOWN_ROW_HEIGHT = 48;
+const DROPDOWN_ROW_HEIGHT = 68;
 
 interface SavedChatSession {
     id: string;
@@ -3935,6 +3936,7 @@ export default function ChatPage({
                     name: known?.name || custom?.name || id,
                     params: known?.params || custom?.params,
                     logo: known?.logo || HF_LOGO,
+                    summary: known?.summary,
                 };
             });
             setChatModels(list);
@@ -7775,15 +7777,14 @@ export default function ChatPage({
                                                 resizeMode="contain"
                                             />
                                         </View>
-                                        <Text
-                                            numberOfLines={1}
-                                            style={[
-                                                styles.modelOptionText,
-                                                { color: textPrimary },
-                                            ]}
-                                        >
-                                            {m.name}
-                                        </Text>
+                                        <View style={styles.modelOptionCopy}>
+                                            <Text numberOfLines={1} style={[styles.modelOptionText, { color: textPrimary }]}>
+                                                {m.name}
+                                            </Text>
+                                            <Text numberOfLines={2} style={[styles.modelOptionSummary, { color: mutedColor }]}>
+                                                {m.summary || 'Custom model for local chat'}
+                                            </Text>
+                                        </View>
                                         {selected ? (
                                             <Svg
                                                 width={16}
@@ -9311,10 +9312,18 @@ const styles = StyleSheet.create({
         height: 20,
         borderRadius: 5,
     },
+    modelOptionCopy: {
+        flex: 1,
+        minWidth: 0,
+        gap: 2,
+    },
+    modelOptionSummary: {
+        fontSize: 11,
+        lineHeight: 14,
+    },
     modelOptionText: {
         fontSize: 15,
         fontWeight: '400',
-        flex: 1,
     },
     modelOptionParams: {
         fontSize: 12.5,
