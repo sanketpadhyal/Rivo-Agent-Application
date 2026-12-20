@@ -7383,7 +7383,7 @@ export default function ChatPage({
                         style={[
                             styles.composerCard,
                             voiceListening ? styles.composerCardListening : null,
-                            { backgroundColor: composerBg, overflow: 'hidden' },
+                            { backgroundColor: composerBg },
                             !isDark && styles.composerShadow,
                         ]}
                     >
@@ -11191,6 +11191,7 @@ const styles = StyleSheet.create({
         paddingTop: 0,
         paddingBottom: 0,
         justifyContent: 'center',
+        overflow: 'hidden',
     },
     voiceBarOverlay: {
         position: 'absolute',
