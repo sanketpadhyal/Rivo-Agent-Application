@@ -2460,6 +2460,63 @@ const ImageGenCard = React.memo(function ImageGenCard({
     return null;
 });
 
+function useSmoothedStreamText(targetText: string, isStreaming?: boolean): string {
+    const [visibleLen, setVisibleLen] = useState(targetText.length);
+    const targetRef = useRef(targetText);
+    const visibleRef = useRef(targetText.length);
+    targetRef.current = targetText;
+
+    useEffect(() => {
+        if (!isStreaming) {
+            visibleRef.current = targetText.length;
+            setVisibleLen(targetText.length);
+            return;
+        }
+        if (targetText.length < visibleRef.current) {
+            visibleRef.current = targetText.length;
+            setVisibleLen(targetText.length);
+        }
+    }, [isStreaming, targetText]);
+
+    useEffect(() => {
+        if (!isStreaming) return;
+        let rafId: number | null = null;
+        let lastTick = 0;
+        const tick = (now: number) => {
+            const full = targetRef.current;
+            const cur = visibleRef.current;
+            if (cur < full.length) {
+                if (now - lastTick >= 24) {
+                    lastTick = now;
+                    const backlog = full.length - cur;
+                    const step = backlog > 140
+                        ? Math.ceil(backlog / 6)
+                        : backlog > 40
+                            ? Math.ceil(backlog / 9)
+                            : 3;
+                    const nextLen = Math.min(full.length, cur + step);
+                    visibleRef.current = nextLen;
+                    setVisibleLen(nextLen);
+                }
+                rafId = requestAnimationFrame(tick);
+            } else {
+                rafId = null;
+            }
+        };
+        if (visibleRef.current < targetText.length) {
+            rafId = requestAnimationFrame(tick);
+        }
+        return () => {
+            if (rafId !== null) cancelAnimationFrame(rafId);
+        };
+    }, [isStreaming, targetText.length]);
+
+    if (!isStreaming || visibleLen >= targetText.length) {
+        return targetText;
+    }
+    return targetText.slice(0, visibleLen);
+}
+
 const AssistantMessageView = React.memo(function AssistantMessageView({
     msg,
     isDark,
@@ -2485,6 +2542,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     const showShimmer = Boolean(
         msg.streaming && !isActivelyThinking && (!msg.text || msg.phase === 'loading' || msg.phase === 'processing' || msg.phase === 'thinking'),
     );
+    const smoothedText = useSmoothedStreamText(msg.text, msg.streaming);
     const thinkPulse = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
@@ -2707,9 +2765,9 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                 />
             ) : null}
 
-            {msg.text ? (
+            {smoothedText ? (
                 <View style={styles.assistantBody}>
-                    {renderFormattedText(msg.text, textPrimary, isDark)}
+                    {renderFormattedText(smoothedText, textPrimary, isDark)}
                 </View>
             ) : null}
 
@@ -3591,24 +3649,26 @@ export default function ChatPage({
             updater: (prev: ChatMessage[]) => ChatMessage[],
             persist = false,
         ) => {
-            setSavedChats((prev) => {
-                const idx = prev.findIndex((c) => c.id === targetChatId);
-                if (idx === -1) return prev;
-                const target = prev[idx];
-                const updatedMessages = updater(target.messages);
-                const next = [...prev];
-                next[idx] = {
-                    ...target,
-                    updatedAt: Date.now(),
-                    messages: updatedMessages,
-                };
-                if (persist) {
-                    AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
-                }
-                return next;
-            });
             if (activeChatIdRef.current === targetChatId) {
                 setMessages(updater);
+            }
+            if (persist || activeChatIdRef.current !== targetChatId) {
+                setSavedChats((prev) => {
+                    const idx = prev.findIndex((c) => c.id === targetChatId);
+                    if (idx === -1) return prev;
+                    const target = prev[idx];
+                    const updatedMessages = updater(target.messages);
+                    const next = [...prev];
+                    next[idx] = {
+                        ...target,
+                        updatedAt: Date.now(),
+                        messages: updatedMessages,
+                    };
+                    if (persist) {
+                        AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+                    }
+                    return next;
+                });
             }
         };
 

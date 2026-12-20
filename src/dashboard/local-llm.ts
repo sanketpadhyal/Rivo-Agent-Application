@@ -568,6 +568,21 @@ export async function generateLocalReply(params: {
   let lastEmitAt = 0;
   let lastPhase: GenerationPhase = 'processing';
   const maxContinuations = 12;
+  let emitTimer: ReturnType<typeof setTimeout> | null = null;
+  let queuedUpdate: StreamUpdate | null = null;
+
+  const flushEmit = () => {
+    if (emitTimer) {
+      clearTimeout(emitTimer);
+      emitTimer = null;
+    }
+    if (!queuedUpdate) return;
+    const next = queuedUpdate;
+    queuedUpdate = null;
+    lastPhase = next.phase;
+    lastEmitAt = Date.now();
+    onUpdate(next);
+  };
 
   const emitStream = (
     phase: GenerationPhase,
@@ -576,18 +591,15 @@ export async function generateLocalReply(params: {
     thinking: string,
     force = false,
   ) => {
-    const now = Date.now();
-    if (!force && phase === lastPhase && now - lastEmitAt < 42) {
+    queuedUpdate = { phase, statusText, content, thinking };
+    const elapsed = Date.now() - lastEmitAt;
+    if (force || phase !== lastPhase || elapsed >= 55) {
+      flushEmit();
       return;
     }
-    lastPhase = phase;
-    lastEmitAt = now;
-    onUpdate({
-      phase,
-      statusText,
-      content,
-      thinking,
-    });
+    if (!emitTimer) {
+      emitTimer = setTimeout(flushEmit, Math.max(16, 55 - elapsed));
+    }
   };
 
   const runCompletionPass = async (
@@ -842,6 +854,11 @@ export async function generateLocalReply(params: {
       pass += 1;
     }
   } finally {
+    if (emitTimer) {
+      clearTimeout(emitTimer);
+      emitTimer = null;
+    }
+    queuedUpdate = null;
     activeCtx = null;
   }
 
