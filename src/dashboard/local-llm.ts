@@ -156,6 +156,7 @@ function buildSystemPrompt(
   const activeModel = modelName?.trim() || 'local on-device model';
 
   const parts: string[] = [
+    'Always respond in English unless the user explicitly writes in another language.',
     'You are Rivo Agent, an offline on-device AI assistant developed by Sanket Padhyal (GitHub: @sanketpadhyal).',
     `You are currently running the local model "${activeModel}" privately on the user's device.`,
     `Never claim to be created by Meta, Meta AI, OpenAI, Google, Alibaba, DeepSeek, or BERT. If asked who you are, who made/developed you, or what model you are using, answer clearly: you are Rivo Agent, developed by Sanket Padhyal (@sanketpadhyal), currently running ${activeModel}.`,
@@ -834,8 +835,45 @@ export async function generateLocalReply(params: {
     activeCtx = null;
   }
 
+  let finalContent = sanitizeRepeatedOutput(accumulatedContent).trim();
+  if (!/[\u4e00-\u9fff]/.test(lastUserTurn) && /[\u4e00-\u9fff]/.test(finalContent) && !stopRequested) {
+    try {
+      activeCtx = ctx;
+      const englishRetry = await ctx.completion({
+        messages: [
+          {
+            role: 'system',
+            content: `${systemPrompt} CRITICAL: Reply ONLY in English. Do not use any Chinese characters.`,
+          },
+          {
+            role: 'user',
+            content: lastUserTurn,
+          },
+        ],
+        jinja: true,
+        n_predict: Math.min(256, cfg.nPredict),
+        temperature: 0.35,
+        top_p: 0.9,
+        chat_template_kwargs: {
+          enable_thinking: false,
+        },
+        stop: STOP_TOKENS,
+      });
+      const retried = splitReasoningTags(
+        stripControlTokens(englishRetry.content || englishRetry.text || ''),
+      ).content.trim();
+      if (retried && !/[\u4e00-\u9fff]/.test(retried)) {
+        finalContent = retried;
+        emitStream('generating', '', finalContent, accumulatedThinking);
+      }
+    } catch {
+    } finally {
+      activeCtx = null;
+    }
+  }
+
   return {
-    content: sanitizeRepeatedOutput(accumulatedContent).trim(),
+    content: finalContent,
     thinking: accumulatedThinking.trim(),
   };
 }
