@@ -5368,13 +5368,17 @@ export default function ChatPage({
                                 profile?.interests?.length
                                     ? [
                                           `Quiz me with 4 MCQs on ${profile.interests[0]}`,
-                                          `Generate a realistic image inspired by ${profile.interests[1] || profile.interests[0]}`,
-                                          'Explain mitosis vs meiosis with real-world examples',
+                                          `Generate an HD photo of ${profile.interests[1] || profile.interests[0]}`,
+                                          'Explain mitosis vs meiosis with examples',
+                                          'Write a clean TypeScript debounce helper',
+                                          'Compare REST API vs GraphQL simply',
                                       ]
                                     : [
-                                          'Generate a realistic photo of a golden retriever at sunset',
-                                          'Quiz me with 4 MCQs on how black holes form',
-                                          'Explain mitosis vs meiosis with real-world examples',
+                                          'Generate a photo of a golden retriever',
+                                          'Quiz me with 4 MCQs on black holes',
+                                          'Explain mitosis vs meiosis with examples',
+                                          'Write a clean TypeScript debounce helper',
+                                          'Compare REST API vs GraphQL simply',
                                       ]
                             ).map((suggestion, sIdx, arr) => (
                                 <View key={`sug-${sIdx}`}>
@@ -8259,17 +8263,17 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingTop: 56,
+        paddingTop: 36,
     },
     emptySuggestionsWrap: {
         alignSelf: 'stretch',
-        marginBottom: 10,
+        marginBottom: 8,
     },
     emptySuggestionRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        paddingVertical: 13,
+        paddingVertical: 11,
         paddingHorizontal: 6,
     },
     emptySuggestionArrow: {
