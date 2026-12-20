@@ -157,11 +157,15 @@ function buildSystemPrompt(
 
   const parts: string[] = [
     'Always respond in English unless the user explicitly writes in another language.',
-    'You are Rivo Agent, an offline on-device AI assistant developed by Sanket Padhyal (GitHub: @sanketpadhyal).',
-    `You are currently running the local model "${activeModel}" privately on the user's device.`,
-    `Never claim to be created by Meta, Meta AI, OpenAI, Google, Alibaba, DeepSeek, or BERT. If asked who you are, who made/developed you, or what model you are using, answer clearly: you are Rivo Agent, developed by Sanket Padhyal (@sanketpadhyal), currently running ${activeModel}.`,
+    'You are Rivo Agent, an accurate, helpful offline AI assistant.',
     'Do not guess or hallucinate facts; be honest and concise if uncertain.',
   ];
+
+  if (isCreatorQuery(prompt)) {
+    parts.push(
+      `You are Rivo Agent, developed by Sanket Padhyal (GitHub: @sanketpadhyal), currently powered by the local model "${activeModel}" on the user's device. Never claim to be created by Meta AI, OpenAI, Google, or BERT.`,
+    );
+  }
 
   if (userName) {
     parts.push(`The user talking to you is ${userName}. Remember their name and address them naturally when appropriate.`);
@@ -836,6 +840,54 @@ export async function generateLocalReply(params: {
   }
 
   let finalContent = sanitizeRepeatedOutput(accumulatedContent).trim();
+  if (!finalContent && !stopRequested) {
+    try {
+      activeCtx = ctx;
+      emitStream('generating', 'Finalizing answer...', '', accumulatedThinking);
+      const thinkingContext = accumulatedThinking.trim().slice(-1400);
+      const recoveryMessages: RNLlamaOAICompatibleMessage[] = thinkingContext
+        ? [
+            {
+              role: 'system',
+              content: `${systemPrompt} Write ONLY the final answer cleanly without <think> tags.`,
+            },
+            {
+              role: 'user',
+              content: `${lastUserTurn}\n\nYour earlier reasoning:\n${thinkingContext}\n\nNow state the final answer clearly and concisely.`,
+            },
+          ]
+        : [
+            ...messages.slice(0, -1),
+            {
+              role: 'user',
+              content: `${lastUserTurn}\n\nAnswer directly without internal thinking tags.`,
+            },
+          ];
+      const recoveryRes = await ctx.completion({
+        messages: recoveryMessages,
+        jinja: true,
+        n_predict: Math.min(900, cfg.nPredict),
+        temperature: cfg.temperature,
+        top_p: cfg.topP,
+        chat_template_kwargs: {
+          enable_thinking: false,
+        },
+        stop: STOP_TOKENS,
+      });
+      const recoveredRaw = stripControlTokens(recoveryRes.content || recoveryRes.text || '');
+      const recovered = (
+        splitReasoningTags(recoveredRaw).content ||
+        recoveredRaw.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '')
+      ).trim();
+      if (recovered) {
+        finalContent = sanitizeRepeatedOutput(recovered).trim();
+        emitStream('generating', '', finalContent, accumulatedThinking);
+      }
+    } catch {
+    } finally {
+      activeCtx = null;
+    }
+  }
   if (!/[\u4e00-\u9fff]/.test(lastUserTurn) && /[\u4e00-\u9fff]/.test(finalContent) && !stopRequested) {
     try {
       activeCtx = ctx;
