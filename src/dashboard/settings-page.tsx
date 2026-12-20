@@ -111,6 +111,93 @@ interface SettingsPageProps {
 
 const SPEED_CHOICES = [0.75, 1, 1.25, 1.5];
 
+interface SegmentOption<T extends string | number> {
+    value: T;
+    label: string;
+}
+
+function SlidingSegmentControl<T extends string | number>({
+    options,
+    selectedValue,
+    onSelect,
+    accentColor,
+    isDark,
+    textPrimary,
+}: {
+    options: Array<SegmentOption<T>>;
+    selectedValue: T;
+    onSelect: (val: T) => void;
+    accentColor: string;
+    isDark: boolean;
+    textPrimary: string;
+}) {
+    const [trackWidth, setTrackWidth] = useState(0);
+    const activeIdx = Math.max(
+        0,
+        options.findIndex((o) => o.value === selectedValue),
+    );
+    const slideX = useRef(new Animated.Value(0)).current;
+    const innerWidth = Math.max(0, trackWidth - 6);
+    const itemWidth = options.length > 0 ? innerWidth / options.length : 0;
+
+    useEffect(() => {
+        if (itemWidth <= 0) return;
+        Animated.spring(slideX, {
+            toValue: activeIdx * itemWidth,
+            tension: 240,
+            friction: 24,
+            useNativeDriver: true,
+        }).start();
+    }, [activeIdx, itemWidth, slideX]);
+
+    return (
+        <View
+            onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+            style={[
+                styles.segmentTrack,
+                {
+                    backgroundColor: isDark
+                        ? 'rgba(255,255,255,0.08)'
+                        : 'rgba(15,23,42,0.06)',
+                },
+            ]}
+        >
+            {itemWidth > 0 ? (
+                <Animated.View
+                    pointerEvents="none"
+                    style={[
+                        styles.segmentThumb,
+                        {
+                            width: itemWidth,
+                            backgroundColor: accentColor,
+                            transform: [{ translateX: slideX }],
+                        },
+                    ]}
+                />
+            ) : null}
+            {options.map((opt) => {
+                const active = opt.value === selectedValue;
+                return (
+                    <Pressable
+                        key={String(opt.value)}
+                        onPress={() => onSelect(opt.value)}
+                        style={styles.segmentItem}
+                    >
+                        <Text
+                            style={[
+                                styles.speedChipText,
+                                { color: active ? '#FFFFFF' : textPrimary },
+                            ]}
+                        >
+                            {opt.label}
+                        </Text>
+                    </Pressable>
+                );
+            })}
+        </View>
+    );
+}
+
 export default function SettingsPage({
     visible,
     onClose,
@@ -645,34 +732,17 @@ export default function SettingsPage({
                                     </Text>
                                 </View>
                                 <View style={styles.speedRow}>
-                                    {SPEED_CHOICES.map((s) => {
-                                        const active = settings.voiceSpeed === s;
-                                        return (
-                                            <Pressable
-                                                key={s}
-                                                onPress={() => updateSetting('voiceSpeed', s)}
-                                                style={[
-                                                    styles.speedChip,
-                                                    {
-                                                        backgroundColor: active
-                                                            ? activeAccent.color
-                                                            : isDark
-                                                                ? 'rgba(255,255,255,0.08)'
-                                                                : 'rgba(15,23,42,0.06)',
-                                                    },
-                                                ]}
-                                            >
-                                                <Text
-                                                    style={[
-                                                        styles.speedChipText,
-                                                        { color: active ? '#FFFFFF' : textPrimary },
-                                                    ]}
-                                                >
-                                                    {`${s}x`}
-                                                </Text>
-                                            </Pressable>
-                                        );
-                                    })}
+                                    <SlidingSegmentControl
+                                        options={SPEED_CHOICES.map((s) => ({
+                                            value: s,
+                                            label: `${s}x`,
+                                        }))}
+                                        selectedValue={settings.voiceSpeed}
+                                        onSelect={(s) => updateSetting('voiceSpeed', s)}
+                                        accentColor={activeAccent.color}
+                                        isDark={isDark}
+                                        textPrimary={textPrimary}
+                                    />
                                 </View>
                             </View>
 
@@ -774,51 +844,29 @@ export default function SettingsPage({
                                     </Text>
                                 </View>
                                 <View style={styles.speedRow}>
-                                    {(
-                                        [
-                                            [120, '2h'],
-                                            [240, '4h'],
-                                            [480, '8h'],
-                                            [1440, 'Daily'],
-                                        ] as Array<[number, string]>
-                                    ).map(([mins, label]) => {
-                                        const active = (settings.notificationIntervalMin ?? 240) === mins;
-                                        return (
-                                            <Pressable
-                                                key={mins}
-                                                onPress={() => {
-                                                    updateSetting('notificationIntervalMin', mins);
-                                                    if (settings.notificationsEnabled) {
-                                                        syncRivoNotifications({
-                                                            enabled: true,
-                                                            profile,
-                                                            recentTopics,
-                                                            intervalMinutes: mins,
-                                                        }).catch(() => { });
-                                                    }
-                                                }}
-                                                style={[
-                                                    styles.speedChip,
-                                                    {
-                                                        backgroundColor: active
-                                                            ? activeAccent.color
-                                                            : isDark
-                                                                ? 'rgba(255,255,255,0.08)'
-                                                                : 'rgba(15,23,42,0.06)',
-                                                    },
-                                                ]}
-                                            >
-                                                <Text
-                                                    style={[
-                                                        styles.speedChipText,
-                                                        { color: active ? '#FFFFFF' : textPrimary },
-                                                    ]}
-                                                >
-                                                    {label}
-                                                </Text>
-                                            </Pressable>
-                                        );
-                                    })}
+                                    <SlidingSegmentControl
+                                        options={[
+                                            { value: 120, label: '2h' },
+                                            { value: 240, label: '4h' },
+                                            { value: 480, label: '8h' },
+                                            { value: 1440, label: 'Daily' },
+                                        ]}
+                                        selectedValue={settings.notificationIntervalMin ?? 240}
+                                        onSelect={(mins) => {
+                                            updateSetting('notificationIntervalMin', mins);
+                                            if (settings.notificationsEnabled) {
+                                                syncRivoNotifications({
+                                                    enabled: true,
+                                                    profile,
+                                                    recentTopics,
+                                                    intervalMinutes: mins,
+                                                }).catch(() => { });
+                                            }
+                                        }}
+                                        accentColor={activeAccent.color}
+                                        isDark={isDark}
+                                        textPrimary={textPrimary}
+                                    />
                                 </View>
                             </View>
                         </>
@@ -1184,17 +1232,30 @@ const styles = StyleSheet.create({
         paddingTop: 14,
     },
     speedRow: {
-        flexDirection: 'row',
-        gap: 8,
         paddingHorizontal: 16,
         paddingTop: 12,
         paddingBottom: 16,
     },
-    speedChip: {
-        flex: 1,
-        borderRadius: 999,
-        paddingVertical: 9,
+    segmentTrack: {
+        flexDirection: 'row',
         alignItems: 'center',
+        borderRadius: 999,
+        padding: 3,
+        position: 'relative',
+    },
+    segmentThumb: {
+        position: 'absolute',
+        top: 3,
+        bottom: 3,
+        left: 3,
+        borderRadius: 999,
+    },
+    segmentItem: {
+        flex: 1,
+        paddingVertical: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 1,
     },
     speedChipText: {
         fontSize: 13.5,
