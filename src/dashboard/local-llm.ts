@@ -380,9 +380,24 @@ function mergeContinuationText(base: string, chunk: string): string {
   const cleanChunk = stripControlTokens(chunk);
   if (!cleanChunk) return base;
   if (!base) return cleanChunk;
-  const trimmedChunk = cleanChunk.replace(/^\s+/, '');
-  if (trimmedChunk.length >= 40 && base.slice(-1400).includes(trimmedChunk.slice(0, 60))) {
-    return base;
+  let trimmedChunk = cleanChunk.replace(/^\s+/, '');
+  const recentBase = base.slice(-1400);
+  if (trimmedChunk.length >= 40) {
+    const probe = trimmedChunk.slice(0, 60);
+    const dupPos = recentBase.indexOf(probe);
+    if (dupPos !== -1) {
+      let overlapAdvance = probe.length;
+      while (
+        dupPos + overlapAdvance < recentBase.length &&
+        overlapAdvance < trimmedChunk.length &&
+        recentBase[dupPos + overlapAdvance] === trimmedChunk[overlapAdvance]
+      ) {
+        overlapAdvance += 1;
+      }
+      const afterOverlap = trimmedChunk.slice(overlapAdvance).replace(/^\s+/, '');
+      if (!afterOverlap) return base;
+      trimmedChunk = afterOverlap;
+    }
   }
   const baseTail = base.slice(-160);
   const maxOverlap = Math.min(120, baseTail.length, trimmedChunk.length);
