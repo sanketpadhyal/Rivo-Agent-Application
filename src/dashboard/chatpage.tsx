@@ -2475,57 +2475,100 @@ const ImageGenCard = React.memo(function ImageGenCard({
 });
 
 function useSmoothedStreamText(targetText: string, isStreaming?: boolean): string {
-    const [visibleLen, setVisibleLen] = useState(targetText.length);
+    const [visibleLen, setVisibleLen] = useState(
+        isStreaming ? 0 : targetText.length,
+    );
     const targetRef = useRef(targetText);
-    const visibleRef = useRef(targetText.length);
+    const visibleRef = useRef(isStreaming ? 0 : targetText.length);
+    const isStreamingRef = useRef(Boolean(isStreaming));
+    const wasStreamingRef = useRef(Boolean(isStreaming));
+    const budgetRef = useRef(0);
+    const lastFrameRef = useRef(0);
+
     targetRef.current = targetText;
+    isStreamingRef.current = Boolean(isStreaming);
+    if (isStreaming) {
+        wasStreamingRef.current = true;
+    }
 
     useEffect(() => {
-        if (!isStreaming) {
+        if (!isStreaming && !wasStreamingRef.current) {
             visibleRef.current = targetText.length;
+            budgetRef.current = 0;
             setVisibleLen(targetText.length);
             return;
         }
         if (targetText.length < visibleRef.current) {
             visibleRef.current = targetText.length;
+            budgetRef.current = 0;
             setVisibleLen(targetText.length);
         }
     }, [isStreaming, targetText]);
 
+    const shouldAnimate = Boolean(
+        isStreaming || (wasStreamingRef.current && visibleLen < targetText.length),
+    );
+
     useEffect(() => {
-        if (!isStreaming) return;
+        if (!shouldAnimate) {
+            lastFrameRef.current = 0;
+            budgetRef.current = 0;
+            return undefined;
+        }
         let rafId: number | null = null;
-        let lastTick = 0;
         const tick = (now: number) => {
             const full = targetRef.current;
             const cur = visibleRef.current;
+            const dtMs =
+                lastFrameRef.current > 0
+                    ? Math.min(48, Math.max(8, now - lastFrameRef.current))
+                    : 16;
+            lastFrameRef.current = now;
+
             if (cur < full.length) {
-                if (now - lastTick >= 24) {
-                    lastTick = now;
-                    const backlog = full.length - cur;
-                    const step = backlog > 140
-                        ? Math.ceil(backlog / 6)
-                        : backlog > 40
-                            ? Math.ceil(backlog / 9)
-                            : 3;
-                    const nextLen = Math.min(full.length, cur + step);
+                const backlog = full.length - cur;
+                const draining = !isStreamingRef.current;
+                const charsPerSec = draining
+                    ? Math.min(1100, Math.max(260, backlog * 7))
+                    : Math.min(480, Math.max(85, 90 + backlog * 2.4));
+                budgetRef.current += (charsPerSec * dtMs) / 1000;
+
+                if (budgetRef.current >= 1) {
+                    const whole = Math.floor(budgetRef.current);
+                    budgetRef.current -= whole;
+                    let nextLen = Math.min(full.length, cur + whole);
+
+                    if (nextLen < full.length) {
+                        const prevChar = full[nextLen - 1];
+                        const nextChar = full[nextLen];
+                        if ((prevChar === '*' && nextChar === '*') || (prevChar === '`' && nextChar === '`')) {
+                            nextLen = Math.min(full.length, nextLen + 1);
+                        } else if (backlog > 10 && full[nextLen] === ' ') {
+                            nextLen += 1;
+                        }
+                    }
+
                     visibleRef.current = nextLen;
                     setVisibleLen(nextLen);
                 }
+            }
+
+            if (isStreamingRef.current || visibleRef.current < targetRef.current.length) {
                 rafId = requestAnimationFrame(tick);
             } else {
+                wasStreamingRef.current = false;
+                lastFrameRef.current = 0;
+                budgetRef.current = 0;
                 rafId = null;
             }
         };
-        if (visibleRef.current < targetText.length) {
-            rafId = requestAnimationFrame(tick);
-        }
+        rafId = requestAnimationFrame(tick);
         return () => {
             if (rafId !== null) cancelAnimationFrame(rafId);
         };
-    }, [isStreaming, targetText.length]);
+    }, [shouldAnimate]);
 
-    if (!isStreaming || visibleLen >= targetText.length) {
+    if ((!isStreaming && !wasStreamingRef.current) || visibleLen >= targetText.length) {
         return targetText;
     }
     return targetText.slice(0, visibleLen);
@@ -2760,7 +2803,24 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
         msg.streaming && !isActivelyThinking && (!msg.text || msg.phase === 'loading' || msg.phase === 'processing' || msg.phase === 'thinking'),
     );
     const smoothedText = useSmoothedStreamText(msg.text, msg.streaming);
+    const smoothedThinking = useSmoothedStreamText(msg.thinking?.trim() || '', isActivelyThinking);
+    const streamRevealedDone = Boolean(!msg.streaming && smoothedText.length >= (msg.text?.length ?? 0));
+    const showFooterActions = Boolean((streamRevealedDone && msg.text) || (!msg.streaming && msg.interrupted));
+    const actionsFadeAnim = useRef(new Animated.Value(!msg.streaming ? 1 : 0)).current;
     const thinkPulse = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        if (showFooterActions) {
+            Animated.timing(actionsFadeAnim, {
+                toValue: 1,
+                duration: 220,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }).start();
+        } else {
+            actionsFadeAnim.setValue(0);
+        }
+    }, [showFooterActions, actionsFadeAnim]);
 
     useEffect(() => {
         if (userToggledThinkingRef.current) return;
@@ -2963,7 +3023,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                                         { color: isDark ? '#A1A1A6' : '#475569' },
                                     ]}
                                 >
-                                    {msg.thinking?.trim()}
+                                    {smoothedThinking}
                                 </Text>
                             </ScrollView>
                         </View>
@@ -2988,8 +3048,8 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                 </View>
             ) : null}
 
-            {!msg.streaming && (msg.text || msg.interrupted) ? (
-                <View style={styles.assistantActions}>
+            {showFooterActions ? (
+                <Animated.View style={[styles.assistantActions, { opacity: actionsFadeAnim }]}>
                     {msg.text ? (
                         <>
                             <Pressable
@@ -3073,7 +3133,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                             {formatTime12h(msg.finishedAt)}
                         </Text>
                     ) : null}
-                </View>
+                </Animated.View>
             ) : null}
         </View>
     );
@@ -3414,6 +3474,7 @@ export default function ChatPage({
     const userScrolledUpRef = useRef(false);
     const isUserDraggingRef = useRef(false);
     const lastContentHeightRef = useRef(0);
+    const lastAutoScrollAtRef = useRef(0);
     const cancelledChatIdsRef = useRef<Set<string>>(new Set());
     const modalOpenRef = useRef(false);
     const closeModelRef = useRef<(() => void) | null>(null);
@@ -3805,7 +3866,7 @@ export default function ChatPage({
         scrollRef.current?.scrollToEnd({ animated: true });
     };
 
-    const handleMessageFeedback = (id: string, vote: 'up' | 'down') => {
+    const handleMessageFeedback = useCallback((id: string, vote: 'up' | 'down') => {
         triggerHaptic('select');
         setMessages((prev) =>
             prev.map((m) =>
@@ -3814,7 +3875,7 @@ export default function ChatPage({
                     : m,
             ),
         );
-    };
+    }, []);
 
     const handleSend = async (overrideText?: string) => {
         const trimmed = (typeof overrideText === 'string' ? overrideText : input).trim();
@@ -4598,7 +4659,7 @@ export default function ChatPage({
             if (!userScrolledUpRef.current && activeChatIdRef.current === targetChatId && finalReplyText.length > 260) {
                 setTimeout(() => {
                     scrollRef.current?.scrollToEnd({ animated: true });
-                }, 90);
+                }, 240);
             }
             const titleHistory = [
                 ...nextHistory,
@@ -5819,6 +5880,7 @@ export default function ChatPage({
                             const lastMsg = messages[messages.length - 1];
                             const hasSubstantialReply =
                                 Boolean(lastMsg && lastMsg.role === 'assistant' && lastMsg.text.length > 220);
+                            const nowMs = Date.now();
                             if (
                                 isGenerating &&
                                 hasSubstantialReply &&
@@ -5826,8 +5888,10 @@ export default function ChatPage({
                                 !userScrolledUpRef.current &&
                                 !isUserDraggingRef.current &&
                                 prevH > 0 &&
-                                h > prevH + 4
+                                h > prevH + 8 &&
+                                nowMs - lastAutoScrollAtRef.current >= 85
                             ) {
+                                lastAutoScrollAtRef.current = nowMs;
                                 scrollRef.current?.scrollToEnd({ animated: false });
                             }
                         }}

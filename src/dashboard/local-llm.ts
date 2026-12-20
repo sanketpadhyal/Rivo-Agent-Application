@@ -645,12 +645,12 @@ export async function generateLocalReply(params: {
   ) => {
     queuedUpdate = { phase, statusText, content, thinking };
     const elapsed = Date.now() - lastEmitAt;
-    if (force || phase !== lastPhase || elapsed >= 55) {
+    if (force || phase !== lastPhase || elapsed >= 34) {
       flushEmit();
       return;
     }
     if (!emitTimer) {
-      emitTimer = setTimeout(flushEmit, Math.max(16, 55 - elapsed));
+      emitTimer = setTimeout(flushEmit, Math.max(12, 34 - elapsed));
     }
   };
 
@@ -907,6 +907,7 @@ export async function generateLocalReply(params: {
       pass += 1;
     }
   } finally {
+    flushEmit();
     if (emitTimer) {
       clearTimeout(emitTimer);
       emitTimer = null;
@@ -1208,7 +1209,7 @@ export async function generateVisionReply(params: {
           latestChunk = collapseRepeats(nextRaw);
         }
         const now = Date.now();
-        if (!wordLoopHit && now - lastEmitAt < 42) return;
+        if (!wordLoopHit && now - lastEmitAt < 34) return;
         lastEmitAt = now;
         onUpdate({
           phase: 'generating',
