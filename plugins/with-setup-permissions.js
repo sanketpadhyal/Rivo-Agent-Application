@@ -1,8 +1,30 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { withAppBuildGradle, withMainApplication } = require('expo/config-plugins');
+const { withAndroidManifest, withAppBuildGradle, withMainApplication } = require('expo/config-plugins');
 
 module.exports = function withSetupPermissions(config) {
+  config = withAndroidManifest(config, (config) => {
+    const manifest = config.modResults.manifest;
+    const permissions = manifest['uses-permission'] ??= [];
+    for (const name of ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_DATA_SYNC']) {
+      if (!permissions.some((permission) => permission.$['android:name'] === name)) {
+        permissions.push({ $: { 'android:name': name } });
+      }
+    }
+
+    const services = manifest.application[0].service ??= [];
+    if (!services.some((service) => service.$['android:name'].endsWith('.ModelDownloadService'))) {
+      services.push({
+        $: {
+          'android:name': '.ModelDownloadService',
+          'android:exported': 'false',
+          'android:foregroundServiceType': 'dataSync',
+        },
+      });
+    }
+    return config;
+  });
+
   config = withAppBuildGradle(config, (config) => {
     const dependency = "implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'";
     if (!config.modResults.contents.includes(dependency)) {
@@ -27,7 +49,7 @@ module.exports = function withSetupPermissions(config) {
       );
     }
 
-    for (const filename of ['SetupPermissionsPackage.kt', 'RivoSpeechModule.kt']) {
+    for (const filename of ['SetupPermissionsPackage.kt', 'RivoSpeechModule.kt', 'ModelDownloaderModule.kt', 'ModelDownloadService.kt']) {
       const nativeSource = await fs.readFile(path.join(__dirname, filename), 'utf8');
       await fs.writeFile(
         path.join(path.dirname(application.path), filename),
