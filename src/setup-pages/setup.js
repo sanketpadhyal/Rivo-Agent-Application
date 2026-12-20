@@ -13,7 +13,6 @@ import {
   getNextPendingSetupIndex,
   markSetupPageDone,
 } from './user-profile';
-import VoiceModelPage from './voice-model-page';
 import WhatIsPage from './what-is-page';
 
 const PAGES = [
@@ -21,7 +20,6 @@ const PAGES = [
   PermissionPage,
   ChatModelPage,
   ImageRecognisationPage,
-  VoiceModelPage,
   ImageGeneratorPage,
   AboutYouPage,
 ];

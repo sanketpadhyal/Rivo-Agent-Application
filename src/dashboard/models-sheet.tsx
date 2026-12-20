@@ -17,9 +17,8 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import BottomSheet from '../components/bottom-sheet';
 import { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
-import { hasVeenaVoice } from './veena';
 
-export type ModelSuiteType = 'chat' | 'vision' | 'voice' | 'imagegen';
+export type ModelSuiteType = 'chat' | 'vision' | 'imagegen';
 
 interface InstalledEntry {
   id: string;
@@ -105,7 +104,6 @@ function parseCustomList(raw: string | null): Array<{ id: string; name?: string;
 const SUITE_LABEL: Record<ModelSuiteType, string> = {
   chat: 'Chat',
   vision: 'Vision',
-  voice: 'Voice',
   imagegen: 'Image Gen',
 };
 
@@ -120,12 +118,6 @@ const DOWNLOAD_OPTIONS: {
     title: 'Chat Models',
     subtitle: 'LLMs & reasoning',
     icon: require('../assets/setup-icons/chat-model.png'),
-  },
-  {
-    suite: 'voice',
-    title: 'Voice',
-    subtitle: 'Indian English',
-    icon: require('../assets/setup-icons/voice-model.png'),
   },
 ];
 
@@ -205,7 +197,6 @@ export default function ModelsSheet({
         chatActive,
         chatFilesRaw,
         chatCustomRaw,
-        veenaInstalled,
         visionIdsRaw,
         visionFilesRaw,
         imagegenIdsRaw,
@@ -215,7 +206,6 @@ export default function ModelsSheet({
         AsyncStorage.getItem(CHAT_ACTIVE_KEY),
         AsyncStorage.getItem(CHAT_FILES_KEY),
         AsyncStorage.getItem(CHAT_CUSTOM_KEY),
-        hasVeenaVoice(),
         AsyncStorage.getItem(VISION_STORAGE_KEY),
         AsyncStorage.getItem(VISION_FILES_KEY),
         AsyncStorage.getItem(IMAGEGEN_STORAGE_KEY),
@@ -269,20 +259,6 @@ export default function ModelsSheet({
           selectable: false,
         });
       });
-
-      if (veenaInstalled) {
-        next.push({
-          id: 'veena-kavya-q4',
-          suite: 'voice',
-          name: 'Veena · Kavya',
-          company: 'Maya Research',
-          sizeLabel: '2.53 GB',
-          sizeBytes: 2525227190,
-          logo: require('../assets/setup-icons/voice-model.png'),
-          active: true,
-          selectable: false,
-        });
-      }
 
       const imagegenIds = parseJsonArray(imagegenIdsRaw);
       const imagegenFiles = parseJsonRecord(imagegenFilesRaw);

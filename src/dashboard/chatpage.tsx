@@ -37,8 +37,7 @@ import ChatModelDownload, { CHAT_MODELS } from '../setup-pages/chatmodelpage/cha
 import ImageGenDownloadingView from '../setup-pages/imagegeneratorpage/image-gen-downloading-view';
 import VisionModelDownloadingView from '../setup-pages/imagerecognisationpage/vision-model-downloading-view';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
-import { speakWithVeena, stopVeena, veenaAudio } from './veena';
-import VoiceModelSetup from '../setup-pages/voicemodelpage/voice-model-setup';
+import { rivoSpeech, speakWithSystemVoice, stopSystemVoice } from './veena';
 import UniversalLoader from '../universal-loader';
 import {
     buildDemoMediaItems,
@@ -3741,7 +3740,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                                     />
                                 </Svg>
                             </Pressable>
-                            {veenaAudio && !isQuizMessage ? (
+                            {rivoSpeech && !isQuizMessage ? (
                                 <Pressable
                                     onPress={() => onSpeak(msg)}
                                     hitSlop={8}
@@ -3982,7 +3981,7 @@ export default function ChatPage({
 
     const stopReplySpeech = useCallback(() => {
         speechRequest.current = { serial: speechRequest.current.serial + 1, messageId: null };
-        void stopVeena();
+        stopSystemVoice();
         setSpeakingId(null);
         setIsPlayingSpeech(false);
     }, []);
@@ -3991,7 +3990,7 @@ export default function ChatPage({
         stopReplySpeech();
         return () => {
             speechRequest.current = { serial: speechRequest.current.serial + 1, messageId: null };
-            void stopVeena();
+            stopSystemVoice();
         };
     }, [activeChatId, stopReplySpeech]);
 
@@ -4001,6 +4000,10 @@ export default function ChatPage({
             ({ serial, playing }: { serial: number; playing: boolean }) => {
                 if (speechRequest.current.serial === serial && speechRequest.current.messageId) {
                     setIsPlayingSpeech(playing);
+                    if (!playing) {
+                        speechRequest.current = { serial, messageId: null };
+                        setSpeakingId(null);
+                    }
                 }
             },
         );
@@ -4008,7 +4011,7 @@ export default function ChatPage({
     }, []);
 
     const handleSpeakReply = useCallback(async (message: ChatMessage) => {
-        if (!veenaAudio || Object.keys(ongoingTasksRef.current).length > 0) return;
+        if (!rivoSpeech || Object.keys(ongoingTasksRef.current).length > 0) return;
         if (speechRequest.current.messageId === message.id) {
             stopReplySpeech();
             return;
@@ -4025,16 +4028,13 @@ export default function ChatPage({
         setIsPlayingSpeech(false);
         triggerHaptic('tap');
         try {
-            await speakWithVeena(text, serial);
+            await speakWithSystemVoice(text, serial);
         } catch (error) {
-            if (speechRequest.current.serial === serial) {
-                Alert.alert('Read aloud', error instanceof Error ? error.message : 'The voice could not play this reply.');
-            }
-        } finally {
             if (speechRequest.current.serial === serial) {
                 speechRequest.current = { serial, messageId: null };
                 setSpeakingId(null);
                 setIsPlayingSpeech(false);
+                Alert.alert('Read aloud', error instanceof Error ? error.message : 'The voice could not play this reply.');
             }
         }
     }, [stopReplySpeech]);
@@ -4900,7 +4900,7 @@ export default function ChatPage({
         triggerHaptic('send');
         Keyboard.dismiss();
         setIsGenerating(true);
-        await stopVeena();
+        stopSystemVoice();
 
         if (sentAttachments.length === 0 && !wantImageGen && isQuizProgressQuery(trimmed)) {
             const text = await getQuizProgressReply(messages);
@@ -8899,11 +8899,9 @@ export default function ChatPage({
                         <Text style={[styles.downloaderHeaderTitle, { color: textPrimary }]}>
                             {activeDownloader === 'chat'
                                 ? 'Chat Models'
-                                : activeDownloader === 'voice'
-                                    ? 'Voice'
-                                    : activeDownloader === 'vision'
-                                        ? 'Vision Model'
-                                        : 'Image Model'}
+                                : activeDownloader === 'vision'
+                                    ? 'Vision Model'
+                                    : 'Image Model'}
                         </Text>
                         <View style={styles.downloaderHeaderSpacer} />
                     </View>
@@ -8921,9 +8919,6 @@ export default function ChatPage({
                                     loadChatModels();
                                 }}
                             />
-                        ) : null}
-                        {activeDownloader === 'voice' ? (
-                            <VoiceModelSetup visible onContinue={() => setActiveDownloader(null)} />
                         ) : null}
                         {activeDownloader === 'vision' ? (
                             <VisionModelDownloadingView

@@ -191,8 +191,8 @@ export default function AboutYouPage(props: SetupPageProps) {
     <SetupShell
       {...props}
       onNext={handleFinish}
-      step={7}
-      totalSteps={7}
+      step={6}
+      totalSteps={6}
       showPlaceholder={false}
       ctaLabel="Get Started"
       nextDisabled={!canContinue}
