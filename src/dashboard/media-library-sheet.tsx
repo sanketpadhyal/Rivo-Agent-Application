@@ -18,7 +18,7 @@ import {
     View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 const ICON_CAMERA = require('../assets/icon_library_camera.png');
 const ICON_RECENT = require('../assets/icon_library_recent.png');
@@ -247,6 +247,26 @@ async function pickDeviceImages(maxCount = 3): Promise<MediaAttachment[]> {
         return Array.isArray(rows) ? rows : [];
     } catch {
         return [];
+    }
+}
+
+async function captureCameraPhoto(): Promise<MediaAttachment | null> {
+    if (Platform.OS !== 'android') return null;
+    try {
+        const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
+        if (granted !== PermissionsAndroid.RESULTS.GRANTED) return null;
+    } catch {
+        return null;
+    }
+    const mod = NativeModules.RivoMediaLibrary as
+        | { captureCameraPhoto?: () => Promise<MediaAttachment | null> }
+        | undefined;
+    if (!mod?.captureCameraPhoto) return null;
+    try {
+        const item = await mod.captureCameraPhoto();
+        return item && item.uri ? item : null;
+    } catch {
+        return null;
     }
 }
 
@@ -596,8 +616,26 @@ export function MediaLibrarySheet({
                         >
                             <Pressable
                                 onPress={() => {
-                                    requestMediaPermissions().catch(() => { });
-                                    if (onPickSystemCamera) onPickSystemCamera();
+                                    if (onPickSystemCamera) {
+                                        onPickSystemCamera();
+                                        return;
+                                    }
+                                    const remaining = Math.max(0, 3 - selectedIds.length);
+                                    if (remaining === 0) return;
+                                    captureCameraPhoto()
+                                        .then((photo) => {
+                                            if (photo) {
+                                                const already = mergedMedia.filter((m) =>
+                                                    selectedIds.includes(m.id),
+                                                );
+                                                onConfirm([...already, photo].slice(0, 3));
+                                                onClose();
+                                            }
+                                        })
+                                        .catch(() => { });
+                                }}
+                                android_ripple={{
+                                    color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
                                 }}
                                 style={[styles.cameraTile, { backgroundColor: cardBg }]}
                             >
@@ -620,22 +658,48 @@ export function MediaLibrarySheet({
                         <View style={[styles.actionCard, { backgroundColor: cardBg }]}>
                             <Pressable
                                 onPress={() => {
-                                    requestMediaPermissions().catch(() => { });
-                                    setActiveFilter('recent');
-                                    setGridOpen(true);
+                                    const remaining = Math.max(0, 3 - selectedIds.length);
+                                    if (remaining === 0) return;
+                                    pickDeviceImages(remaining)
+                                        .then((picked) => {
+                                            if (picked.length > 0) {
+                                                const already = mergedMedia.filter((m) =>
+                                                    selectedIds.includes(m.id),
+                                                );
+                                                onConfirm([...already, ...picked].slice(0, 3));
+                                                onClose();
+                                            }
+                                        })
+                                        .catch(() => { });
                                 }}
                                 android_ripple={{
                                     color: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
                                 }}
                                 style={styles.actionRow}
                             >
-                                <Image
-                                    source={ICON_RECENT}
-                                    style={[styles.rowIconImg, { tintColor: textPrimary }]}
-                                    resizeMode="contain"
-                                />
+                                <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+                                    <Rect
+                                        x={3.5}
+                                        y={4.5}
+                                        width={17}
+                                        height={15}
+                                        rx={4}
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.85}
+                                    />
+                                    <Circle cx={8.5} cy={9.6} r={1.35} fill={textPrimary} />
+                                    <Path
+                                        d="M4.8 17.6l4-4a1.2 1.2 0 0 1 1.7 0l1.9 1.9 2.1-2.1a1.2 1.2 0 0 1 1.7 0l3 3.1"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.8}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
                                 <Text style={[styles.actionText, { color: textPrimary }]}>
-                                    Recently uploaded
+                                    My Photos
                                 </Text>
                             </Pressable>
                             <View style={[styles.actionDivider, { backgroundColor: divider }]} />

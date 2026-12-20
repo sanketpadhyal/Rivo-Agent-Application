@@ -379,23 +379,23 @@ function parseQuizLines(rawLines: string[], quizIndex: number): Extract<Formatte
         if (!line) continue;
         const qMatch = line.match(/^(?:\*{0,2}(?:Q\d*|Question\s*\d*)\s*[:.)]\*{0,2}\s*)(.+)$/i);
         if (qMatch && !question) {
-            question = qMatch[1].replace(/\*\*$/g, '').trim();
+            question = qMatch[1].replace(/\*{2}$/g, '').trim();
             continue;
         }
-        const ansMatch = line.match(/^(?:\*{0,2}(?:Correct\s+)?Answer\s*[:\-]\*{0,2}\s*)\(?([A-D])\)?\b/i);
+        const ansMatch = line.match(/^(?:\*{0,2}(?:Correct(?:\s+Answer)?|Answer)\s*[:\-]\*{0,2}\s*)\*{0,2}\(?([A-D])\)?(?:\*{0,2}[\).:\-]|$|\s)/i);
         if (ansMatch) {
             answer = ansMatch[1].toUpperCase();
             continue;
         }
         const expMatch = line.match(/^(?:\*{0,2}Explanation\s*[:\-]\*{0,2}\s*)(.+)$/i);
         if (expMatch) {
-            explanation = expMatch[1].trim();
+            explanation = expMatch[1].replace(/\*{2}$/g, '').trim();
             continue;
         }
-        const optMatch = line.match(/^(?:[-*]\s*)?\*{0,2}\(?([A-D])\)?[\).:\-]\*{0,2}\s+(.+)$/i);
+        const optMatch = line.match(/^(?:[-*•]\s*)?\*{0,2}\(?([A-D])\)?[\).:\-]\*{0,2}\s+(.+)$/i);
         if (optMatch && !answer && options.length < 4) {
             const label = optMatch[1].toUpperCase();
-            const optText = optMatch[2].trim();
+            const optText = optMatch[2].replace(/\*{2}$/g, '').trim();
             if (
                 !seenLabels.has(label) &&
                 !/^(?:correct|incorrect)\b/i.test(optText) &&
@@ -1057,11 +1057,16 @@ const QuizDeckView = React.memo(function QuizDeckView({
     const answeredCount = Object.keys(answers).length;
     const progressPct = items.length > 0 ? ((safeIdx + 1) / items.length) * 100 : 0;
 
-    const textPrimary = isDark ? '#F9FAFB' : '#0F172A';
-    const muted = isDark ? '#9CA3AF' : '#64748B';
-    const cardBg = isDark ? '#16171A' : '#FFFFFF';
-    const cardBorder = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)';
-    const trackBg = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.09)';
+    const textPrimary = isDark ? '#F5F5F7' : '#111111';
+    const muted = isDark ? '#8E8E93' : '#6E6E73';
+    const cardBg = isDark ? '#1C1C1E' : '#FFFFFF';
+    const cardBorder = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
+    const trackBg = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.08)';
+    const appleBlue = isDark ? '#0A84FF' : '#007AFF';
+    const appleGreen = isDark ? '#30D158' : '#34C759';
+    const appleRed = isDark ? '#FF453A' : '#FF3B30';
+    const groupedSurface = isDark ? '#2C2C2E' : '#F2F2F7';
+    const hairlineColor = isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(0, 0, 0, 0.08)';
 
     useEffect(() => {
         revealAnim.setValue(0);
@@ -1204,48 +1209,30 @@ const QuizDeckView = React.memo(function QuizDeckView({
         <View style={[styles.quizCard, { backgroundColor: cardBg, borderColor: cardBorder }]}>
             <View style={styles.quizTopRow}>
                 <Text style={[styles.quizStepText, { color: muted }]}>
-                    {`Question ${safeIdx + 1} of ${items.length}`}
+                    {`${safeIdx + 1} of ${items.length}`}
                 </Text>
                 {answeredCount > 0 ? (
-                    <Text style={[styles.quizScoreInline, { color: '#10B981' }]}>
-                        {`${correctCount}/${answeredCount} right`}
+                    <Text style={[styles.quizScoreInline, { color: appleGreen }]}>
+                        {`${correctCount}/${answeredCount}`}
                     </Text>
                 ) : null}
             </View>
 
-            <View style={styles.quizSegmentsRow}>
-                {items.map((q, segIdx) => {
-                    const segAns = answers[segIdx];
-                    const isCurrentSeg = segIdx === safeIdx;
-                    const segColor = segAns
-                        ? q.answer && segAns === q.answer
-                            ? '#10B981'
-                            : '#EF4444'
-                        : isCurrentSeg
-                            ? '#0088FF'
-                            : trackBg;
-                    return (
-                        <Pressable
-                            key={`seg-${segIdx}`}
-                            onPress={() => {
-                                triggerHaptic('tap');
-                                transitionToQuestion(segIdx);
-                            }}
-                            style={[
-                                styles.quizSegmentPill,
-                                {
-                                    backgroundColor: segColor,
-                                    opacity: isCurrentSeg || segAns ? 1 : 0.65,
-                                },
-                            ]}
-                        />
-                    );
-                })}
+            <View style={[styles.quizThinTrack, { backgroundColor: trackBg }]}>
+                <View
+                    style={[
+                        styles.quizThinFill,
+                        {
+                            backgroundColor: appleBlue,
+                            width: `${Math.max(4, progressPct)}%`,
+                        },
+                    ]}
+                />
             </View>
 
             <Animated.View
                 style={{
-                    gap: 13,
+                    gap: 14,
                     opacity: fadeAnim,
                     transform: [{ translateX: slideAnim }],
                 }}
@@ -1254,66 +1241,64 @@ const QuizDeckView = React.memo(function QuizDeckView({
                     {renderInlineMarkdown(current.question, textPrimary, isDark, `qz-q-${safeIdx}`)}
                 </Text>
 
-                <View style={styles.quizOptionsWrap}>
-                {current.options.map((opt, optIdx) => {
-                    const isPicked = selected === opt.label;
-                    const isRight = current.answer === opt.label;
-                    const showRight = isAnswered && isRight;
-                    const showWrong = isAnswered && isPicked && !isRight && Boolean(current.answer);
-
-                    const optBg = showRight
-                        ? isDark
-                            ? 'rgba(16, 185, 129, 0.16)'
-                            : 'rgba(16, 185, 129, 0.12)'
-                        : showWrong
+                <View style={[styles.quizGroupedList, { backgroundColor: groupedSurface }]}>
+                    {current.options.map((opt, optIdx) => {
+                        const isPicked = selected === opt.label;
+                        const isRight = current.answer === opt.label;
+                        const showRight = isAnswered && isRight;
+                        const showWrong = isAnswered && isPicked && !isRight && Boolean(current.answer);
+                        const rowTint = showRight
                             ? isDark
-                                ? 'rgba(239, 68, 68, 0.16)'
-                                : 'rgba(239, 68, 68, 0.1)'
-                            : isDark
-                                ? '#23252A'
-                                : '#FFFFFF';
-                    const optBorder = showRight
-                        ? '#10B981'
-                        : showWrong
-                            ? '#EF4444'
-                            : isDark
-                                ? 'rgba(255, 255, 255, 0.08)'
-                                : 'rgba(15, 23, 42, 0.09)';
-                    const letterBg = showRight
-                        ? '#10B981'
-                        : showWrong
-                            ? '#EF4444'
-                            : isDark
-                                ? 'rgba(255, 255, 255, 0.1)'
-                                : 'rgba(15, 23, 42, 0.06)';
-                    const letterColor = showRight || showWrong ? '#FFFFFF' : textPrimary;
+                                ? 'rgba(48, 209, 88, 0.14)'
+                                : 'rgba(52, 199, 89, 0.1)'
+                            : showWrong
+                                ? isDark
+                                    ? 'rgba(255, 69, 58, 0.14)'
+                                    : 'rgba(255, 59, 48, 0.08)'
+                                : 'transparent';
+                        const indicatorColor = showRight
+                            ? appleGreen
+                            : showWrong
+                                ? appleRed
+                                : muted;
 
-                    return (
-                        <Pressable
-                            key={`${safeIdx}-${opt.label}-${optIdx}`}
-                            onPress={() => handlePick(opt.label)}
-                            android_ripple={{
-                                color: isDark
-                                    ? 'rgba(255, 255, 255, 0.07)'
-                                    : 'rgba(15, 23, 42, 0.05)',
-                            }}
-                            style={[
-                                styles.quizOptionBtn,
-                                { backgroundColor: optBg, borderColor: optBorder },
-                            ]}
-                        >
-                            <View style={[styles.quizLetterCircle, { backgroundColor: letterBg }]}>
-                                <Text style={[styles.quizLetterText, { color: letterColor }]}>
-                                    {showRight ? '✓' : showWrong ? '✕' : opt.label}
-                                </Text>
+                        return (
+                            <View key={`${safeIdx}-${opt.label}-${optIdx}`}>
+                                <Pressable
+                                    onPress={() => handlePick(opt.label)}
+                                    android_ripple={{
+                                        color: isDark
+                                            ? 'rgba(255, 255, 255, 0.07)'
+                                            : 'rgba(15, 23, 42, 0.05)',
+                                    }}
+                                    style={[styles.quizGroupedRow, { backgroundColor: rowTint }]}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.quizOptionText,
+                                            {
+                                                color: showRight
+                                                    ? appleGreen
+                                                    : showWrong
+                                                        ? appleRed
+                                                        : textPrimary,
+                                                fontWeight: showRight || showWrong ? '600' : '400',
+                                            },
+                                        ]}
+                                    >
+                                        {renderInlineMarkdown(opt.text, textPrimary, isDark, `qz-${safeIdx}-${opt.label}`)}
+                                    </Text>
+                                    <Text style={[styles.quizGroupedIndicator, { color: indicatorColor }]}>
+                                        {showRight ? '✓' : showWrong ? '✕' : opt.label}
+                                    </Text>
+                                </Pressable>
+                                {optIdx < current.options.length - 1 ? (
+                                    <View style={[styles.quizHairline, { backgroundColor: hairlineColor }]} />
+                                ) : null}
                             </View>
-                            <Text style={[styles.quizOptionText, { color: textPrimary }]}>
-                                {renderInlineMarkdown(opt.text, textPrimary, isDark, `qz-${safeIdx}-${opt.label}`)}
-                            </Text>
-                        </Pressable>
-                    );
-                })}
-            </View>
+                        );
+                    })}
+                </View>
 
             {isAnswered && (current.explanation || current.answer) ? (
                 <Animated.View
@@ -1322,11 +1307,9 @@ const QuizDeckView = React.memo(function QuizDeckView({
                         {
                             backgroundColor: isCorrectSelection
                                 ? isDark
-                                    ? 'rgba(16, 185, 129, 0.12)'
-                                    : 'rgba(16, 185, 129, 0.09)'
-                                : isDark
-                                    ? 'rgba(255, 255, 255, 0.06)'
-                                    : 'rgba(15, 23, 42, 0.045)',
+                                    ? 'rgba(48, 209, 88, 0.12)'
+                                    : 'rgba(52, 199, 89, 0.08)'
+                                : groupedSurface,
                             opacity: revealAnim,
                             transform: [
                                 {
@@ -1343,16 +1326,16 @@ const QuizDeckView = React.memo(function QuizDeckView({
                         <Text
                             style={[
                                 styles.quizFeedbackTitle,
-                                { color: isCorrectSelection ? '#10B981' : '#EF4444' },
+                                { color: isCorrectSelection ? appleGreen : appleRed },
                             ]}
                         >
                             {isCorrectSelection
-                                ? 'Right answer!'
-                                : `Not quite — answer is ${current.answer}`}
+                                ? 'Correct'
+                                : `Answer: ${current.answer}`}
                         </Text>
                     ) : null}
                     {current.explanation ? (
-                        <Text style={[styles.quizExplanationText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+                        <Text style={[styles.quizExplanationText, { color: isDark ? '#D1D1D6' : '#3A3A3C' }]}>
                             {current.explanation}
                         </Text>
                     ) : null}
@@ -3640,9 +3623,33 @@ export default function ChatPage({
                 setIsGenerating(false);
             }
         };
-        const attachmentNote = sentAttachments.length > 0
-            ? `\n[Tool ${toolMeta?.toolName} scanned ${sentAttachments.length} attachment(s): ${sentAttachments.map((a, idx) => `#${idx + 1} ${a.name} (${a.kind}${a.sizeLabel ? `, ${a.sizeLabel}` : ''})`).join('; ')}. Note: only acknowledge file metadata/names unless a vision model is active; do not hallucinate unseen visual details.]`
-            : '';
+        let attachmentNote = '';
+        if (sentAttachments.length > 0) {
+            const mediaLib = NativeModules.RivoMediaLibrary as
+                | { extractTextFromFile?: (uri: string, maxChars: number) => Promise<string> }
+                | undefined;
+            const docSections: string[] = [];
+            for (let idx = 0; idx < sentAttachments.length; idx += 1) {
+                const att = sentAttachments[idx];
+                const meta = `#${idx + 1} ${att.name} (${att.kind}${att.sizeLabel ? `, ${att.sizeLabel}` : ''})`;
+                if ((att.kind === 'pdf' || att.kind === 'file') && att.uri && mediaLib?.extractTextFromFile) {
+                    let extracted = '';
+                    try {
+                        extracted = (await mediaLib.extractTextFromFile(att.uri, 5000)) || '';
+                    } catch {
+                        extracted = '';
+                    }
+                    if (extracted.trim().length > 0) {
+                        docSections.push(`${meta}\nExtracted content:\n"""\n${extracted.trim()}\n"""`);
+                    } else {
+                        docSections.push(`${meta}\n[No readable text layer found — likely a scanned image PDF. Do not guess or invent document contents.]`);
+                    }
+                } else {
+                    docSections.push(meta);
+                }
+            }
+            attachmentNote = `\n[Tool ${toolMeta?.toolName} scanned ${sentAttachments.length} attachment(s):\n${docSections.join('\n\n')}\nAnswer strictly from the extracted text above. If no text could be extracted, honestly inform the user.]`;
+        }
         const nextHistory = [...messages, userMsg].map((m, idx, arr) => ({
             role: m.role,
             text: idx === arr.length - 1 ? `${m.text}${attachmentNote}` : m.text,
@@ -3975,6 +3982,13 @@ export default function ChatPage({
         );
         if (preSendStats.percent >= 80 && messages.length >= 4) {
             setIsCompacting(true);
+            setMessages((prev) =>
+                prev.map((m) =>
+                    m.id === assistantId
+                        ? { ...m, statusText: 'Compacting context...' }
+                        : m,
+                ),
+            );
             try {
                 const summary = await compactChatHistory(
                     messages.map((m) => ({ role: m.role, text: m.text })),
@@ -3987,7 +4001,15 @@ export default function ChatPage({
                         isCompactBanner: true,
                     };
                     const kept = messages.slice(-2);
-                    const compactedMessages = [summaryTurn, ...kept, userMsg, assistantPlaceholder];
+                    const compactedMessages = [
+                        summaryTurn,
+                        ...kept,
+                        userMsg,
+                        {
+                            ...assistantPlaceholder,
+                            statusText: mode === 'Thinking' ? 'Analyzing prompt...' : 'Reading prompt...',
+                        },
+                    ];
                     setMessages(compactedMessages);
                     effectiveHistory = [
                         { role: 'assistant', text: summary },
@@ -3997,6 +4019,13 @@ export default function ChatPage({
                 }
             } finally {
                 setIsCompacting(false);
+                setMessages((prev) =>
+                    prev.map((m) =>
+                        m.id === assistantId && m.statusText === 'Compacting context...'
+                            ? { ...m, statusText: mode === 'Thinking' ? 'Analyzing prompt...' : 'Reading prompt...' }
+                            : m,
+                    ),
+                );
             }
         }
 
@@ -7722,10 +7751,42 @@ const styles = StyleSheet.create({
     quizCard: {
         alignSelf: 'stretch',
         borderRadius: 20,
-        borderWidth: 1,
+        borderWidth: StyleSheet.hairlineWidth,
         padding: 16,
         marginVertical: 8,
-        gap: 13,
+        gap: 12,
+    },
+    quizThinTrack: {
+        height: 4,
+        borderRadius: 2,
+        overflow: 'hidden',
+        width: '100%',
+    },
+    quizThinFill: {
+        height: '100%',
+        borderRadius: 2,
+    },
+    quizGroupedList: {
+        borderRadius: 14,
+        overflow: 'hidden',
+    },
+    quizGroupedRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 14,
+        paddingVertical: 13,
+        gap: 12,
+    },
+    quizGroupedIndicator: {
+        fontSize: 13,
+        fontWeight: '600',
+        minWidth: 18,
+        textAlign: 'right',
+    },
+    quizHairline: {
+        height: StyleSheet.hairlineWidth,
+        marginLeft: 14,
     },
     quizTopRow: {
         flexDirection: 'row',

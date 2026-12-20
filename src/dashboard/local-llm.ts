@@ -69,7 +69,7 @@ function isCodingQuery(prompt: string): boolean {
 }
 
 function isQuizQuery(prompt: string): boolean {
-  return /\b(quiz|mcq|mcqs|multiple[\s-]?choice|test me|quiz me|practice questions?|mock test|trivia|pop quiz)\b/i.test(
+  return /\b(quiz|quizzes|mcq|mcqs|multiple[\s-]?choice|test me|quiz me|ask me questions|practice questions?|mock test|trivia|pop quiz|exam questions?)\b/i.test(
     prompt,
   );
 }
@@ -179,7 +179,7 @@ function buildSystemPrompt(
 
   if (quiz) {
     parts.push(
-      'Format EVERY quiz question strictly as an interactive card block like this:\n:::quiz\nQ: Clear question here?\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\nExplanation: Short 1-line explanation.\n:::\nKeep each question accurate, clear, and distinct with exactly one correct answer (A, B, C, or D). Do not put answers in the options.',
+      'You are creating an interactive quiz. Output ONLY quiz blocks using this exact format (no intro text, no markdown bold around labels):\n:::quiz\nQ: Write one clear, factual question?\nA) First choice\nB) Second choice\nC) Third choice\nD) Fourth choice\nAnswer: B\nExplanation: Brief 1-sentence reason why B is correct.\n:::\nMake every question distinct, accurate, and have 4 realistic options with exactly one correct letter (A, B, C, or D).',
     );
   } else if (coding) {
     parts.push(
