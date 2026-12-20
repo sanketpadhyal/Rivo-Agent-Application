@@ -102,8 +102,8 @@ function getModelRuntimeConfig(
       ? 2048
       : 1280;
 
-  const temperature = coding ? 0.2 : quiz ? 0.45 : mode === 'Thinking' ? 0.5 : 0.55;
-  const topP = coding ? 0.9 : 0.9;
+  const temperature = coding ? 0.18 : quiz ? 0.35 : mode === 'Thinking' ? 0.28 : 0.25;
+  const topP = coding ? 0.85 : 0.88;
 
   return {
     nCtx,
@@ -158,6 +158,7 @@ function buildSystemPrompt(
   const parts: string[] = [
     'Always respond in English unless the user explicitly writes in another language.',
     'You are Rivo Agent, an accurate, helpful offline AI assistant.',
+    'Be scientifically and factually accurate; use exact terminology, double-check formulas, and finish every sentence cleanly.',
     'Do not guess or hallucinate facts; be honest and concise if uncertain.',
   ];
 
@@ -813,9 +814,9 @@ export async function generateLocalReply(params: {
         Boolean(result.truncated) ||
         result.stopped_limit > 0;
       const abruptStop =
-        !result.stopped_eos &&
         !result.stopped_word &&
-        looksCutOff(accumulatedContent);
+        looksCutOff(accumulatedContent) &&
+        (!result.stopped_eos || !isContinuation);
 
       if (stopRequested || outcome.loopDetected) {
         break;
