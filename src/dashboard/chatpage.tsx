@@ -2062,26 +2062,26 @@ function renderFormattedText(
                         const label = boldCalloutMatch[1].toUpperCase();
                         const accent =
                             label === 'WARNING'
-                                ? isDark ? '#FF9F0A' : '#FF9500'
+                                ? isDark ? '#FF9F0A' : '#874500'
                                 : label === 'TIP' || label === 'KEY TAKEAWAY'
-                                    ? isDark ? '#30D158' : '#34C759'
+                                    ? isDark ? '#30D158' : '#167342'
                                     : label === 'IMPORTANT' || label === 'REMEMBER'
-                                        ? isDark ? '#BF5AF2' : '#AF52DE'
-                                        : isDark ? '#0A84FF' : '#007AFF';
+                                        ? isDark ? '#BF5AF2' : '#7732A6'
+                                        : isDark ? '#0A84FF' : '#175BA8';
                         return (
                             <View
                                 key={`bco-${idx}-${lIdx}`}
                                 style={[
                                     styles.mdCallout,
                                     {
-                                        borderLeftColor: accent,
-                                        backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
+                                        borderColor: accent + '40',
+                                        backgroundColor: accent + (isDark ? '14' : '0D'),
                                     },
                                 ]}
                             >
-                                <Text style={[styles.mdCalloutLabel, { color: accent }]}>
-                                    {label}
-                                </Text>
+                                <View style={[styles.mdCalloutBadge, { backgroundColor: accent + '20' }]}>
+                                    <Text style={[styles.mdCalloutLabel, { color: accent }]}>{label}</Text>
+                                </View>
                                 <Text selectable style={[styles.assistantText, { color: textColor }]}>
                                     {renderInlineMarkdown(boldCalloutMatch[2], textColor, isDark, `bco-${idx}-${lIdx}`)}
                                 </Text>
@@ -2150,26 +2150,26 @@ function renderFormattedText(
                         const kind = calloutMatch[1].toUpperCase();
                         const accent =
                             kind === 'WARNING' || kind === 'CAUTION'
-                                ? isDark ? '#FF9F0A' : '#FF9500'
+                                ? isDark ? '#FF9F0A' : '#874500'
                                 : kind === 'TIP'
-                                    ? isDark ? '#30D158' : '#34C759'
+                                    ? isDark ? '#30D158' : '#167342'
                                     : kind === 'IMPORTANT'
-                                        ? isDark ? '#BF5AF2' : '#AF52DE'
-                                        : isDark ? '#0A84FF' : '#007AFF';
+                                        ? isDark ? '#BF5AF2' : '#7732A6'
+                                        : isDark ? '#0A84FF' : '#175BA8';
                         return (
                             <View
                                 key={`co-${idx}-${lIdx}`}
                                 style={[
                                     styles.mdCallout,
                                     {
-                                        borderLeftColor: accent,
-                                        backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
+                                        borderColor: accent + '40',
+                                        backgroundColor: accent + (isDark ? '14' : '0D'),
                                     },
                                 ]}
                             >
-                                <Text style={[styles.mdCalloutLabel, { color: accent }]}>
-                                    {kind}
-                                </Text>
+                                <View style={[styles.mdCalloutBadge, { backgroundColor: accent + '20' }]}>
+                                    <Text style={[styles.mdCalloutLabel, { color: accent }]}>{kind}</Text>
+                                </View>
                                 {calloutMatch[2] ? (
                                     <Text selectable style={[styles.assistantText, { color: textColor }]}>
                                         {renderInlineMarkdown(calloutMatch[2], textColor, isDark, `co-${idx}-${lIdx}`)}
@@ -9793,12 +9793,18 @@ const styles = StyleSheet.create({
         borderRadius: 1,
     },
     mdCallout: {
-        borderLeftWidth: 3.5,
-        borderRadius: 14,
-        paddingHorizontal: 13,
-        paddingVertical: 9,
-        marginVertical: 4,
-        gap: 4,
+        borderWidth: 1,
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        marginVertical: 6,
+        gap: 7,
+    },
+    mdCalloutBadge: {
+        alignSelf: 'flex-start',
+        borderRadius: 6,
+        paddingHorizontal: 7,
+        paddingVertical: 3,
     },
     mdCalloutLabel: {
         fontSize: 11.5,
