@@ -4012,6 +4012,20 @@ export default function ChatPage({
                     modelId: activeChatModel?.id,
                     modelName: activeChatModel?.name,
                     onStatus: (status) => updateAssistantStatus(status),
+                    onToken: (partial) => {
+                        setMessages((prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? {
+                                          ...m,
+                                          phase: 'thinking',
+                                          statusText: 'Analyzing prompt...',
+                                          thinking: partial,
+                                      }
+                                    : m,
+                            ),
+                        );
+                    },
                     isCancelled: () => wasInterruptedRef.current,
                 });
 
@@ -4037,12 +4051,39 @@ export default function ChatPage({
                     return;
                 }
 
+                const analysisDurationMs = Math.max(400, Date.now() - genStart);
                 if (promptAnalysis.analyzed) {
                     trackTokens(
                         'chat',
                         estimateTokens(trimmed) + estimateTokens(promptAnalysis.refinedPrompt),
                     );
                 }
+
+                setOngoingTasks((prev) => ({
+                    ...prev,
+                    [targetChatId]: {
+                        label: 'Loading',
+                        kind: 'imagegen',
+                    },
+                }));
+                applyChatUpdate((prev) =>
+                    prev.map((m) =>
+                        m.id === assistantId
+                            ? {
+                                  ...m,
+                                  phase: 'generating',
+                                  statusText: 'Loading Image Generator...',
+                                  thoughtDurationMs: promptAnalysis.analyzed ? analysisDurationMs : undefined,
+                                  thinking: promptAnalysis.analyzed
+                                      ? `Prompt description:\n${promptAnalysis.refinedPrompt}`
+                                      : '',
+                                  toolUsed: { name: 'Image Generator', kind: 'imagegen' },
+                              }
+                            : m,
+                    ),
+                );
+                await yieldFrame(260);
+                if (wasInterruptedRef.current) return;
 
                 setOngoingTasks((prev) => ({
                     ...prev,
@@ -4056,11 +4097,7 @@ export default function ChatPage({
                         m.id === assistantId
                             ? {
                                   ...m,
-                                  statusText: 'Loading Image Generator...',
-                                  thinking: promptAnalysis.analyzed
-                                      ? `Prompt description:\n${promptAnalysis.refinedPrompt}`
-                                      : '',
-                                  toolUsed: { name: 'Image Generator', kind: 'imagegen' },
+                                  statusText: `Generating ${imageSubject} image`,
                                   imageGen: {
                                       subject: imageSubject,
                                       step: 0,
