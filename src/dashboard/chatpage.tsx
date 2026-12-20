@@ -5183,6 +5183,47 @@ export default function ChatPage({
                             ]}
                         >
                             <Pressable
+                                onPress={() => closeHeaderMore(() => handleNewChat())}
+                                android_ripple={{
+                                    color: isDark
+                                        ? 'rgba(255, 255, 255, 0.07)'
+                                        : 'rgba(15, 23, 42, 0.05)',
+                                }}
+                                style={styles.chatContextRow}
+                            >
+                                <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
+                                    New chat
+                                </Text>
+                                <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                    <Path
+                                        d="M11 4.5H7.2A3.2 3.2 0 0 0 4 7.7v9.1A3.2 3.2 0 0 0 7.2 20h9.1a3.2 3.2 0 0 0 3.2-3.2V13"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                    <Path
+                                        d="M18.2 3.3a2 2 0 0 1 2.83 2.83L12.1 15.05l-3.4.65.65-3.4 8.85-9z"
+                                        fill="none"
+                                        stroke={textPrimary}
+                                        strokeWidth={1.75}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </Svg>
+                            </Pressable>
+                            <View
+                                style={[
+                                    styles.chatContextDivider,
+                                    {
+                                        backgroundColor: isDark
+                                            ? 'rgba(255, 255, 255, 0.08)'
+                                            : 'rgba(15, 23, 42, 0.08)',
+                                    },
+                                ]}
+                            />
+                            <Pressable
                                 onPress={handleShareActiveChat}
                                 android_ripple={{
                                     color: isDark
