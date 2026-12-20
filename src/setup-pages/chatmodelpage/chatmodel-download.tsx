@@ -258,7 +258,7 @@ export const CHAT_MODELS: ChatModelItem[] = [
         quant: 'Q4_K_M',
         size: '580 MB',
         downloads: '870K',
-        summary: 'Minimal footprint with quick multilingual responses',
+        summary: 'Quick chats in many languages',
         logo: require('../../assets/model-logos/qwen.png'),
     },
     {
@@ -321,7 +321,7 @@ export const CHAT_MODELS: ChatModelItem[] = [
         quant: 'Q4_K_M',
         size: '1.1 GB',
         downloads: '2.9M',
-        summary: 'Compact step-by-step reasoning & math thinking',
+        summary: 'Math and problems with multiple steps',
         reasoning: true,
         recommended: true,
         logo: require('../../assets/model-logos/deepseek.png'),
