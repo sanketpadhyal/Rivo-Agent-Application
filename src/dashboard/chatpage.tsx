@@ -2526,6 +2526,87 @@ const EMPTY_HERO_PHRASES = [
     'answers privately offline',
 ];
 
+const QUIZ_FALLBACK_TOPICS = [
+    'black holes',
+    'Python basics',
+    'human anatomy',
+    'world history',
+    'organic chemistry',
+    'JavaScript closures',
+];
+
+const IMAGE_FALLBACK_PROMPTS = [
+    'Generate an HD photo of a snowy cabin',
+    'Generate a neon cyberpunk street at night',
+    'Generate a minimalist mountain sunrise',
+    'Generate a futuristic space station orbit',
+    'Generate a golden retriever at sunset',
+    'Generate a watercolor botanical garden',
+];
+
+const EXPLAIN_SUGGESTIONS = [
+    'Explain mitosis vs meiosis with examples',
+    'Compare REST API vs GraphQL simply',
+    'Explain how HTTPS encryption works',
+    'How do lithium-ion batteries work?',
+    'Explain Newton’s laws with real examples',
+    'Compare SQL vs NoSQL databases simply',
+];
+
+const CODING_SUGGESTIONS = [
+    'Write a clean TypeScript debounce helper',
+    'Explain async/await vs Promises clearly',
+    'Write a binary search function in Python',
+    'How do React hooks avoid stale closures?',
+    'Design a clean rate limiter in TypeScript',
+    'Explain Big-O notation with examples',
+];
+
+const PRODUCTIVITY_SUGGESTIONS = [
+    'Draft a crisp 3-bullet project update',
+    'Give me a 20-minute focus study plan',
+    'Summarize key habits for deep work',
+    'Help me brainstorm 5 app feature ideas',
+    'Write a polite follow-up email template',
+    'Create a quick daily revision checklist',
+];
+
+function buildDynamicChatSuggestions(
+    interests: string[] | undefined,
+    seed: number,
+): string[] {
+    const cleanInterests = (interests || [])
+        .map((s) => s.trim())
+        .filter(Boolean);
+    const pick = <T,>(arr: T[], offset: number): T =>
+        arr[Math.abs(seed + offset * 7) % arr.length];
+
+    const quizTopic =
+        cleanInterests.length > 0
+            ? cleanInterests[Math.abs(seed) % cleanInterests.length]
+            : pick(QUIZ_FALLBACK_TOPICS, 1);
+
+    const imagePrompt =
+        cleanInterests.length > 1
+            ? `Generate an HD photo of ${cleanInterests[Math.abs(seed + 1) % cleanInterests.length]}`
+            : cleanInterests.length === 1 && seed % 2 === 0
+              ? `Generate an HD photo of ${cleanInterests[0]}`
+              : pick(IMAGE_FALLBACK_PROMPTS, 2);
+
+    const interestConcept =
+        cleanInterests.length > 0 && seed % 3 === 0
+            ? `Explain key concepts in ${cleanInterests[Math.abs(seed + 2) % cleanInterests.length]}`
+            : pick(EXPLAIN_SUGGESTIONS, 3);
+
+    return [
+        `Quiz me with 4 MCQs on ${quizTopic}`,
+        imagePrompt,
+        interestConcept,
+        pick(CODING_SUGGESTIONS, 4),
+        pick(PRODUCTIVITY_SUGGESTIONS, 5),
+    ];
+}
+
 const EmptyChatHero = React.memo(function EmptyChatHero({
     textPrimary,
     accentColor,
@@ -3169,6 +3250,9 @@ export default function ChatPage({
     const [menuOpen, setMenuOpen] = useState(false);
     const [drawerSearch, setDrawerSearch] = useState('');
     const [chatMenuId, setChatMenuId] = useState<string | null>(null);
+    const [suggestionSeed, setSuggestionSeed] = useState(() =>
+        Math.floor(Math.random() * 10000),
+    );
     const [chatMenuAnchor, setChatMenuAnchor] = useState<{ top: number; left: number }>({
         top: 180,
         left: 26,
@@ -4587,6 +4671,7 @@ export default function ChatPage({
         setInput('');
         setPendingAttachments([]);
         setLastReplyHeight(0);
+        setSuggestionSeed((s) => s + 1);
         sendMorph.setValue(0);
         animateDrawer(false);
     };
@@ -4660,6 +4745,7 @@ export default function ChatPage({
             if (activeChatId === id) {
                 setActiveChatId(null);
                 setMessages([]);
+                setSuggestionSeed((s) => s + 1);
             }
         });
     };
@@ -4705,6 +4791,10 @@ export default function ChatPage({
     const activeSavedChat = useMemo(
         () => (activeChatId ? savedChats.find((c) => c.id === activeChatId) ?? null : null),
         [activeChatId, savedChats],
+    );
+    const dynamicSuggestions = useMemo(
+        () => buildDynamicChatSuggestions(profile?.interests, suggestionSeed),
+        [profile?.interests, suggestionSeed],
     );
     const activeHeaderTitle = activeSavedChat?.title?.trim() || 'New chat';
     const hasStartedChat = messages.length > 0;
@@ -5435,23 +5525,7 @@ export default function ChatPage({
                                 },
                             ]}
                         >
-                            {(
-                                profile?.interests?.length
-                                    ? [
-                                          `Quiz me with 4 MCQs on ${profile.interests[0]}`,
-                                          `Generate an HD photo of ${profile.interests[1] || profile.interests[0]}`,
-                                          'Explain mitosis vs meiosis with examples',
-                                          'Write a clean TypeScript debounce helper',
-                                          'Compare REST API vs GraphQL simply',
-                                      ]
-                                    : [
-                                          'Generate a photo of a golden retriever',
-                                          'Quiz me with 4 MCQs on black holes',
-                                          'Explain mitosis vs meiosis with examples',
-                                          'Write a clean TypeScript debounce helper',
-                                          'Compare REST API vs GraphQL simply',
-                                      ]
-                            ).map((suggestion, sIdx, arr) => (
+                            {dynamicSuggestions.map((suggestion, sIdx, arr) => (
                                 <View key={`sug-${sIdx}`}>
                                     <Pressable
                                         onPress={() => {
