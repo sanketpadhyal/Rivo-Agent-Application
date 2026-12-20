@@ -693,6 +693,7 @@ export async function generateLocalReply(params: {
   history: ChatHistoryTurn[];
   profile?: LocalUserProfile | null;
   onUpdate: (update: StreamUpdate) => void;
+  hasUsableQuiz?: (text: string) => boolean;
 }): Promise<{ content: string; thinking: string }> {
   const { modelId, modelName, mode, history, profile, onUpdate } = params;
   const lastUserTurn = history[history.length - 1]?.text ?? '';
@@ -790,7 +791,7 @@ export async function generateLocalReply(params: {
   let accumulatedThinking = '';
   let lastEmitAt = 0;
   let lastPhase: GenerationPhase = 'processing';
-  const maxContinuations = 3;
+  const maxContinuations = quizMode ? 1 : 3;
   let emitTimer: ReturnType<typeof setTimeout> | null = null;
   let queuedUpdate: StreamUpdate | null = null;
 
@@ -991,7 +992,11 @@ export async function generateLocalReply(params: {
           accumulatedContent,
           forceCompact || pass >= 2,
         )
-        : messages;
+        : quizMode && pass > 0
+          ? messages.map((message, index) => index === 0
+            ? { ...message, content: `${systemPrompt} Start immediately with :::quiz and finish each question before starting another.` }
+            : message)
+          : messages;
       const remainingCtx = remainingGenerationTokens(passMessages, cfg.nCtx);
       if (remainingCtx === 0) {
         if (accumulatedContent.trim()) break;
@@ -1070,6 +1075,14 @@ export async function generateLocalReply(params: {
         (!cleanStop && !hitLimit && !concluded && looksCutOff(accumulatedContent));
 
       if (stopRequested) break;
+      if (quizMode && params.hasUsableQuiz) {
+        if (params.hasUsableQuiz(accumulatedContent) || pass >= maxContinuations) break;
+        accumulatedContent = '';
+        forceCompact = false;
+        emitStream('processing', 'Retrying quiz format...', '', '', true);
+        pass += 1;
+        continue;
+      }
       if (outcome.loopDetected) {
         if (concluded || retriedLoop || pass >= maxContinuations) break;
         retriedLoop = true;
@@ -1108,7 +1121,7 @@ export async function generateLocalReply(params: {
   }
 
   let finalContent = sanitizeRepeatedOutput(accumulatedContent).trim();
-  if (!finalContent && !stopRequested) {
+  if (!finalContent && !stopRequested && !quizMode) {
     try {
       activeCtx = ctx;
       emitStream('generating', 'Finalizing answer...', '', accumulatedThinking);

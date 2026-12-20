@@ -5358,6 +5358,9 @@ export default function ChatPage({
                 mode,
                 history: effectiveHistory,
                 profile,
+                hasUsableQuiz: wantQuiz
+                    ? (text) => splitStreamingBlocks(text, false, true).some((block) => block.type === 'quiz')
+                    : undefined,
                 onUpdate: (update) => {
                     if (update.phase === 'thinking' && thoughtStart === null) {
                         thoughtStart = Date.now();
