@@ -6523,7 +6523,7 @@ export default function ChatPage({
             toValue: hasStartedChat ? 1 : 0,
             duration: 280,
             easing: Easing.bezier(0.22, 1, 0.36, 1),
-            useNativeDriver: false,
+            useNativeDriver: true,
         }).start();
     }, [hasStartedChat, headerModeAnim, headerMoreOpen, headerMoreAnim]);
 
@@ -6708,18 +6708,6 @@ export default function ChatPage({
                                                 }),
                                             },
                                         ],
-                                        ...(SUPPORTS_HEADER_BLUR
-                                            ? {
-                                                  filter: [
-                                                      {
-                                                          blur: headerModeAnim.interpolate({
-                                                              inputRange: [0, 1],
-                                                              outputRange: [0, 6],
-                                                          }),
-                                                      },
-                                                  ],
-                                              }
-                                            : null),
                                     },
                                 ]}
                             >
@@ -6748,18 +6736,6 @@ export default function ChatPage({
                                                 }),
                                             },
                                         ],
-                                        ...(SUPPORTS_HEADER_BLUR
-                                            ? {
-                                                  filter: [
-                                                      {
-                                                          blur: headerModeAnim.interpolate({
-                                                              inputRange: [0, 1],
-                                                              outputRange: [7, 0],
-                                                          }),
-                                                      },
-                                                  ],
-                                              }
-                                            : null),
                                     },
                                 ]}
                             >
@@ -6781,99 +6757,71 @@ export default function ChatPage({
                             hasStartedChat && styles.headerRightActive,
                         ]}
                     >
-                        <Animated.View
-                            pointerEvents={hasStartedChat ? 'none' : 'auto'}
-                            style={[
-                                styles.modelSelectPillWrap,
-                                !isDark ? styles.headerShadowWrap : undefined,
-                                {
-                                    opacity: headerModeAnim.interpolate({
-                                        inputRange: [0, 0.55, 1],
-                                        outputRange: [1, 0, 0],
-                                    }),
-                                    transform: [
-                                        {
-                                            scale: headerModeAnim.interpolate({
-                                                inputRange: [0, 1],
-                                                outputRange: [1, 0.9],
-                                            }),
-                                        },
-                                    ],
-                                },
-                            ]}
-                        >
-                            <TactilePillButton
-                                onPress={() => {
-                                    Keyboard.dismiss();
-                                    setModelDropdownOpen((prev) => !prev);
-                                }}
-                                accessibilityLabel="Select model"
-                                isDark={isDark}
-                                radius={22}
-                                horizontalPadding={12}
+                        {!hasStartedChat ? (
+                            <View
                                 style={[
-                                    styles.modelSelectPill,
+                                    styles.modelSelectPillWrap,
+                                    !isDark ? styles.headerShadowWrap : undefined,
+                                ]}
+                            >
+                                <TactilePillButton
+                                    onPress={() => {
+                                        Keyboard.dismiss();
+                                        setModelDropdownOpen((prev) => !prev);
+                                    }}
+                                    accessibilityLabel="Select model"
+                                    isDark={isDark}
+                                    radius={22}
+                                    horizontalPadding={12}
+                                    style={[
+                                        styles.modelSelectPill,
+                                        { backgroundColor: headerSurface },
+                                    ]}
+                                >
+                                    {activeChatModel ? (
+                                        <Image
+                                            source={activeChatModel.logo}
+                                            style={styles.modelSelectPillLogo}
+                                            resizeMode="contain"
+                                        />
+                                    ) : null}
+                                    <Text
+                                        numberOfLines={1}
+                                        ellipsizeMode="tail"
+                                        maxFontSizeMultiplier={1.15}
+                                        style={[styles.modelSelectPillText, { color: textPrimary }]}
+                                    >
+                                        {activeChatModel ? activeChatModel.name : 'Select model'}
+                                    </Text>
+                                    <Svg
+                                        width={15}
+                                        height={15}
+                                        viewBox="0 0 24 24"
+                                        accessible={false}
+                                        style={{
+                                            transform: [{ rotate: modelDropdownOpen ? '180deg' : '0deg' }],
+                                        }}
+                                    >
+                                        <Path
+                                            d="M6 9l6 6 6-6"
+                                            fill="none"
+                                            stroke={mutedColor}
+                                            strokeWidth={2}
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </Svg>
+                                </TactilePillButton>
+                            </View>
+                        ) : (
+                            <View
+                                collapsable={false}
+                                style={[
+                                    styles.headerActionCapsuleWrap,
+                                    !isDark ? styles.headerShadowWrap : undefined,
                                     { backgroundColor: headerSurface },
                                 ]}
                             >
-                                {activeChatModel ? (
-                                    <Image
-                                        source={activeChatModel.logo}
-                                        style={styles.modelSelectPillLogo}
-                                        resizeMode="contain"
-                                    />
-                                ) : null}
-                                <Text
-                                    numberOfLines={1}
-                                    ellipsizeMode="tail"
-                                    maxFontSizeMultiplier={1.15}
-                                    style={[styles.modelSelectPillText, { color: textPrimary }]}
-                                >
-                                    {activeChatModel ? activeChatModel.name : 'Select model'}
-                                </Text>
-                                <Svg
-                                    width={15}
-                                    height={15}
-                                    viewBox="0 0 24 24"
-                                    accessible={false}
-                                    style={{
-                                        transform: [{ rotate: modelDropdownOpen ? '180deg' : '0deg' }],
-                                    }}
-                                >
-                                    <Path
-                                        d="M6 9l6 6 6-6"
-                                        fill="none"
-                                        stroke={mutedColor}
-                                        strokeWidth={2}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                </Svg>
-                            </TactilePillButton>
-                        </Animated.View>
-
-                        <Animated.View
-                            pointerEvents={hasStartedChat ? 'auto' : 'none'}
-                            style={[
-                                styles.headerActionCapsuleWrap,
-                                !isDark ? styles.headerShadowWrap : undefined,
-                                {
-                                    backgroundColor: headerSurface,
-                                    opacity: headerModeAnim.interpolate({
-                                        inputRange: [0, 0.35, 1],
-                                        outputRange: [0, 0, 1],
-                                    }),
-                                    transform: [
-                                        {
-                                            scale: headerModeAnim.interpolate({
-                                                inputRange: [0, 1],
-                                                outputRange: [0.9, 1],
-                                            }),
-                                        },
-                                    ],
-                                },
-                            ]}
-                        >
                             <Pressable
                                 onPress={() => {
                                     triggerHaptic('tap');
@@ -6931,7 +6879,8 @@ export default function ChatPage({
                                     <Circle cx={18} cy={12} r={1.6} fill={textPrimary} />
                                 </Svg>
                             </Pressable>
-                        </Animated.View>
+                        </View>
+                        )}
                     </View>
                 </View>
 
@@ -10253,8 +10202,6 @@ const styles = StyleSheet.create({
         letterSpacing: -0.3,
     },
     headerActionCapsuleWrap: {
-        position: 'absolute',
-        right: 0,
         height: 44,
         borderRadius: 22,
         flexDirection: 'row',
