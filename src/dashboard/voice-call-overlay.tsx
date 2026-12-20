@@ -492,18 +492,23 @@ export default function VoiceCallOverlay({
                         </View>
 
                         <View style={styles.centerStage}>
-                            <Image
-                                source={
-                                    !muted && (phase === 'thinking' || phase === 'speaking')
-                                        ? RIVO_THINKING_GIF
-                                        : RIVO_LOGO
-                                }
-                                style={[
-                                    styles.centerLogoGif,
-                                    muted ? { opacity: 0.45 } : null,
-                                ]}
-                                resizeMode="contain"
-                            />
+                            {(() => {
+                                const showGif =
+                                    !muted && (phase === 'thinking' || phase === 'speaking');
+                                return (
+                                    <View style={styles.centerLogoBox}>
+                                        <Image
+                                            source={showGif ? RIVO_THINKING_GIF : RIVO_LOGO}
+                                            style={[
+                                                styles.centerLogoGif,
+                                                !showGif ? { transform: [{ scale: 1.44 }] } : null,
+                                                muted ? { opacity: 0.45 } : null,
+                                            ]}
+                                            resizeMode="contain"
+                                        />
+                                    </View>
+                                );
+                            })()}
                             <View style={styles.waveRow}>
                                 {waveBars.map((scaleY, idx) => (
                                     <Animated.View
@@ -808,6 +813,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 20,
+    },
+    centerLogoBox: {
+        width: 72,
+        height: 72,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     centerLogoGif: {
         width: 72,
