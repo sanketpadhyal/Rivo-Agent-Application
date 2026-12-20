@@ -969,10 +969,11 @@ export async function generateLocalReply(params: {
   try {
     let pass = 0;
     let forceCompact = false;
+    let retriedLoop = false;
 
     while (pass <= maxContinuations && !stopRequested) {
-      const isContinuation = pass > 0;
-      const passMessages = isContinuation && (forceCompact || accumulatedContent.trim())
+      const isContinuation = pass > 0 && accumulatedContent.trim().length > 0;
+      const passMessages = isContinuation || forceCompact
         ? buildCompactContinuationMessages(
           systemPrompt,
           lastUserTurn,
@@ -1015,7 +1016,7 @@ export async function generateLocalReply(params: {
         outcome = await runCompletionPass(
           passMessages,
           passPredict,
-          !isContinuation && enableThinking,
+          pass === 0 && enableThinking,
           isContinuation,
           isContinuation ? 'Continuing answer...' : 'Writing...',
         );
@@ -1056,8 +1057,15 @@ export async function generateLocalReply(params: {
         structuralCut ||
         (!cleanStop && !hitLimit && !concluded && looksCutOff(accumulatedContent));
 
-      if (stopRequested || outcome.loopDetected) {
-        break;
+      if (stopRequested) break;
+      if (outcome.loopDetected) {
+        if (concluded || retriedLoop || pass >= maxContinuations) break;
+        retriedLoop = true;
+        accumulatedContent = '';
+        forceCompact = false;
+        emitStream('processing', 'Retrying answer...', '', accumulatedThinking, true);
+        pass += 1;
+        continue;
       }
       if (result.interrupted) {
         break;
