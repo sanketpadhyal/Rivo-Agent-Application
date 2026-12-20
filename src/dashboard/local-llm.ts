@@ -75,6 +75,12 @@ function isMathQuery(prompt: string): boolean {
   );
 }
 
+function isShortCalculation(prompt: string): boolean {
+  return prompt.length <= 240 &&
+    /\b(show|use|give|include)\b[^.!?]*\bformula\b/i.test(prompt) &&
+    !/\b(each|every|step.by.step|then|verify|compare|explain|practice|table|code|python)\b/i.test(prompt);
+}
+
 function isTranslationRequest(prompt: string): boolean {
   return /^(?:please\s+)?translate\b[\s\S]*\b(?:into|to)\s+[^\s.!?]/i.test(prompt.trim());
 }
@@ -96,6 +102,7 @@ function getModelRuntimeConfig(
   const quiz = isQuizQuery(prompt);
   const math = isMathQuery(prompt);
   const translation = isTranslationRequest(prompt);
+  const shortCalculation = isShortCalculation(prompt);
   const isLarge = /(7b|8b|9b|12b|14b)/i.test(hay);
   const isMedium = /(3b|4b)/i.test(hay);
 
@@ -127,6 +134,7 @@ function getModelRuntimeConfig(
     topP,
     coding,
     translation,
+    shortCalculation,
     enableThinking: mode === 'Thinking' && !quiz && !translation,
   };
 }
@@ -180,7 +188,7 @@ function buildSystemPrompt(
     'Use each language the user requests, even when the request is written in English. Otherwise answer in the language of the user’s message.',
     'You are Rivo Agent, an accurate, helpful offline AI assistant.',
     'Be scientifically and factually accurate; use exact terminology, double-check formulas, and finish every sentence cleanly.',
-    'Do not guess or hallucinate facts; be honest and concise if uncertain.',
+    'Answer what the user asked, then stop. Keep simple answers short. Add examples, tables, and follow-up material only when requested or needed to answer.',
     'When translating, use the target language’s usual writing system unless asked otherwise. Preserve names, numbers, times, places, and meaning across versions.',
   ];
 
@@ -202,7 +210,7 @@ function buildSystemPrompt(
   if (replyStyle === 'concise' && !quiz) {
     parts.push('Keep answers brief and to the point.');
   } else if (replyStyle === 'detailed') {
-    parts.push('Give thorough, well-structured explanations with clear examples.');
+    parts.push('Give more detail when the task calls for it. Respect the length and format requested.');
   }
 
   if (quiz) {
@@ -212,9 +220,11 @@ function buildSystemPrompt(
   } else if (greeting) {
     parts.push('Reply warmly in one short friendly sentence with an emoji.');
   } else {
-    if (math) {
+    if (isShortCalculation(prompt)) {
+      parts.push('Show only the formula, substituted values, and result with units.');
+    } else if (math) {
       parts.push(
-        'Calculate the numeric result before drafting. For full dissociation, multiply concentration by the number of ions released per molecule. Compute pH directly from hydrogen ion molarity using pH = -log10([H+]). Use pOH = -log10([OH-]) when hydroxide molarity is given. Include the evaluated result and check that it agrees with the stated acidity.',
+        'Use the given setup throughout. Calculate each requested quantity, label it with its units, and verify the result against the original conditions. For full dissociation, multiply concentration by the number of ions released per molecule. Compute pH directly from hydrogen ion molarity using pH = -log10([H+]). Use pOH = -log10([OH-]) when hydroxide molarity is given. Include the evaluated result and check that it agrees with the stated acidity.',
       );
     }
     parts.push(
@@ -518,7 +528,7 @@ function hasStructuralTruncation(text: string): boolean {
   const quizOpenCount = (trimmed.match(/^:::quiz\b/gim) || []).length;
   const quizCloseCount = (trimmed.match(/^:::\s*$/gm) || []).length;
   if (quizOpenCount > quizCloseCount) return true;
-  if (/\([^(]*$/.test(trimmed.slice(-120))) return true;
+  if (/\([^()]*$/.test(trimmed.slice(-120))) return true;
   const lastLine = trimmed.split('\n').pop()?.trim() ?? '';
   if (!lastLine || /^:::\s*$/.test(lastLine)) return false;
   if (/^#{1,6}\s/.test(lastLine)) return true;
@@ -997,9 +1007,10 @@ export async function generateLocalReply(params: {
         if (accumulatedContent.trim()) break;
         throw new Error('The prompt exceeds this model’s context window. Shorten it and try again.');
       }
-      const passPredict = isContinuation
-        ? Math.min(remainingCtx, Math.max(512, Math.floor(cfg.nCtx * 0.45)))
-        : Math.min(remainingCtx, Math.max(cfg.nPredict, Math.floor(remainingCtx * 0.9)));
+      const outputBudget = cfg.shortCalculation
+        ? pass === 0 && enableThinking ? 384 : 256
+        : isContinuation ? Math.max(512, Math.floor(cfg.nCtx * 0.45)) : cfg.nPredict;
+      const passPredict = Math.min(remainingCtx, outputBudget);
 
       if (isContinuation) {
         if (forceCompact) {
