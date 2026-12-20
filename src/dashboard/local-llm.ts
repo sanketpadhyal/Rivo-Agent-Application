@@ -567,7 +567,7 @@ export async function generateLocalReply(params: {
   let accumulatedThinking = '';
   let lastEmitAt = 0;
   let lastPhase: GenerationPhase = 'processing';
-  const maxContinuations = 3;
+  const maxContinuations = 12;
 
   const emitStream = (
     phase: GenerationPhase,
@@ -748,9 +748,14 @@ export async function generateLocalReply(params: {
           forceCompact || pass >= 2,
         )
         : messages;
+      const passMsgTokens = passMessages.reduce(
+        (sum, m) => sum + estimateTokens(typeof m.content === 'string' ? m.content : ''),
+        0,
+      );
+      const dynamicHeadroom = Math.max(768, cfg.nCtx - passMsgTokens - 64);
       const passPredict = isContinuation
-        ? Math.min(900, Math.max(480, Math.floor(cfg.nCtx * 0.3)))
-        : cfg.nPredict;
+        ? Math.min(dynamicHeadroom, Math.max(768, Math.floor(cfg.nCtx * 0.5)))
+        : Math.max(cfg.nPredict, dynamicHeadroom);
 
       if (isContinuation) {
         if (forceCompact) {
@@ -761,7 +766,7 @@ export async function generateLocalReply(params: {
             accumulatedThinking,
             true,
           );
-          await delay(900);
+          await delay(250);
           if (stopRequested) break;
         }
         emitStream(
