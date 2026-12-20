@@ -825,30 +825,47 @@ export default function SettingsPage({
                     ) : null}
 
                     {subRoute === 'appearance' ? (
-                        <View style={[styles.card, { backgroundColor: cardBg }]}>
-                            {(
-                                [
-                                    ['system', 'Automatic'],
-                                    ['light', 'Light'],
-                                    ['dark', 'Dark'],
-                                ] as Array<[AppearanceMode, string]>
-                            ).map(([id, label], idx, arr) => (
-                                <View key={id}>
-                                    <Pressable
-                                        onPress={() => updateSetting('appearance', id)}
-                                        style={styles.row}
-                                    >
-                                        <Text style={[styles.rowLabel, { color: textPrimary }]}>
-                                            {label}
-                                        </Text>
-                                        {renderRadio(settings.appearance === id)}
-                                    </Pressable>
-                                    {idx < arr.length - 1 ? (
-                                        <View style={[styles.divider, { backgroundColor: divider }]} />
-                                    ) : null}
-                                </View>
-                            ))}
-                        </View>
+                        <>
+                            <View style={[styles.card, { backgroundColor: cardBg }]}>
+                                {(
+                                    [
+                                        ['system', 'Automatic'],
+                                        ['light', 'Light'],
+                                        ['dark', 'Dark'],
+                                    ] as Array<[AppearanceMode, string]>
+                                ).map(([id, label], idx, arr) => {
+                                    const isLocked = id !== 'system';
+                                    return (
+                                        <View key={id}>
+                                            <Pressable
+                                                disabled={isLocked}
+                                                pointerEvents={isLocked ? 'none' : 'auto'}
+                                                onPress={() => {
+                                                    if (!isLocked) {
+                                                        updateSetting('appearance', 'system');
+                                                    }
+                                                }}
+                                                style={[
+                                                    styles.row,
+                                                    isLocked ? { opacity: 0.38 } : null,
+                                                ]}
+                                            >
+                                                <Text style={[styles.rowLabel, { color: textPrimary }]}>
+                                                    {label}
+                                                </Text>
+                                                {renderRadio(id === 'system')}
+                                            </Pressable>
+                                            {idx < arr.length - 1 ? (
+                                                <View style={[styles.divider, { backgroundColor: divider }]} />
+                                            ) : null}
+                                        </View>
+                                    );
+                                })}
+                            </View>
+                            <Text style={[styles.hintText, { color: muted }]}>
+                                Only system theme will be applied.
+                            </Text>
+                        </>
                     ) : null}
 
                     {subRoute === 'accent' ? (
