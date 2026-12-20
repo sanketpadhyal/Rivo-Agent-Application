@@ -510,8 +510,13 @@ function splitStreamingBlocks(
 
     const flushText = () => {
         if (buffer.length > 0) {
+            const joined = buffer.join('\n');
+            if (!joined.trim()) {
+                buffer = [];
+                return;
+            }
             if (isStreaming && isQuizTurn) {
-                const rawLead = buffer.join('\n').trim();
+                const rawLead = joined.trim();
                 if (
                     rawLead.length < 180 &&
                     (/:::|^Q\d*[:.)]|^Question\b|\bquiz\b|\bMCQ/i.test(rawLead) || quizCount === 0)
@@ -520,7 +525,7 @@ function splitStreamingBlocks(
                     return;
                 }
             }
-            blocks.push({ type: 'text', content: buffer.join('\n') });
+            blocks.push({ type: 'text', content: joined });
             buffer = [];
         }
     };

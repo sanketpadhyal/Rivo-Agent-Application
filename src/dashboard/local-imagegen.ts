@@ -59,7 +59,7 @@ const RivoImageGen = NativeModules.RivoImageGen as
     | undefined;
 
 const NON_IMAGE_TARGET_RE =
-    /\b(code|script|function|class|app|website|html|css|json|sql|quiz|mcq|test|table|chart|graph|summary|notes|essay|poem|story|email|letter|resume|plan|schedule|roadmap|report|answer|explanation|formula|equation|markdown|prompt|caption|idea|ideas|list|outline|regex|query|api)\b/i;
+    /\b(code|coding|program|programs|script|scripts|function|functions|class|classes|app|apps|website|websites|html|css|json|sql|quiz|quizzes|mcq|mcqs|question|questions|test|tests|table|tables|chart|charts|graph|graphs|summary|summaries|notes|essay|essays|poem|poems|story|stories|email|emails|letter|letters|resume|plan|plans|schedule|roadmap|report|reports|answer|answers|explanation|explanations|formula|formulas|equation|equations|markdown|prompt|prompts|caption|captions|idea|ideas|list|lists|outline|outlines|regex|query|queries|api|apis)\b/i;
 
 const EXPLICIT_IMAGE_VERB_RE =
     /\b(generate|create|make|draw|paint|sketch|render|illustrate|design|imagine|produce|visualize|show me)\b/i;
