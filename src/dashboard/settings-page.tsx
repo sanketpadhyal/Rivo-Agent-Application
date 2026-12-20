@@ -550,7 +550,7 @@ export default function SettingsPage({
                                 {[
                                     ['Local Chat Engine', 'llama.rn · Active'],
                                     ['Image Generator', 'Realistic Vision V6 Q8 · Active'],
-                                    ['Image Reader', 'SmolVLM 256M · Active'],
+                                    ['Image Reader', 'Offline vision'],
                                     ['Voice TTS', 'Piper US Lessac · Active'],
                                 ].map(([name, status], idx, arr) => (
                                     <View key={name}>

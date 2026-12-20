@@ -1,3 +1,4 @@
+import { VISION_MODELS } from '../setup-pages/vision-models';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeModules } from 'react-native';
 import { initLlama, type LlamaContext, type RNLlamaOAICompatibleMessage, type TokenData } from 'llama.rn';
@@ -1191,48 +1192,65 @@ export interface VisionModelBundle {
   mmprojPath: string;
 }
 
-export async function getVisionModelBundle(): Promise<VisionModelBundle | null> {
+async function findVisionModelBundle(excludedId?: string): Promise<VisionModelBundle | null> {
+  const raw = await AsyncStorage.getItem(VISION_FILES_KEY).catch(() => null);
+  let files: Record<string, { filePath?: string; mmprojPath?: string }> = {};
   try {
-    const raw = await AsyncStorage.getItem(VISION_FILES_KEY);
-    if (raw) {
-      const map = JSON.parse(raw) as Record<
-        string,
-        { filePath?: string; mmprojPath?: string }
-      >;
-      for (const [modelId, entry] of Object.entries(map || {})) {
-        if (entry?.filePath && entry?.mmprojPath) {
-          return {
-            modelId,
-            modelPath: normalizeModelPath(entry.filePath),
-            mmprojPath: normalizeModelPath(entry.mmprojPath),
-          };
-        }
-      }
-    }
-    const downloader = NativeModules.RivoModelDownloader as
-      | {
-          isDownloaded?: (
-            filename: string,
-            expectedBytes: number,
-          ) => Promise<{ exists: boolean; filePath: string; sizeBytes: number }>;
-        }
-      | undefined;
+    files = raw ? JSON.parse(raw) || {} : {};
+  } catch {
+  }
+
+  const downloader = NativeModules.RivoModelDownloader as {
+    isDownloaded?: (filename: string, expectedBytes: number) => Promise<{ exists: boolean; filePath: string }>;
+  } | undefined;
+  for (const model of VISION_MODELS) {
+    if (model.id === excludedId) continue;
+    const entry = files[model.id];
     if (downloader?.isDownloaded) {
-      const [mainCheck, mmCheck] = await Promise.all([
-        downloader.isDownloaded('SmolVLM-256M-Instruct-Q8_0.gguf', 0),
-        downloader.isDownloaded('mmproj-SmolVLM-256M-Instruct-Q8_0.gguf', 0),
-      ]);
-      if (mainCheck?.exists && mainCheck.filePath && mmCheck?.exists && mmCheck.filePath) {
+      const [main, projector] = await Promise.all([
+        downloader.isDownloaded(model.defaultFile, 0),
+        downloader.isDownloaded(model.defaultMmprojFile, 0),
+      ]).catch(() => [null, null]);
+      if (main?.exists && main.filePath && projector?.exists && projector.filePath) {
         return {
-          modelId: 'smolvlm-256m-vision',
-          modelPath: normalizeModelPath(mainCheck.filePath),
-          mmprojPath: normalizeModelPath(mmCheck.filePath),
+          modelId: model.id,
+          modelPath: normalizeModelPath(main.filePath),
+          mmprojPath: normalizeModelPath(projector.filePath),
         };
       }
     }
-    return null;
-  } catch {
-    return null;
+    if (entry?.filePath && entry.mmprojPath) {
+      return {
+        modelId: model.id,
+        modelPath: normalizeModelPath(entry.filePath),
+        mmprojPath: normalizeModelPath(entry.mmprojPath),
+      };
+    }
+  }
+  return null;
+}
+
+export function getVisionModelBundle(): Promise<VisionModelBundle | null> {
+  return findVisionModelBundle();
+}
+
+async function loadVisionContext(bundle: VisionModelBundle): Promise<LlamaContext> {
+  const ctx = await initLlama({
+    model: bundle.modelPath,
+    n_ctx: 4096,
+    n_batch: 256,
+    n_threads: 4,
+    flash_attn_type: 'auto',
+    cache_type_k: 'q8_0',
+    cache_type_v: 'q8_0',
+  });
+  try {
+    const ready = await ctx.initMultimodal({ path: bundle.mmprojPath, use_gpu: false });
+    if (!ready) throw new Error('The image reader projector could not be loaded.');
+    return ctx;
+  } catch (error) {
+    await ctx.release().catch(() => {});
+    throw error;
   }
 }
 
@@ -1267,34 +1285,15 @@ export async function generateVisionReply(params: {
     thinking: '',
   });
 
-  const ctx = await initLlama({
-    model: bundle.modelPath,
-    n_ctx: 4096,
-    n_batch: 512,
-    n_threads: 4,
-    flash_attn_type: 'auto',
-    cache_type_k: 'q8_0',
-    cache_type_v: 'q8_0',
+  const ctx = await loadVisionContext(bundle).catch(async (error) => {
+    const fallback = await findVisionModelBundle(bundle.modelId);
+    if (!fallback || stopRequested) throw error;
+    onUpdate({ phase: 'loading', statusText: 'Loading backup image reader...', content: '', thinking: '' });
+    return loadVisionContext(fallback);
   });
-
   activeCtx = ctx;
 
   try {
-    onUpdate({
-      phase: 'processing',
-      statusText: 'Loading Image Reader projector...',
-      content: '',
-      thinking: '',
-    });
-
-    const ok = await ctx.initMultimodal({
-      path: bundle.mmprojPath,
-      use_gpu: false,
-    });
-    if (!ok) {
-      throw new Error('Failed to initialize multimodal vision projector.');
-    }
-
     onUpdate({
       phase: 'processing',
       statusText: `Analyzing ${imageUris.length} ${imageUris.length === 1 ? 'image' : 'images'}...`,
@@ -1327,10 +1326,7 @@ export async function generateVisionReply(params: {
       const url = resolvedUris[i];
       const prefix = total > 1 ? `### Image ${i + 1}\n` : '';
       const earlier = sections.length > 0 ? `${sections.join('\n\n')}\n\n` : '';
-      const itemPrompt =
-        total === 1
-          ? `${userQuestion} Include the main object, colors, and any readable text.`
-          : `Describe this single image in detail (what it is, colors, people/objects, and any readable text). User asked: ${userQuestion}`;
+      const itemPrompt = total === 1 ? userQuestion : `For this image only: ${userQuestion}`;
 
       onUpdate({
         phase: 'generating',
@@ -1346,24 +1342,6 @@ export async function generateVisionReply(params: {
 
       const collapseRepeats = (rawText: string): string => {
         return rawText.replace(/\b([A-Za-z0-9]+)(?:\s+\1){2,}\b/gi, '$1');
-      };
-
-      const prettifyVisionReply = (rawText: string): string => {
-        const cleaned = collapseRepeats(rawText).trim();
-        if (!cleaned) return cleaned;
-        if (/\n\s*[-*•#>]|\n\s*\d+\./.test(cleaned)) {
-          return cleaned;
-        }
-        const sentences = cleaned
-          .split(/(?<=[.!?])\s+/)
-          .map((s) => s.trim())
-          .filter((s) => s.length > 0);
-        if (sentences.length <= 2) {
-          return cleaned;
-        }
-        const headline = sentences[0];
-        const bullets = sentences.slice(1).map((s) => `- ${s}`);
-        return `**Overview:** ${headline}\n\n**Key Details**\n${bullets.join('\n')}`;
       };
 
       const handleToken = (data: TokenData) => {
@@ -1399,7 +1377,7 @@ export async function generateVisionReply(params: {
             {
               role: 'system',
               content:
-                'You are Rivo, a helpful visual assistant. Answer directly in clean Markdown: start with a 1-line summary, then use 2 to 4 short bullet points for details or steps, and add a short > [!TIP] line for practical advice. Never repeat words or write long paragraphs.',
+                'Answer the question using the visible image. Transcribe requested text as written, preserve its order, and say when text is unreadable. Use the requested format and avoid guessing',
             },
             {
               role: 'user',
@@ -1409,8 +1387,8 @@ export async function generateVisionReply(params: {
               ],
             },
           ],
-          n_predict: 260,
-          temperature: 0.25,
+          n_predict: 512,
+          temperature: 0.15,
           top_p: 0.9,
           penalty_last_n: 128,
           penalty_repeat: 1.22,
@@ -1422,11 +1400,7 @@ export async function generateVisionReply(params: {
         handleToken,
       );
 
-      const finalChunk = prettifyVisionReply(
-        sanitizeRepeatedOutput(
-          stripControlTokens(result.content || result.text || latestChunk || rawStream),
-        ),
-      );
+      const finalChunk = stripControlTokens(result.content || result.text || latestChunk || rawStream).trim();
       sections.push(`${prefix}${finalChunk || 'Could not extract a clear description for this image.'}`);
       onUpdate({
         phase: 'generating',

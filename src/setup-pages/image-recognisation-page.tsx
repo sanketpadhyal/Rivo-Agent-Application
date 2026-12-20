@@ -1,3 +1,4 @@
+import { QWEN_VISION_MODEL } from './vision-models';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -49,7 +50,7 @@ export default function ImageRecognisationPage({
         let mounted = true;
         Promise.all([
             AsyncStorage.getItem('@rivo_active_vision_download_model'),
-            NativeModules.RivoModelDownloader?.getDownloadState?.('smolvlm-256m-vision'),
+            NativeModules.RivoModelDownloader?.getDownloadState?.(QWEN_VISION_MODEL.id),
         ])
             .then(([rawActive, state]) => {
                 if (!mounted || !rawActive) return;
@@ -325,24 +326,24 @@ export default function ImageRecognisationPage({
                             Image Recognition
                         </Text>
                         <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-                            Understand photos, screenshots, and documents offline on any phone.
+                            Read photos, screenshots, and photos of documents offline.
                         </Text>
                     </View>
 
                     <AppleCard>
                         <View style={styles.providerRow}>
                             <Image
-                                source={require('../assets/hugging-face.png')}
-                                accessibilityLabel="SmolVLM 256M"
+                                source={require('../assets/model-logos/qwen.png')}
+                                accessibilityLabel={QWEN_VISION_MODEL.name}
                                 style={styles.providerLogo}
                                 resizeMode="contain"
                             />
                             <View style={styles.providerText}>
                                 <Text style={[styles.providerCompany, isDark && styles.titleDark]}>
-                                    SmolVLM 256M Vision
+                                    {QWEN_VISION_MODEL.name}
                                 </Text>
                                 <Text style={[styles.providerModel, isDark && styles.mutedDark]}>
-                                    167 MB · Q8_0 GGUF · Fast on all devices
+                                    1.55 GB download · Runs offline
                                 </Text>
                             </View>
                         </View>
@@ -351,8 +352,8 @@ export default function ImageRecognisationPage({
                     <View style={styles.infoGap}>
                         <AppleCard>
                             <AppleInfoRow
-                                title="One Fast Model for All Phones"
-                                description="Once you continue, you can download SmolVLM 256M directly so image understanding works smoothly on every device."
+                                title="Read text in images"
+                                description="Ask about details in photos, read screenshot text, or summarize a photographed page."
                                 iconBg={isDark ? '#1D2D33' : '#F4F5F7'}
                                 icon={
                                     <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>

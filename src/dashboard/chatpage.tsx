@@ -5169,7 +5169,7 @@ export default function ChatPage({
                 '',
                 `${listLines}${otherLines}`,
                 '',
-                '> [!NOTE] **On-device Vision Not Active** — The current chat model is text-only, so I cannot inspect pixels inside photos yet. To analyze images offline, download **SmolVLM 256M Vision** (with its `mmproj` projector) in **Models → Vision**.',
+                '> [!NOTE] **On-device Vision Not Active** — The current chat model is text-only, so I cannot inspect pixels inside photos yet. To analyze images offline, download **Qwen3-VL 2B Instruct** in **Models → Vision**.',
             ].join('\n');
             const totalMs = Date.now() - genStart;
             applyChatUpdate(

@@ -1,3 +1,4 @@
+import { VISION_MODELS } from '../setup-pages/vision-models';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -85,7 +86,7 @@ function parseJsonArray(raw: string | null): string[] {
   }
 }
 
-function parseJsonRecord(raw: string | null): Record<string, { sizeBytes?: number; fileName?: string }> {
+function parseJsonRecord(raw: string | null): Record<string, { sizeBytes?: number; fileName?: string; mmprojPath?: string }> {
   if (!raw) return {};
   try {
     const parsed = JSON.parse(raw);
@@ -260,22 +261,24 @@ export default function ModelsSheet({
 
       const visionIds = parseJsonArray(visionIdsRaw);
       const visionFiles = parseJsonRecord(visionFilesRaw);
-      if (visionIds.length > 0 || visionFiles['smolvlm-256m-vision']) {
-        const file = visionFiles['smolvlm-256m-vision'];
-        const sizeBytes = file?.sizeBytes ?? 167 * 1024 * 1024;
+      const installedVisionModels = VISION_MODELS.filter((model) =>
+        visionIds.includes(model.id) || visionFiles[model.id]?.mmprojPath,
+      );
+      installedVisionModels.forEach((model, index) => {
+        const sizeBytes = Math.round((model.sizeMb + model.mmprojSizeMb) * 1024 * 1024);
         next.push({
-          id: 'smolvlm-256m-vision',
+          id: model.id,
           suite: 'vision',
-          name: 'SmolVLM 256M Vision',
-          company: 'Hugging Face',
-          params: '256M',
+          name: model.name,
+          company: model.ownedBy,
+          params: model.params,
           sizeLabel: formatBytes(sizeBytes),
           sizeBytes,
-          logo: HF_LOGO,
-          active: true,
+          logo: model.id === VISION_MODELS[0].id ? require('../assets/model-logos/qwen.png') : HF_LOGO,
+          active: index === 0,
           selectable: false,
         });
-      }
+      });
 
       const voiceIds = parseJsonArray(voiceIdsRaw);
       const voiceFiles = parseJsonRecord(voiceFilesRaw);

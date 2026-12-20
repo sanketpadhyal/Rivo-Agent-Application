@@ -1,3 +1,4 @@
+import { QWEN_VISION_MODEL } from '../vision-models';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -28,17 +29,8 @@ const VISION_FILES_STORAGE_KEY = '@rivo_downloaded_vision_model_files';
 const ACTIVE_VISION_DOWNLOAD_KEY = '@rivo_active_vision_download_model';
 
 const VISION_MODEL = {
-  id: 'smolvlm-256m-vision',
-  mmprojId: 'smolvlm-256m-vision-mmproj',
-  name: 'SmolVLM 256M Vision',
-  ownedBy: 'Hugging Face',
-  repo: 'ggml-org/SmolVLM-256M-Instruct-GGUF',
-  quant: 'Q8_0',
-  sizeMb: 167,
-  mmprojSizeMb: 99,
-  defaultFile: 'SmolVLM-256M-Instruct-Q8_0.gguf',
-  defaultMmprojFile: 'mmproj-SmolVLM-256M-Instruct-Q8_0.gguf',
-  logo: require('../../assets/hugging-face.png'),
+  ...QWEN_VISION_MODEL,
+  logo: require('../../assets/model-logos/qwen.png'),
 };
 
 interface NativeDownloadSnapshot {
@@ -564,11 +556,7 @@ export default function VisionModelDownloadingView({
         throw new Error(`Hugging Face returned HTTP ${treeRes.status}`);
       }
       const files = (await treeRes.json()) as { path?: string; size?: number }[];
-      const ggufs = files.filter(
-        (f) => f.path?.toLowerCase().endsWith('.gguf') && !/mmproj/i.test(f.path),
-      );
-      const picked =
-        ggufs.find((f) => /q8_0/i.test(f.path || '')) || ggufs[0];
+      const picked = files.find((file) => file.path === VISION_MODEL.defaultFile);
 
       if (!picked?.path) {
         throw new Error(`No .gguf file found in ${VISION_MODEL.repo}`);
@@ -592,7 +580,7 @@ export default function VisionModelDownloadingView({
 
       resumeUrlRef.current = downloadUrl;
       setResolvedFile(fileLabel);
-      setTotalMb(computedMb);
+      setTotalMb(computedMb + VISION_MODEL.mmprojSizeMb);
       setStage('downloading');
 
       await AsyncStorage.setItem(ACTIVE_VISION_DOWNLOAD_KEY, '1').catch(() => { });
@@ -740,7 +728,7 @@ export default function VisionModelDownloadingView({
                       : 'Download Vision Model'}
             </Text>
             <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-              {VISION_MODEL.name} · Fast on all devices
+              {VISION_MODEL.name} · Photos, screenshots, and image text
             </Text>
           </View>
 
