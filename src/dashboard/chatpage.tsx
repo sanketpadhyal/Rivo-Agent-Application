@@ -37,6 +37,7 @@ import ChatModelDownload, { CHAT_MODELS } from '../setup-pages/chatmodelpage/cha
 import ImageGenDownloadingView from '../setup-pages/imagegeneratorpage/image-gen-downloading-view';
 import VisionModelDownloadingView from '../setup-pages/imagerecognisationpage/vision-model-downloading-view';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
+import { speakWithVeena, stopVeena, veenaAudio } from './veena';
 import VoiceModelSetup from '../setup-pages/voicemodelpage/voice-model-setup';
 import UniversalLoader from '../universal-loader';
 import {
@@ -3345,12 +3346,6 @@ const EmptyChatHero = React.memo(function EmptyChatHero({
     );
 });
 
-const replySpeech = NativeModules.RivoSpeech as {
-    speakIndianEnglish?: (text: string, serial: number) => Promise<void>;
-    speakDeviceVoice?: (text: string, mixed: boolean, serial: number) => Promise<void>;
-    stop: () => void;
-} | undefined;
-
 function SpeakingWaveform({ color }: { color: string }) {
     const reduceMotion = useReduceMotion();
     const pulse = useRef(new Animated.Value(0)).current;
@@ -3746,7 +3741,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                                     />
                                 </Svg>
                             </Pressable>
-                            {replySpeech && !isQuizMessage ? (
+                            {veenaAudio && !isQuizMessage ? (
                                 <Pressable
                                     onPress={() => onSpeak(msg)}
                                     hitSlop={8}
@@ -3987,7 +3982,7 @@ export default function ChatPage({
 
     const stopReplySpeech = useCallback(() => {
         speechRequest.current = { serial: speechRequest.current.serial + 1, messageId: null };
-        replySpeech?.stop();
+        void stopVeena();
         setSpeakingId(null);
         setIsPlayingSpeech(false);
     }, []);
@@ -3996,7 +3991,7 @@ export default function ChatPage({
         stopReplySpeech();
         return () => {
             speechRequest.current = { serial: speechRequest.current.serial + 1, messageId: null };
-            replySpeech?.stop();
+            void stopVeena();
         };
     }, [activeChatId, stopReplySpeech]);
 
@@ -4013,7 +4008,7 @@ export default function ChatPage({
     }, []);
 
     const handleSpeakReply = useCallback(async (message: ChatMessage) => {
-        if (!replySpeech) return;
+        if (!veenaAudio || Object.keys(ongoingTasksRef.current).length > 0) return;
         if (speechRequest.current.messageId === message.id) {
             stopReplySpeech();
             return;
@@ -4029,15 +4024,8 @@ export default function ChatPage({
         setSpeakingId(message.id);
         setIsPlayingSpeech(false);
         triggerHaptic('tap');
-        replySpeech.stop();
         try {
-            if (replySpeech.speakIndianEnglish) {
-                await replySpeech.speakIndianEnglish(text, serial);
-            } else if (replySpeech.speakDeviceVoice) {
-                await replySpeech.speakDeviceVoice(text, false, serial);
-            } else {
-                throw new Error('Update Rivo to use Indian English.');
-            }
+            await speakWithVeena(text, serial);
         } catch (error) {
             if (speechRequest.current.serial === serial) {
                 Alert.alert('Read aloud', error instanceof Error ? error.message : 'The voice could not play this reply.');
@@ -4912,6 +4900,7 @@ export default function ChatPage({
         triggerHaptic('send');
         Keyboard.dismiss();
         setIsGenerating(true);
+        await stopVeena();
 
         if (sentAttachments.length === 0 && !wantImageGen && isQuizProgressQuery(trimmed)) {
             const text = await getQuizProgressReply(messages);

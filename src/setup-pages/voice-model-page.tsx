@@ -25,8 +25,8 @@ import {
 
 const VOICE_PROVIDERS = [
     {
-        company: 'Indian English',
-        model: 'Offline read aloud',
+        company: 'Veena · Kavya',
+        model: 'Neural Indian English',
         logo: require('../assets/setup-icons/voice-model.png'),
     },
 ] as const;
@@ -300,7 +300,7 @@ export default function VoiceModelPage({
                             Voice Model
                         </Text>
                         <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-                            Set up Indian English to read chat replies aloud offline.
+                            Download Veena to read chat replies aloud in Indian English.
                         </Text>
                     </View>
 
@@ -334,7 +334,7 @@ export default function VoiceModelPage({
                         <AppleCard>
                             <AppleInfoRow
                                 title="Offline read aloud"
-                                description="After installing English (India), tap the speaker below a chat reply to hear it."
+                                description="After downloading Veena, tap the speaker below a chat reply to hear it."
                                 iconBg={isDark ? '#1D2D33' : '#F4F5F7'}
                                 icon={
                                     <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>

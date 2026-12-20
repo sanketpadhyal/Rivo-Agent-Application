@@ -17,7 +17,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import BottomSheet from '../components/bottom-sheet';
 import { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
-import { hasIndianEnglishVoice } from '../setup-pages/voicemodelpage/voice-model-setup';
+import { hasVeenaVoice } from './veena';
 
 export type ModelSuiteType = 'chat' | 'vision' | 'voice' | 'imagegen';
 
@@ -205,7 +205,7 @@ export default function ModelsSheet({
         chatActive,
         chatFilesRaw,
         chatCustomRaw,
-        indianEnglishInstalled,
+        veenaInstalled,
         visionIdsRaw,
         visionFilesRaw,
         imagegenIdsRaw,
@@ -215,7 +215,7 @@ export default function ModelsSheet({
         AsyncStorage.getItem(CHAT_ACTIVE_KEY),
         AsyncStorage.getItem(CHAT_FILES_KEY),
         AsyncStorage.getItem(CHAT_CUSTOM_KEY),
-        hasIndianEnglishVoice(),
+        hasVeenaVoice(),
         AsyncStorage.getItem(VISION_STORAGE_KEY),
         AsyncStorage.getItem(VISION_FILES_KEY),
         AsyncStorage.getItem(IMAGEGEN_STORAGE_KEY),
@@ -270,14 +270,14 @@ export default function ModelsSheet({
         });
       });
 
-      if (indianEnglishInstalled) {
+      if (veenaInstalled) {
         next.push({
-          id: 'device-en-in',
+          id: 'veena-kavya-q4',
           suite: 'voice',
-          name: 'Indian English',
-          company: 'Android offline voice',
-          sizeLabel: '',
-          sizeBytes: 0,
+          name: 'Veena · Kavya',
+          company: 'Maya Research',
+          sizeLabel: '2.53 GB',
+          sizeBytes: 2525227190,
           logo: require('../assets/setup-icons/voice-model.png'),
           active: true,
           selectable: false,
