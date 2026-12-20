@@ -6,6 +6,7 @@ import {
     Animated,
     AppState,
     BackHandler,
+    DeviceEventEmitter,
     Dimensions,
     Easing,
     FlatList,
@@ -31,6 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import type { User } from '@react-native-firebase/auth';
 import BottomSheet from '../components/bottom-sheet';
+import { useReduceMotion } from '../navigation/page-transition';
 import ChatModelDownload, { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
 import ImageGenDownloadingView from '../setup-pages/imagegeneratorpage/image-gen-downloading-view';
 import VisionModelDownloadingView from '../setup-pages/imagerecognisationpage/vision-model-downloading-view';
@@ -3345,8 +3347,55 @@ const EmptyChatHero = React.memo(function EmptyChatHero({
 
 const replySpeech = NativeModules.RivoSpeech as {
     speak: (text: string) => Promise<void>;
+    speakWithStatus?: (text: string, serial: number) => Promise<void>;
     stop: () => void;
 } | undefined;
+
+function SpeakingWaveform({ color }: { color: string }) {
+    const reduceMotion = useReduceMotion();
+    const pulse = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        if (reduceMotion) return;
+        const animation = Animated.loop(Animated.sequence([
+            Animated.timing(pulse, {
+                toValue: 1,
+                duration: 360,
+                easing: Easing.inOut(Easing.sin),
+                useNativeDriver: true,
+                isInteraction: false,
+            }),
+            Animated.timing(pulse, {
+                toValue: 0,
+                duration: 360,
+                easing: Easing.inOut(Easing.sin),
+                useNativeDriver: true,
+                isInteraction: false,
+            }),
+        ]));
+        animation.start();
+        return () => animation.stop();
+    }, [pulse, reduceMotion]);
+
+    return (
+        <View style={styles.speakingWaveform} accessible={false}>
+            {[0.6, 1, 0.75].map((height, index) => (
+                <Animated.View key={height} style={[
+                    styles.speakingWaveformBar,
+                    {
+                        backgroundColor: color,
+                        transform: [{
+                            scaleY: reduceMotion ? height : pulse.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: index === 1 ? [height, 0.35] : [0.35, height],
+                            }),
+                        }],
+                    },
+                ]} />
+            ))}
+        </View>
+    );
+}
 
 const AssistantMessageView = React.memo(function AssistantMessageView({
     msg,
@@ -3357,6 +3406,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     onFeedback,
     onSpeak,
     isSpeaking,
+    isPlayingSpeech,
 }: {
     msg: ChatMessage;
     isDark: boolean;
@@ -3366,6 +3416,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     onFeedback: (id: string, vote: 'up' | 'down') => void;
     onSpeak: (message: ChatMessage) => void;
     isSpeaking: boolean;
+    isPlayingSpeech: boolean;
 }) {
     const [showThinking, setShowThinking] = useState(false);
     const userToggledThinkingRef = useRef(false);
@@ -3703,20 +3754,24 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                                     accessibilityLabel={isSpeaking ? 'Stop reading response' : 'Read response aloud'}
                                     style={styles.assistantActionBtn}
                                 >
-                                    <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
-                                        {isSpeaking ? (
-                                            <Rect x={6} y={6} width={12} height={12} rx={2} fill={accentBlue} />
-                                        ) : (
-                                            <Path
-                                                d="M3 9v6h4l5 4V5L7 9H3zm13-1a5.5 5.5 0 0 1 0 8m3-11a9.5 9.5 0 0 1 0 14"
-                                                fill="none"
-                                                stroke={mutedColor}
-                                                strokeWidth={1.7}
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                            />
-                                        )}
-                                    </Svg>
+                                    {isPlayingSpeech ? (
+                                        <SpeakingWaveform color={accentBlue} />
+                                    ) : (
+                                        <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                                            {isSpeaking ? (
+                                                <Rect x={6} y={6} width={12} height={12} rx={2} fill={accentBlue} />
+                                            ) : (
+                                                <Path
+                                                    d="M3 9v6h4l5 4V5L7 9H3zm13-1a5.5 5.5 0 0 1 0 8m3-11a9.5 9.5 0 0 1 0 14"
+                                                    fill="none"
+                                                    stroke={mutedColor}
+                                                    strokeWidth={1.7}
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                />
+                                            )}
+                                        </Svg>
+                                    )}
                                 </Pressable>
                             ) : null}
                         </>
@@ -3927,12 +3982,14 @@ export default function ChatPage({
     const [savedChats, setSavedChats] = useState<SavedChatSession[]>([]);
     const [activeChatId, setActiveChatId] = useState<string | null>(null);
     const [speakingId, setSpeakingId] = useState<string | null>(null);
+    const [isPlayingSpeech, setIsPlayingSpeech] = useState(false);
     const speechRequest = useRef({ serial: 0, messageId: null as string | null });
 
     const stopReplySpeech = useCallback(() => {
         speechRequest.current = { serial: speechRequest.current.serial + 1, messageId: null };
         replySpeech?.stop();
         setSpeakingId(null);
+        setIsPlayingSpeech(false);
     }, []);
 
     useEffect(() => {
@@ -3942,6 +3999,18 @@ export default function ChatPage({
             replySpeech?.stop();
         };
     }, [activeChatId, stopReplySpeech]);
+
+    useEffect(() => {
+        const subscription = DeviceEventEmitter.addListener(
+            'RivoSpeechPlayback',
+            ({ serial, playing }: { serial: number; playing: boolean }) => {
+                if (speechRequest.current.serial === serial && speechRequest.current.messageId) {
+                    setIsPlayingSpeech(playing);
+                }
+            },
+        );
+        return () => subscription.remove();
+    }, []);
 
     const handleSpeakReply = useCallback(async (message: ChatMessage) => {
         if (!replySpeech) return;
@@ -3958,9 +4027,14 @@ export default function ChatPage({
         const serial = speechRequest.current.serial + 1;
         speechRequest.current = { serial, messageId: message.id };
         setSpeakingId(message.id);
+        setIsPlayingSpeech(false);
         triggerHaptic('tap');
         try {
-            await replySpeech.speak(text);
+            if (replySpeech.speakWithStatus) {
+                await replySpeech.speakWithStatus(text, serial);
+            } else {
+                await replySpeech.speak(text);
+            }
         } catch (error) {
             if (speechRequest.current.serial === serial) {
                 Alert.alert('Read aloud', error instanceof Error ? error.message : 'The voice could not play this reply.');
@@ -3969,6 +4043,7 @@ export default function ChatPage({
             if (speechRequest.current.serial === serial) {
                 speechRequest.current = { serial, messageId: null };
                 setSpeakingId(null);
+                setIsPlayingSpeech(false);
             }
         }
     }, [stopReplySpeech]);
@@ -6986,6 +7061,7 @@ export default function ChatPage({
                                         onFeedback={handleMessageFeedback}
                                         onSpeak={handleSpeakReply}
                                         isSpeaking={speakingId === msg.id}
+                                        isPlayingSpeech={isPlayingSpeech && speakingId === msg.id}
                                     />
                                 </View>
                             );
@@ -10123,6 +10199,19 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 14,
         paddingTop: 2,
+    },
+    speakingWaveform: {
+        width: 16,
+        height: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 2,
+    },
+    speakingWaveformBar: {
+        width: 2,
+        height: 14,
+        borderRadius: 1,
     },
     assistantActionBtn: {
         paddingVertical: 2,

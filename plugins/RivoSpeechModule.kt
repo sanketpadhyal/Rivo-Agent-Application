@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -33,7 +34,20 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
   override fun getName() = "RivoSpeech"
 
   @ReactMethod
-  fun speak(text: String, promise: Promise) {
+  fun speak(text: String, promise: Promise) = startSpeech(text, null, promise)
+
+  @ReactMethod
+  fun speakWithStatus(text: String, serial: Int, promise: Promise) = startSpeech(text, serial, promise)
+
+  private fun emitPlayback(serial: Int?, playing: Boolean) {
+    if (serial == null || !context.hasActiveReactInstance()) return
+    val data = Arguments.createMap()
+    data.putInt("serial", serial)
+    data.putBoolean("playing", playing)
+    context.emitDeviceEvent("RivoSpeechPlayback", data)
+  }
+
+  private fun startSpeech(text: String, serial: Int?, promise: Promise) {
     if ("arm64-v8a" !in Build.SUPPORTED_ABIS) {
       promise.reject("UNSUPPORTED_VOICE_DEVICE", "Piper playback requires an ARM64 Android device.")
       return
@@ -47,7 +61,7 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
     try {
       worker.execute {
         try {
-          if (id == requestId.get()) synthesize(model, text, id)
+          if (id == requestId.get()) synthesize(model, text, id, serial)
           promise.resolve(null)
         } catch (error: Exception) {
           if (id == requestId.get()) promise.reject("VOICE_PLAYBACK_FAILED", "Could not play the Piper voice.", error)
@@ -62,7 +76,7 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
     }
   }
 
-  private fun synthesize(model: File, text: String, id: Int) {
+  private fun synthesize(model: File, text: String, id: Int, serial: Int?) {
     val engine = Native.load("crispasr", PiperEngine::class.java)
     val session = engine.crispasr_session_open_explicit(model.absolutePath, "piper", 2)
       ?: error("Could not open Piper model")
@@ -79,14 +93,14 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
         } finally {
           engine.crispasr_pcm_free(pcm)
         }
-        if (id == requestId.get()) play(samples, id)
+        if (id == requestId.get()) play(samples, id, serial)
       }
     } finally {
       engine.crispasr_session_close(session)
     }
   }
 
-  private fun play(samples: FloatArray, id: Int) {
+  private fun play(samples: FloatArray, id: Int, serial: Int?) {
     val pcm = ShortArray(samples.size) { index -> (samples[index].coerceIn(-1f, 1f) * 32767).toInt().toShort() }
     val track = AudioTrack.Builder()
       .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -96,13 +110,16 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
       .setTransferMode(AudioTrack.MODE_STATIC)
       .setBufferSizeInBytes(pcm.size * Short.SIZE_BYTES)
       .build()
+    var playing = false
     try {
       check(track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING) == pcm.size)
       synchronized(playbackLock) {
         if (id != requestId.get()) return
         playback = track
         track.play()
+        playing = true
       }
+      emitPlayback(serial, true)
       val deadline = android.os.SystemClock.elapsedRealtime() + samples.size * 1000L / 22050 + 2000L
       while (id == requestId.get() && track.playbackHeadPosition < samples.size &&
         android.os.SystemClock.elapsedRealtime() < deadline) {
@@ -113,6 +130,7 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
         if (playback === track) playback = null
         track.release()
       }
+      if (playing) emitPlayback(serial, false)
     }
   }
 
