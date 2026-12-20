@@ -65,7 +65,7 @@ const EXPLICIT_IMAGE_VERB_RE =
     /\b(generate|create|make|draw|paint|sketch|render|illustrate|design|imagine|produce|visualize|show me)\b/i;
 
 const IMAGE_NOUN_RE =
-    /\b(image|images|picture|pictures|pic|pics|photo|photos|illustration|artwork|art|drawing|painting|portrait|wallpaper|avatar|logo|icon|sketch|poster|scene|sticker|meme|diagram)\b/i;
+    /\b(image|images|picture|pictures|pic|pics|photo|photos|illustration|artwork|art|drawing|painting|portrait|wallpaper|avatar|logo|icon|sketch|poster|scene|sticker|meme)\b/i;
 
 export function isImageGenQuery(prompt: string): boolean {
     const clean = prompt.trim();
@@ -74,16 +74,18 @@ export function isImageGenQuery(prompt: string): boolean {
         return false;
     }
     const lower = clean.toLowerCase();
+    if (/\b(diagram|flowchart|circuit|graph|chart|table|er diagram|uml|sequence diagram)\b/i.test(lower)) {
+        return false;
+    }
     if (/^(draw|paint|sketch|imagine)\s+\S+/i.test(lower)) {
-        if (/\b(diagram|flowchart|circuit|graph|table)\b/i.test(lower)) return false;
         return true;
     }
     if (EXPLICIT_IMAGE_VERB_RE.test(lower) && IMAGE_NOUN_RE.test(lower)) {
         return true;
     }
-    if (/^(generate|create|make|render)\s+(?:a |an |the |me a |me an )?\S+/i.test(lower)) {
+    if (/^(generate|create|make|render)\s+(?:me\s+)?(?:a |an |the )?\S+/i.test(lower)) {
         if (NON_IMAGE_TARGET_RE.test(lower)) return false;
-        if (/^generate\s+(?:a |an |the )?/i.test(lower)) return true;
+        if (/^generate\s+(?:me\s+)?(?:a |an |the )?/i.test(lower)) return true;
     }
     return false;
 }
@@ -253,11 +255,24 @@ export async function generateLocalImage(options: {
     }
 
     try {
+        const cleanPrompt = options.prompt.trim();
+        const isStylizedPrompt = /\b(anime|manga|cartoon|watercolor|oil painting|painting|sketch|illustration|3d render|pixel art|concept art|cyberpunk|comic)\b/i.test(cleanPrompt);
+        const hasQualityCues = /\b(photography|photorealistic|hyperrealistic|dslr|85mm|50mm|35mm|high detail|sharp focus|4k|8k|studio lighting|natural lighting)\b/i.test(cleanPrompt);
+        const finalPrompt = isStylizedPrompt
+            ? hasQualityCues
+                ? cleanPrompt
+                : `${cleanPrompt}, high detail, sharp focus`
+            : hasQualityCues
+              ? cleanPrompt
+              : `${cleanPrompt}, realistic photography, natural lighting, sharp focus, high detail`;
+        const finalNegativePrompt = isStylizedPrompt
+            ? 'deformed, ugly, blurry, low quality, bad anatomy, watermark, text, oversaturated'
+            : 'deformed, ugly, blurry, low quality, bad anatomy, watermark, text, oversaturated, red tint, orange tint, monochrome, cartoon, 3d render, painting, illustration';
+
         const res = await RivoImageGen.generateImage({
             modelPath: model.filePath,
-            prompt: `${options.prompt}, realistic photography, natural lighting, sharp focus, high detail`,
-            negativePrompt:
-                'deformed, ugly, blurry, low quality, bad anatomy, watermark, text, oversaturated, red tint, orange tint, monochrome, cartoon, 3d render, painting, illustration',
+            prompt: finalPrompt,
+            negativePrompt: finalNegativePrompt,
             steps,
             width,
             height,

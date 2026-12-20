@@ -369,6 +369,18 @@ type FormattedBlock =
         index: number;
     };
 
+function cleanQuizOuterBold(text: string): string {
+    const trimmed = text.trim();
+    const boldCount = (trimmed.match(/\*\*/g) || []).length;
+    if (boldCount % 2 === 1 && trimmed.endsWith('**')) {
+        return trimmed.slice(0, -2).trim();
+    }
+    if (boldCount % 2 === 1 && trimmed.startsWith('**')) {
+        return trimmed.slice(2).trim();
+    }
+    return trimmed;
+}
+
 function parseQuizLines(rawLines: string[], quizIndex: number): Extract<FormattedBlock, { type: 'quiz' }> | null {
     let question = '';
     const options: QuizOption[] = [];
@@ -379,9 +391,9 @@ function parseQuizLines(rawLines: string[], quizIndex: number): Extract<Formatte
     for (const raw of rawLines) {
         const line = raw.trim();
         if (!line) continue;
-        const qMatch = line.match(/^(?:\*{0,2}(?:Q\d*|Question\s*\d*)\s*[:.)]\*{0,2}\s*)(.+)$/i);
-        if (qMatch && !question) {
-            question = qMatch[1].replace(/\*{2}$/g, '').trim();
+        const qMatch = line.match(/^(?:\*{0,2}(?:Q\d*|Question\s*\d*|\d+)\s*[:.)]\*{0,2}\s*)(.+)$/i);
+        if (qMatch && !question && options.length === 0) {
+            question = cleanQuizOuterBold(qMatch[1]);
             continue;
         }
         const ansMatch = line.match(/^(?:\*{0,2}(?:Correct(?:\s+Answer)?|Answer)\s*[:\-]\*{0,2}\s*)\*{0,2}\(?([A-D])\)?(?:\*{0,2}[\).:\-]|$|\s)/i);
@@ -391,13 +403,13 @@ function parseQuizLines(rawLines: string[], quizIndex: number): Extract<Formatte
         }
         const expMatch = line.match(/^(?:\*{0,2}Explanation\s*[:\-]\*{0,2}\s*)(.+)$/i);
         if (expMatch) {
-            explanation = expMatch[1].replace(/\*{2}$/g, '').trim();
+            explanation = cleanQuizOuterBold(expMatch[1]);
             continue;
         }
         const optMatch = line.match(/^(?:[-*•]\s*)?\*{0,2}\(?([A-D])\)?[\).:\-]\*{0,2}\s+(.+)$/i);
         if (optMatch && !answer && options.length < 4) {
             const label = optMatch[1].toUpperCase();
-            const optText = optMatch[2].replace(/\*{2}$/g, '').trim();
+            const optText = cleanQuizOuterBold(optMatch[2]);
             if (
                 !seenLabels.has(label) &&
                 !/^(?:correct|incorrect)\b/i.test(optText) &&
@@ -412,7 +424,7 @@ function parseQuizLines(rawLines: string[], quizIndex: number): Extract<Formatte
             continue;
         }
         if (!question && options.length === 0) {
-            question = line.replace(/^\d+[.)]\s*/, '').replace(/^\*\*|\*\*$/g, '').trim();
+            question = cleanQuizOuterBold(line.replace(/^\d+[.)]\s*/, ''));
         } else if (explanation && !/^A\)|^B\)|^C\)|^D\)/i.test(line)) {
             explanation = `${explanation} ${line}`.trim();
         }
@@ -509,7 +521,7 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
         if (
             !inCode &&
             !inMath &&
-            /^(?:\*{0,2}(?:Q\d*|Question\s*\d*)\s*[:.]\*{0,2}\s+)\S/i.test(trimmedLine)
+            /^(?:\*{0,2}(?:Q\d*|Question\s*\d*|\d+)\s*[:.)]\*{0,2}\s+)\S/i.test(trimmedLine)
         ) {
             const lookahead = lines.slice(i + 1, i + 10);
             const hasMcqOptions = lookahead.filter((l) =>
@@ -527,7 +539,7 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
                     }
                     if (
                         quizChunk.length >= 3 &&
-                        /^(?:\*{0,2}(?:Q\d*|Question\s*\d*)\s*[:.]\*{0,2}\s+)\S/i.test(nextTrim)
+                        /^(?:\*{0,2}(?:Q\d*|Question\s*\d*|\d+)\s*[:.)]\*{0,2}\s+)\S/i.test(nextTrim)
                     ) {
                         break;
                     }
@@ -1007,14 +1019,13 @@ async function saveQuizState(quizKey: string, state: CachedQuizState | null): Pr
 const QuizDeckView = React.memo(function QuizDeckView({
     items,
     isDark,
+    msgId,
 }: {
     items: Array<Extract<FormattedBlock, { type: 'quiz' }>>;
     isDark: boolean;
+    msgId?: string;
 }) {
-    const quizKey = items
-        .map((q) => q.question.slice(0, 48))
-        .join('|')
-        .toLowerCase();
+    const quizKey = `${msgId ? `${msgId}:` : ''}${(items[0]?.question || '').slice(0, 64).toLowerCase()}`;
     const initialCached = quizStateCache?.[quizKey];
     const [activeIdx, setActiveIdx] = useState(initialCached?.activeIdx ?? 0);
     const [answers, setAnswers] = useState<Record<number, string>>(initialCached?.answers ?? {});
@@ -1402,6 +1413,7 @@ function renderFormattedText(
     text: string,
     textColor: string,
     isDark: boolean,
+    msgId?: string,
 ) {
     const blocks = splitStreamingBlocks(text);
     const quizItems = blocks.filter(
@@ -1417,6 +1429,7 @@ function renderFormattedText(
                     key={`quiz-deck-${idx}`}
                     items={quizItems}
                     isDark={isDark}
+                    msgId={msgId}
                 />
             );
         }
@@ -2971,7 +2984,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
 
             {smoothedText ? (
                 <View style={styles.assistantBody}>
-                    {renderFormattedText(smoothedText, textPrimary, isDark)}
+                    {renderFormattedText(smoothedText, textPrimary, isDark, msg.id)}
                 </View>
             ) : null}
 
@@ -3401,7 +3414,7 @@ export default function ChatPage({
     const userScrolledUpRef = useRef(false);
     const isUserDraggingRef = useRef(false);
     const lastContentHeightRef = useRef(0);
-    const wasInterruptedRef = useRef(false);
+    const cancelledChatIdsRef = useRef<Set<string>>(new Set());
     const modalOpenRef = useRef(false);
     const closeModelRef = useRef<(() => void) | null>(null);
     const closeDownloadingRef = useRef<(() => void) | null>(null);
@@ -3465,16 +3478,71 @@ export default function ChatPage({
     }, [loadChatModels, isActive, modelsOpen, activeDownloader]);
 
     useEffect(() => {
-        modalOpenRef.current = menuOpen || accountOpen || modelsOpen || modelDropdownOpen || activeDownloader !== null;
-    }, [menuOpen, accountOpen, modelsOpen, modelDropdownOpen, activeDownloader]);
+        modalOpenRef.current =
+            menuOpen ||
+            accountOpen ||
+            settingsOpen ||
+            modelsOpen ||
+            modelDropdownOpen ||
+            mediaSheetOpen ||
+            contextSheetOpen ||
+            usageSheetOpen ||
+            appMediaSheetOpen ||
+            Boolean(renameTarget) ||
+            Boolean(chatMenuId) ||
+            activeDownloader !== null;
+    }, [
+        menuOpen,
+        accountOpen,
+        settingsOpen,
+        modelsOpen,
+        modelDropdownOpen,
+        mediaSheetOpen,
+        contextSheetOpen,
+        usageSheetOpen,
+        appMediaSheetOpen,
+        renameTarget,
+        chatMenuId,
+        activeDownloader,
+    ]);
 
     useEffect(() => {
-        if (!isActive || menuOpen || accountOpen || modelsOpen || modelDropdownOpen || activeDownloader !== null) return undefined;
+        if (
+            !isActive ||
+            menuOpen ||
+            accountOpen ||
+            settingsOpen ||
+            modelsOpen ||
+            modelDropdownOpen ||
+            mediaSheetOpen ||
+            contextSheetOpen ||
+            usageSheetOpen ||
+            appMediaSheetOpen ||
+            Boolean(renameTarget) ||
+            Boolean(chatMenuId) ||
+            activeDownloader !== null
+        ) {
+            return undefined;
+        }
         const timer = setTimeout(() => {
             inputRef.current?.focus();
         }, 280);
         return () => clearTimeout(timer);
-    }, [isActive, menuOpen, accountOpen, modelsOpen, modelDropdownOpen, activeDownloader]);
+    }, [
+        isActive,
+        menuOpen,
+        accountOpen,
+        settingsOpen,
+        modelsOpen,
+        modelDropdownOpen,
+        mediaSheetOpen,
+        contextSheetOpen,
+        usageSheetOpen,
+        appMediaSheetOpen,
+        renameTarget,
+        chatMenuId,
+        activeDownloader,
+    ]);
 
     const animateDrawer = useCallback((open: boolean) => {
         menuOpenRef.current = open;
@@ -3751,10 +3819,14 @@ export default function ChatPage({
     const handleSend = async (overrideText?: string) => {
         const trimmed = (typeof overrideText === 'string' ? overrideText : input).trim();
         const sentAttachments = pendingAttachments.slice(0, 3);
-        if ((!trimmed && sentAttachments.length === 0) || isGenerating) return;
+        if ((!trimmed && sentAttachments.length === 0) || isGenerating || Object.keys(ongoingTasksRef.current).length > 0) return;
         const wantImageGen = sentAttachments.length === 0 && isImageGenQuery(trimmed);
         const imageSubject = wantImageGen ? extractImageSubject(trimmed) : '';
         const initialEtaSec = wantImageGen ? estimateImageGenSeconds(IMAGEGEN_DEFAULT_STEPS) : 0;
+        const targetModel = activeChatModel ?? {
+            id: 'qwen-3.5-0.8b',
+            name: 'Qwen 3.5 0.8B',
+        };
         const toolMeta = sentAttachments.length > 0
             ? getToolLabelForAttachments(sentAttachments)
             : null;
@@ -3770,6 +3842,8 @@ export default function ChatPage({
         const targetChatId = activeChatId || `chat-${now}`;
         const isStartingNewChat = !activeChatId;
         activeChatIdRef.current = targetChatId;
+        cancelledChatIdsRef.current.delete(targetChatId);
+        const isTargetCancelled = () => cancelledChatIdsRef.current.has(targetChatId);
         if (isStartingNewChat) {
             setActiveChatId(targetChatId);
         }
@@ -3780,9 +3854,7 @@ export default function ChatPage({
             thinking: '',
             phase: 'processing',
             statusText: wantImageGen
-                ? activeChatModel?.name
-                    ? `Analyzing prompt with ${activeChatModel.name}...`
-                    : 'Analyzing prompt...'
+                ? `Analyzing prompt with ${targetModel.name}...`
                 : toolMeta
                     ? `Loading ${toolMeta.toolName}...`
                     : mode === 'Thinking'
@@ -3857,6 +3929,7 @@ export default function ChatPage({
         };
 
         const finishTask = () => {
+            cancelledChatIdsRef.current.delete(targetChatId);
             setOngoingTasks((prev) => {
                 const next = { ...prev };
                 delete next[targetChatId];
@@ -3870,7 +3943,7 @@ export default function ChatPage({
             targetSessionId: string,
             titleHistory: Array<{ role: 'user' | 'assistant'; text: string }>,
         ) => {
-            generateChatTitle(titleHistory, targetModel?.id)
+            generateChatTitle(titleHistory, targetModel.id, targetModel.name)
                 .then((aiTitle) => {
                     if (!aiTitle) return;
                     setSavedChats((prev) => {
@@ -3898,7 +3971,7 @@ export default function ChatPage({
                 if ((att.kind === 'pdf' || att.kind === 'file') && att.uri && mediaLib?.extractTextFromFile) {
                     let extracted = '';
                     try {
-                        extracted = (await mediaLib.extractTextFromFile(att.uri, 5000)) || '';
+                        extracted = (await mediaLib.extractTextFromFile(att.uri, 8000)) || '';
                     } catch {
                         extracted = '';
                     }
@@ -3961,7 +4034,8 @@ export default function ChatPage({
             try {
                 const firstTitle = await generateChatTitle(
                     [{ role: 'user', text: trimmed }],
-                    activeChatModel?.id,
+                    targetModel.id,
+                    targetModel.name,
                 );
                 if (firstTitle) {
                     setSavedChats((prev) => {
@@ -3981,7 +4055,7 @@ export default function ChatPage({
         if (sentAttachments.length > 0) {
             await yieldFrame(180);
             for (let i = 0; i < sentAttachments.length; i += 1) {
-                if (wasInterruptedRef.current) break;
+                if (isTargetCancelled()) break;
                 const item = sentAttachments[i];
                 const label = item.kind === 'image' ? 'image' : item.kind === 'pdf' ? 'PDF' : 'file';
                 updateAssistantStatus(
@@ -3990,7 +4064,7 @@ export default function ChatPage({
                         : `Scanning ${label}...`,
                 );
                 await yieldFrame(260);
-                if (wasInterruptedRef.current) break;
+                if (isTargetCancelled()) break;
                 updateAssistantStatus(
                     sentAttachments.length > 1
                         ? `Scanned ${i + 1}/${sentAttachments.length}`
@@ -3998,22 +4072,22 @@ export default function ChatPage({
                 );
                 await yieldFrame(120);
             }
-            if (!wasInterruptedRef.current) {
+            if (!isTargetCancelled()) {
                 updateAssistantStatus('Reading...');
             }
         } else {
             await yieldFrame(16);
         }
-        if (wantImageGen && !wasInterruptedRef.current) {
+        if (wantImageGen && !isTargetCancelled()) {
             const genStart = Date.now();
             try {
                 const promptAnalysis = await refineImagePromptWithChatModel({
                     rawPrompt: trimmed,
-                    modelId: activeChatModel?.id,
-                    modelName: activeChatModel?.name,
+                    modelId: targetModel.id,
+                    modelName: targetModel.name,
                     onStatus: (status) => updateAssistantStatus(status),
                     onToken: (partial) => {
-                        setMessages((prev) =>
+                        applyChatUpdate((prev) =>
                             prev.map((m) =>
                                 m.id === assistantId
                                     ? {
@@ -4026,10 +4100,10 @@ export default function ChatPage({
                             ),
                         );
                     },
-                    isCancelled: () => wasInterruptedRef.current,
+                    isCancelled: isTargetCancelled,
                 });
 
-                if (wasInterruptedRef.current) {
+                if (isTargetCancelled()) {
                     const finishedAt = Date.now();
                     applyChatUpdate(
                         (prev) =>
@@ -4083,7 +4157,27 @@ export default function ChatPage({
                     ),
                 );
                 await yieldFrame(260);
-                if (wasInterruptedRef.current) return;
+                if (isTargetCancelled()) {
+                    const finishedAt = Date.now();
+                    applyChatUpdate(
+                        (prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? {
+                                          ...m,
+                                          text: '',
+                                          statusText: '',
+                                          streaming: false,
+                                          interrupted: true,
+                                          elapsedMs: finishedAt - genStart,
+                                          finishedAt,
+                                      }
+                                    : m,
+                            ),
+                        true,
+                    );
+                    return;
+                }
 
                 setOngoingTasks((prev) => ({
                     ...prev,
@@ -4114,7 +4208,7 @@ export default function ChatPage({
                 const imgResult = await generateLocalImage({
                     prompt: promptAnalysis.refinedPrompt,
                     steps: IMAGEGEN_DEFAULT_STEPS,
-                    isCancelled: () => wasInterruptedRef.current,
+                    isCancelled: isTargetCancelled,
                     onProgress: (ev) => {
                         setOngoingTasks((prev) => ({
                             ...prev,
@@ -4235,7 +4329,7 @@ export default function ChatPage({
             return;
         }
         const hasImageAttachments = sentAttachments.some((a) => a.kind === 'image');
-        if (hasImageAttachments && !wasInterruptedRef.current) {
+        if (hasImageAttachments && !isTargetCancelled()) {
             const genStart = Date.now();
             const imageItems = sentAttachments.filter((a) => a.kind === 'image');
             const imageUris = imageItems.map((a) => a.uri).filter((u): u is string => Boolean(u));
@@ -4247,7 +4341,7 @@ export default function ChatPage({
                         prompt: trimmed || 'Describe what is shown in these images.',
                         profile,
                         onUpdate: (update) => {
-                            setMessages((prev) =>
+                            applyChatUpdate((prev) =>
                                 prev.map((m) =>
                                     m.id === assistantId
                                         ? {
@@ -4265,20 +4359,23 @@ export default function ChatPage({
                     const visionTokens =
                         estimateTokens(trimmed) + imageUris.length * 256 + estimateTokens(visionFinal.content);
                     trackTokens('vision', visionTokens);
-                    setMessages((prev) =>
-                        prev.map((m) =>
-                            m.id === assistantId
-                                ? {
-                                    ...m,
-                                    text: visionFinal.content,
-                                    elapsedMs: totalMs,
-                                    tokensUsed: visionTokens,
-                                    finishedAt: Date.now(),
-                                    interrupted: wasInterruptedRef.current,
-                                    streaming: false,
-                                }
-                                : m,
-                        ),
+                    applyChatUpdate(
+                        (prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? {
+                                        ...m,
+                                        text: visionFinal.content,
+                                        statusText: '',
+                                        elapsedMs: totalMs,
+                                        tokensUsed: visionTokens,
+                                        finishedAt: Date.now(),
+                                        interrupted: isTargetCancelled(),
+                                        streaming: false,
+                                    }
+                                    : m,
+                            ),
+                        true,
                     );
                     if (visionFinal.content.trim()) {
                         updateSessionAiTitle(targetChatId, [
@@ -4291,18 +4388,21 @@ export default function ChatPage({
                         err instanceof Error
                             ? err.message
                             : 'Unable to analyze attached image(s) on this device.';
-                    setMessages((prev) =>
-                        prev.map((m) =>
-                            m.id === assistantId
-                                ? {
-                                    ...m,
-                                    text: `> [!WARNING] Image Reader failed — ${errMsg}`,
-                                    elapsedMs: Date.now() - genStart,
-                                    finishedAt: Date.now(),
-                                    streaming: false,
-                                }
-                                : m,
-                        ),
+                    applyChatUpdate(
+                        (prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? {
+                                        ...m,
+                                        text: `> [!WARNING] Image Reader failed — ${errMsg}`,
+                                        statusText: '',
+                                        elapsedMs: Date.now() - genStart,
+                                        finishedAt: Date.now(),
+                                        streaming: false,
+                                    }
+                                    : m,
+                            ),
+                        true,
                     );
                 } finally {
                     finishTask();
@@ -4325,18 +4425,21 @@ export default function ChatPage({
                 '> [!NOTE] **On-device Vision Not Active** — The current chat model is text-only, so I cannot inspect pixels inside photos yet. To analyze images offline, download **SmolVLM 256M Vision** (with its `mmproj` projector) in **Models → Vision**.',
             ].join('\n');
             const totalMs = Date.now() - genStart;
-            setMessages((prev) =>
-                prev.map((m) =>
-                    m.id === assistantId
-                        ? {
-                            ...m,
-                            text: reply,
-                            elapsedMs: totalMs,
-                            finishedAt: Date.now(),
-                            streaming: false,
-                        }
-                        : m,
-                ),
+            applyChatUpdate(
+                (prev) =>
+                    prev.map((m) =>
+                        m.id === assistantId
+                            ? {
+                                ...m,
+                                text: reply,
+                                statusText: '',
+                                elapsedMs: totalMs,
+                                finishedAt: Date.now(),
+                                streaming: false,
+                            }
+                            : m,
+                    ),
+                true,
             );
             finishTask();
             triggerHaptic('done');
@@ -4373,11 +4476,6 @@ export default function ChatPage({
         };
         setTimeout(() => tryScrollToNewTurn(0), 50);
 
-        const targetModel = activeChatModel ?? {
-            id: 'qwen-3.5-0.8b',
-            name: 'Qwen 3.5 0.8B',
-        };
-
         let effectiveHistory = nextHistory;
         const preSendStats = getContextStats(
             targetModel.id,
@@ -4387,7 +4485,7 @@ export default function ChatPage({
         );
         if (preSendStats.percent >= 80 && messages.length >= 4) {
             setIsCompacting(true);
-            setMessages((prev) =>
+            applyChatUpdate((prev) =>
                 prev.map((m) =>
                     m.id === assistantId
                         ? { ...m, statusText: 'Compacting context...' }
@@ -4415,7 +4513,7 @@ export default function ChatPage({
                             statusText: mode === 'Thinking' ? 'Analyzing prompt...' : 'Reading prompt...',
                         },
                     ];
-                    setMessages(compactedMessages);
+                    applyChatUpdate(() => compactedMessages, true);
                     effectiveHistory = [
                         { role: 'assistant', text: summary },
                         ...kept.map((m) => ({ role: m.role, text: m.text })),
@@ -4424,7 +4522,7 @@ export default function ChatPage({
                 }
             } finally {
                 setIsCompacting(false);
-                setMessages((prev) =>
+                applyChatUpdate((prev) =>
                     prev.map((m) =>
                         m.id === assistantId && m.statusText === 'Compacting context...'
                             ? { ...m, statusText: mode === 'Thinking' ? 'Analyzing prompt...' : 'Reading prompt...' }
@@ -4434,15 +4532,10 @@ export default function ChatPage({
             }
         }
 
-        const sessionId = activeChatId || `chat-${now}`;
-        if (!activeChatId) {
-            setActiveChatId(sessionId);
-        }
-
+        const sessionId = targetChatId;
         const genStart = Date.now();
         let thoughtStart: number | null = null;
         let thoughtDurationMs = 0;
-        wasInterruptedRef.current = false;
 
         try {
             const final = await generateLocalReply({
@@ -4457,7 +4550,7 @@ export default function ChatPage({
                     } else if (update.phase === 'generating' && thoughtStart !== null && thoughtDurationMs === 0) {
                         thoughtDurationMs = Date.now() - thoughtStart;
                     }
-                    setMessages((prev) =>
+                    applyChatUpdate((prev) =>
                         prev.map((m) =>
                             m.id === assistantId
                                 ? {
@@ -4473,7 +4566,7 @@ export default function ChatPage({
                 },
             });
             const totalMs = Date.now() - genStart;
-            const interrupted = wasInterruptedRef.current;
+            const interrupted = isTargetCancelled();
             const finalReplyText = final.content || (interrupted ? '' : 'Done.');
             const chatTokens =
                 estimateTokens(nextHistory.map((m) => m.text).join(' ')) +
@@ -4487,6 +4580,7 @@ export default function ChatPage({
                             ? {
                                 ...m,
                                 text: finalReplyText,
+                                statusText: '',
                                 thinking: final.thinking || m.thinking,
                                 thoughtMs: thoughtDurationMs > 0 ? thoughtDurationMs : undefined,
                                 elapsedMs: totalMs,
@@ -4501,7 +4595,7 @@ export default function ChatPage({
             );
             finishTask();
             triggerHaptic('done');
-            if (!userScrolledUpRef.current && finalReplyText.length > 260) {
+            if (!userScrolledUpRef.current && activeChatIdRef.current === targetChatId && finalReplyText.length > 260) {
                 setTimeout(() => {
                     scrollRef.current?.scrollToEnd({ animated: true });
                 }, 90);
@@ -4519,18 +4613,21 @@ export default function ChatPage({
             const needsNativeBuild = /null|undefined|NativeModules|initLlama|RNLlama/i.test(
                 errMsg,
             );
-            setMessages((prev) =>
-                prev.map((m) =>
-                    m.id === assistantId
-                        ? {
-                            ...m,
-                            text: needsNativeBuild
-                                ? 'Local llama.cpp runtime was just added. Build & install the Android app once so native inference is linked.'
-                                : errMsg,
-                            streaming: false,
-                        }
-                        : m,
-                ),
+            applyChatUpdate(
+                (prev) =>
+                    prev.map((m) =>
+                        m.id === assistantId
+                            ? {
+                                ...m,
+                                text: needsNativeBuild
+                                    ? 'Local llama.cpp runtime was just added. Build & install the Android app once so native inference is linked.'
+                                    : errMsg,
+                                statusText: '',
+                                streaming: false,
+                            }
+                            : m,
+                    ),
+                true,
             );
         } finally {
             finishTask();
@@ -4753,7 +4850,14 @@ export default function ChatPage({
             const others = prev.filter((c) => c.id !== sessionId);
             const resolvedTitle = existing?.title || title;
             const next: SavedChatSession[] = [
-                { id: sessionId, title: resolvedTitle, updatedAt: Date.now(), messages: cleaned },
+                {
+                    id: sessionId,
+                    title: resolvedTitle,
+                    titleLocked: existing?.titleLocked,
+                    updatedAt: Date.now(),
+                    messages: cleaned,
+                    pinned: existing?.pinned,
+                },
                 ...others,
             ].slice(0, 40);
             AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
@@ -6204,7 +6308,9 @@ export default function ChatPage({
                                         isGenerating
                                             ? () => {
                                                 triggerHaptic('stop');
-                                                wasInterruptedRef.current = true;
+                                                if (activeChatIdRef.current) {
+                                                    cancelledChatIdsRef.current.add(activeChatIdRef.current);
+                                                }
                                                 stopLocalGeneration();
                                                 cancelLocalImageGeneration();
                                             }

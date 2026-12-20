@@ -47,6 +47,7 @@ const REASONING_PAIRS: Array<[RegExp, RegExp]> = [
 
 let cachedModelId: string | null = null;
 let cachedCtx: LlamaContext | null = null;
+let cachedNCtx = 0;
 let activeCtx: LlamaContext | null = null;
 let stopRequested = false;
 
@@ -300,6 +301,7 @@ export async function releaseLocalModel(): Promise<void> {
   }
   cachedCtx = null;
   cachedModelId = null;
+  cachedNCtx = 0;
   activeCtx = null;
 }
 
@@ -358,22 +360,32 @@ function sanitizeRepeatedOutput(text: string): string {
   return clean;
 }
 
-function looksCutOff(text: string): boolean {
+function hasStructuralTruncation(text: string): boolean {
   const trimmed = text.trim();
-  if (trimmed.length < 24) return false;
+  if (trimmed.length < 16) return false;
   const fenceCount = (trimmed.match(/```/g) || []).length;
   if (fenceCount % 2 === 1) return true;
   const boldCount = (trimmed.match(/\*\*/g) || []).length;
   if (boldCount % 2 === 1) return true;
-  if (/\([^(]*$/.test(trimmed.slice(-120))) return true;
+  const quizOpenCount = (trimmed.match(/^:::quiz\b/gim) || []).length;
+  const quizCloseCount = (trimmed.match(/^:::\s*$/gm) || []).length;
+  if (quizOpenCount > quizCloseCount) return true;
+  return /\([^(]*$/.test(trimmed.slice(-120));
+}
+
+function looksCutOff(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length < 24) return false;
+  if (hasStructuralTruncation(trimmed)) return true;
   const lastLine = trimmed.split('\n').pop()?.trim() ?? '';
   if (!lastLine) return false;
+  if (/^:::\s*$/.test(lastLine)) return false;
   if (/^#{1,6}\s/.test(lastLine)) return true;
-  if (/^(?:\d+\.|[-*•])\s*\*{0,2}[A-Za-z0-9]/.test(lastLine) && !/[.!?:"'`)\]|%]$/.test(lastLine)) {
+  if (/^(?:\d+\.|[-*•])\s*\*{0,2}[A-Za-z0-9]/.test(lastLine) && !/[.!?:"'`)\]|%*0-9]$/.test(lastLine)) {
     return true;
   }
-  if (/^>\s/.test(lastLine) && !/[.!?:"'`)\]]$/.test(lastLine)) return true;
-  return /[A-Za-z0-9,;:\-(\[{/*+]$/.test(lastLine);
+  if (/^>\s/.test(lastLine) && !/[.!?:"'`)\]*]$/.test(lastLine)) return true;
+  return /[,;\-(\[{+]$/.test(lastLine) || (/:\s*$/.test(lastLine) && !/^:::$/.test(lastLine));
 }
 
 function mergeContinuationText(base: string, chunk: string): string {
@@ -515,7 +527,7 @@ export async function generateLocalReply(params: {
     );
   }
 
-  let ctx = cachedModelId === modelId ? cachedCtx : null;
+  let ctx = cachedModelId === modelId && cachedNCtx >= cfg.nCtx ? cachedCtx : null;
 
   if (!ctx) {
     if (cachedCtx) {
@@ -525,6 +537,7 @@ export async function generateLocalReply(params: {
       }
       cachedCtx = null;
       cachedModelId = null;
+      cachedNCtx = 0;
     }
 
     onUpdate({
@@ -561,6 +574,7 @@ export async function generateLocalReply(params: {
 
     cachedCtx = ctx;
     cachedModelId = modelId;
+    cachedNCtx = cfg.nCtx;
   }
 
   activeCtx = ctx;
@@ -802,10 +816,10 @@ export async function generateLocalReply(params: {
         (sum, m) => sum + estimateTokens(typeof m.content === 'string' ? m.content : ''),
         0,
       );
-      const dynamicHeadroom = Math.max(768, cfg.nCtx - passMsgTokens - 64);
+      const remainingCtx = Math.max(256, cfg.nCtx - passMsgTokens - 32);
       const passPredict = isContinuation
-        ? Math.min(dynamicHeadroom, Math.max(768, Math.floor(cfg.nCtx * 0.5)))
-        : Math.max(cfg.nPredict, dynamicHeadroom);
+        ? Math.min(remainingCtx, Math.max(512, Math.floor(cfg.nCtx * 0.45)))
+        : Math.min(remainingCtx, Math.max(cfg.nPredict, Math.floor(remainingCtx * 0.9)));
 
       if (isContinuation) {
         if (forceCompact) {
@@ -868,10 +882,11 @@ export async function generateLocalReply(params: {
         Boolean(result.context_full) ||
         Boolean(result.truncated) ||
         result.stopped_limit > 0;
+      const cleanStop = Boolean(result.stopped_eos) || Boolean(result.stopped_word);
+      const structuralCut = hasStructuralTruncation(accumulatedContent);
       const abruptStop =
-        !result.stopped_word &&
-        looksCutOff(accumulatedContent) &&
-        (!result.stopped_eos || !isContinuation);
+        structuralCut ||
+        (!cleanStop && !hitLimit && looksCutOff(accumulatedContent));
 
       if (stopRequested || outcome.loopDetected) {
         break;
@@ -930,6 +945,10 @@ export async function generateLocalReply(params: {
         n_predict: Math.min(900, cfg.nPredict),
         temperature: cfg.temperature,
         top_p: cfg.topP,
+        penalty_last_n: 128,
+        penalty_repeat: 1.18,
+        penalty_freq: 0.2,
+        penalty_present: 0.15,
         chat_template_kwargs: {
           enable_thinking: false,
         },
@@ -1063,6 +1082,7 @@ export async function generateVisionReply(params: {
     }
     cachedCtx = null;
     cachedModelId = null;
+    cachedNCtx = 0;
   }
 
   onUpdate({
@@ -1214,7 +1234,7 @@ export async function generateVisionReply(params: {
               ],
             },
           ],
-          n_predict: 160,
+          n_predict: 260,
           temperature: 0.25,
           top_p: 0.9,
           penalty_last_n: 128,
@@ -1228,7 +1248,9 @@ export async function generateVisionReply(params: {
       );
 
       const finalChunk = prettifyVisionReply(
-        stripControlTokens(result.content || result.text || latestChunk || rawStream),
+        sanitizeRepeatedOutput(
+          stripControlTokens(result.content || result.text || latestChunk || rawStream),
+        ),
       );
       sections.push(`${prefix}${finalChunk || 'Could not extract a clear description for this image.'}`);
       onUpdate({
@@ -1264,6 +1286,7 @@ export async function generateVisionReply(params: {
 export async function generateChatTitle(
   history: ChatHistoryTurn[],
   modelId?: string,
+  modelName?: string,
 ): Promise<string | null> {
   if (history.length < 1) return null;
   if (activeCtx) return null;
@@ -1273,9 +1296,15 @@ export async function generateChatTitle(
     try {
       const fp = await getModelFilePath(modelId);
       if (fp) {
+        const targetNCtx = getModelRuntimeConfig(
+          modelId,
+          modelName || modelId,
+          'Instant',
+          '',
+        ).nCtx;
         ctx = await initLlama({
           model: fp,
-          n_ctx: 1024,
+          n_ctx: targetNCtx,
           n_batch: 256,
           n_threads: 4,
           flash_attn_type: 'auto',
@@ -1284,6 +1313,7 @@ export async function generateChatTitle(
         });
         cachedCtx = ctx;
         cachedModelId = modelId;
+        cachedNCtx = targetNCtx;
       }
     } catch {
       ctx = null;
@@ -1319,9 +1349,11 @@ export async function generateChatTitle(
         },
       ],
       jinja: true,
-      n_predict: 64,
+      n_predict: 48,
       temperature: 0.15,
       top_p: 0.85,
+      penalty_last_n: 64,
+      penalty_repeat: 1.15,
       chat_template_kwargs: {
         enable_thinking: false,
       },
@@ -1447,6 +1479,7 @@ export async function refineImagePromptWithChatModel(params: {
       }
       cachedCtx = null;
       cachedModelId = null;
+      cachedNCtx = 0;
     }
     try {
       const fp = await getModelFilePath(modelId);
@@ -1464,6 +1497,7 @@ export async function refineImagePromptWithChatModel(params: {
       });
       cachedCtx = ctx;
       cachedModelId = modelId;
+      cachedNCtx = 1024;
     } catch {
       return { refinedPrompt: trimmed, analyzed: false };
     }
@@ -1473,6 +1507,8 @@ export async function refineImagePromptWithChatModel(params: {
     return { refinedPrompt: trimmed, analyzed: false };
   }
 
+  activeCtx = ctx;
+  stopRequested = false;
   let refined = trimmed;
   let analyzed = false;
   let streamedRaw = '';
