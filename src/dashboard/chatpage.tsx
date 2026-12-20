@@ -5328,7 +5328,7 @@ export default function ChatPage({
                         style={[
                             styles.emptyStage,
                             {
-                                paddingBottom: insets.bottom + 110,
+                                paddingBottom: insets.bottom + 118,
                                 transform: [
                                     {
                                         translateY: keyboardShiftAnim.interpolate({
@@ -8256,10 +8256,10 @@ const styles = StyleSheet.create({
     emptyStage: {
         flex: 1,
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: 'flex-end',
         paddingHorizontal: 16,
         paddingTop: 58,
-        gap: 24,
+        gap: 28,
     },
     emptyHeroCenter: {
         alignItems: 'center',
