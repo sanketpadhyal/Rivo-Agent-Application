@@ -7422,7 +7422,7 @@ export default function ChatPage({
                                                     {
                                                         translateX: modeMenuAnim.interpolate({
                                                             inputRange: [0, 1],
-                                                            outputRange: [48, 0],
+                                                            outputRange: [38, 0],
                                                         }),
                                                     },
                                                     {
@@ -7434,7 +7434,7 @@ export default function ChatPage({
                                                     {
                                                         scaleX: modeMenuAnim.interpolate({
                                                             inputRange: [0, 1],
-                                                            outputRange: [0.35, 1],
+                                                            outputRange: [0.39, 1],
                                                         }),
                                                     },
                                                     {
@@ -7486,29 +7486,6 @@ export default function ChatPage({
                                                             },
                                                         ]}
                                                     >
-                                                        <View style={styles.modeOptionIconWrap}>
-                                                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
-                                                                {opt.key === 'Instant' ? (
-                                                                    <Path
-                                                                        d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"
-                                                                        fill="none"
-                                                                        stroke={selected ? accentBlue : textPrimary}
-                                                                        strokeWidth={1.85}
-                                                                        strokeLinecap="round"
-                                                                        strokeLinejoin="round"
-                                                                    />
-                                                                ) : (
-                                                                    <Path
-                                                                        d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.1V17h6v-.2c0-.8.3-1.6 1-2.1A7 7 0 0 0 12 2z"
-                                                                        fill="none"
-                                                                        stroke={selected ? accentBlue : textPrimary}
-                                                                        strokeWidth={1.85}
-                                                                        strokeLinecap="round"
-                                                                        strokeLinejoin="round"
-                                                                    />
-                                                                )}
-                                                            </Svg>
-                                                        </View>
                                                         <View style={styles.modeOptionTextCol}>
                                                             <Text
                                                                 style={[
@@ -10970,9 +10947,9 @@ const styles = StyleSheet.create({
     },
     modeMorphBox: {
         position: 'absolute',
-        right: -24,
+        right: -20,
         bottom: 0,
-        width: 244,
+        width: 216,
         height: 120,
         borderRadius: 18,
         borderWidth: StyleSheet.hairlineWidth,
@@ -10984,19 +10961,14 @@ const styles = StyleSheet.create({
         elevation: 10,
     },
     modeMorphPanelFace: {
-        width: 244,
+        width: 216,
     },
     modeOptionRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 13,
+        paddingHorizontal: 14,
         paddingVertical: 11.5,
         gap: 10,
-    },
-    modeOptionIconWrap: {
-        width: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
     },
     modeOptionTextCol: {
         flex: 1,
