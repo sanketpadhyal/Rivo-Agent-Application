@@ -435,11 +435,7 @@ export default function SettingsPage({
                         showsVerticalScrollIndicator={false}
                         contentContainerStyle={styles.scrollContent}
                     >
-                            <Pressable
-                                onPress={() => goToRoute('info')}
-                                android_ripple={{
-                                    color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
-                                }}
+                            <View
                                 style={[styles.profileCard, { backgroundColor: cardBg }]}
                             >
                                 <Image
@@ -457,8 +453,7 @@ export default function SettingsPage({
                                         {profileSubtitle}
                                     </Text>
                                 </View>
-                                {renderChevron()}
-                            </Pressable>
+                            </View>
 
                             <Text style={[styles.sectionLabel, { color: muted }]}>
                                 Rivo AI settings
