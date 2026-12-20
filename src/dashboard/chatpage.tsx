@@ -7428,7 +7428,7 @@ export default function ChatPage({
                                                     {
                                                         translateY: modeMenuAnim.interpolate({
                                                             inputRange: [0, 1],
-                                                            outputRange: [37, 0],
+                                                            outputRange: [41, 0],
                                                         }),
                                                     },
                                                     {
@@ -7440,7 +7440,7 @@ export default function ChatPage({
                                                     {
                                                         scaleY: modeMenuAnim.interpolate({
                                                             inputRange: [0, 1],
-                                                            outputRange: [0.34, 1],
+                                                            outputRange: [0.32, 1],
                                                         }),
                                                     },
                                                 ],
@@ -10973,7 +10973,7 @@ const styles = StyleSheet.create({
         right: -24,
         bottom: 0,
         width: 244,
-        height: 112,
+        height: 120,
         borderRadius: 18,
         borderWidth: StyleSheet.hairlineWidth,
         overflow: 'hidden',
@@ -10990,7 +10990,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 13,
-        paddingVertical: 10,
+        paddingVertical: 11.5,
         gap: 10,
     },
     modeOptionIconWrap: {
