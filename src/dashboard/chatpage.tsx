@@ -4060,6 +4060,7 @@ export default function ChatPage({
     const chatMenuAnim = useRef(new Animated.Value(0)).current;
     const chatMenuClosingRef = useRef(false);
     const [modeMenuOpen, setModeMenuOpen] = useState(false);
+    const [modePillWidth, setModePillWidth] = useState(78);
     const modeMenuAnim = useRef(new Animated.Value(0)).current;
     const modeMenuClosingRef = useRef(false);
 
@@ -4071,10 +4072,10 @@ export default function ChatPage({
                 modeMenuAnim.stopAnimation();
                 Animated.spring(modeMenuAnim, {
                     toValue: 1,
-                    stiffness: 340,
+                    stiffness: 300,
                     damping: 26,
-                    mass: 0.78,
-                    useNativeDriver: true,
+                    mass: 0.85,
+                    useNativeDriver: false,
                 }).start();
                 return;
             }
@@ -4083,9 +4084,9 @@ export default function ChatPage({
             modeMenuAnim.stopAnimation();
             Animated.timing(modeMenuAnim, {
                 toValue: 0,
-                duration: 170,
+                duration: 210,
                 easing: Easing.bezier(0.32, 0.72, 0, 1),
-                useNativeDriver: true,
+                useNativeDriver: false,
             }).start(({ finished }) => {
                 modeMenuClosingRef.current = false;
                 if (finished) {
@@ -7201,125 +7202,6 @@ export default function ChatPage({
                         </Animated.View>
                     ) : null}
 
-                    {modeMenuOpen ? (
-                        <Animated.View
-                            style={[
-                                styles.modePopoverCard,
-                                {
-                                    backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
-                                    borderColor: isDark
-                                        ? 'rgba(255, 255, 255, 0.14)'
-                                        : 'rgba(60, 60, 67, 0.14)',
-                                    opacity: modeMenuAnim,
-                                    transform: [
-                                        {
-                                            translateY: modeMenuAnim.interpolate({
-                                                inputRange: [0, 1],
-                                                outputRange: [16, 0],
-                                            }),
-                                        },
-                                        {
-                                            scale: modeMenuAnim.interpolate({
-                                                inputRange: [0, 1],
-                                                outputRange: [0.84, 1],
-                                            }),
-                                        },
-                                    ],
-                                },
-                            ]}
-                        >
-                            {(
-                                [
-                                    {
-                                        key: 'Instant' as const,
-                                        title: 'Instant',
-                                        description: 'Fast, direct replies for everyday chat',
-                                    },
-                                    {
-                                        key: 'Thinking' as const,
-                                        title: 'Thinking',
-                                        description: 'Step-by-step reasoning for complex tasks',
-                                    },
-                                ] as const
-                            ).map((opt, idx) => {
-                                const selected = mode === opt.key;
-                                return (
-                                    <Pressable
-                                        key={opt.key}
-                                        onPress={() => {
-                                            triggerHaptic('select');
-                                            setMode(opt.key);
-                                            toggleModeMenu(false);
-                                        }}
-                                        android_ripple={{
-                                            color: isDark
-                                                ? 'rgba(255, 255, 255, 0.07)'
-                                                : 'rgba(15, 23, 42, 0.05)',
-                                        }}
-                                        style={[
-                                            styles.modeOptionRow,
-                                            idx === 0 && {
-                                                borderBottomWidth: StyleSheet.hairlineWidth,
-                                                borderBottomColor: isDark
-                                                    ? 'rgba(255, 255, 255, 0.1)'
-                                                    : 'rgba(60, 60, 67, 0.12)',
-                                            },
-                                        ]}
-                                    >
-                                        <View style={styles.modeOptionIconWrap}>
-                                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
-                                                {opt.key === 'Instant' ? (
-                                                    <Path
-                                                        d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"
-                                                        fill="none"
-                                                        stroke={selected ? accentBlue : textPrimary}
-                                                        strokeWidth={1.85}
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                    />
-                                                ) : (
-                                                    <Path
-                                                        d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.1V17h6v-.2c0-.8.3-1.6 1-2.1A7 7 0 0 0 12 2z"
-                                                        fill="none"
-                                                        stroke={selected ? accentBlue : textPrimary}
-                                                        strokeWidth={1.85}
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                    />
-                                                )}
-                                            </Svg>
-                                        </View>
-                                        <View style={styles.modeOptionTextCol}>
-                                            <Text
-                                                style={[
-                                                    styles.modeOptionTitle,
-                                                    { color: selected ? accentBlue : textPrimary },
-                                                ]}
-                                            >
-                                                {opt.title}
-                                            </Text>
-                                            <Text style={[styles.modeOptionDesc, { color: mutedColor }]}>
-                                                {opt.description}
-                                            </Text>
-                                        </View>
-                                        {selected ? (
-                                            <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
-                                                <Path
-                                                    d="M5 13l4 4L19 7"
-                                                    fill="none"
-                                                    stroke={accentBlue}
-                                                    strokeWidth={2.3}
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                />
-                                            </Svg>
-                                        ) : null}
-                                    </Pressable>
-                                );
-                            })}
-                        </Animated.View>
-                    ) : null}
-
                     <View
                         style={[
                             styles.composerCard,
@@ -7490,33 +7372,198 @@ export default function ChatPage({
                                     </Svg>
                                 </TactilePillButton>
 
-                                <TactilePillButton
-                                    onPress={() => toggleModeMenu(!modeMenuOpen)}
-                                    accessibilityLabel={`Mode ${mode}`}
-                                    isDark={isDark}
-                                    radius={19}
-                                    horizontalPadding={15}
-                                    style={[
-                                        styles.modePill,
-                                        {
-                                            borderColor: modeMenuOpen ? accentBlue : actionBorder,
-                                            backgroundColor: modeMenuOpen
-                                                ? isDark
-                                                    ? 'rgba(10, 132, 255, 0.14)'
-                                                    : 'rgba(0, 122, 255, 0.09)'
-                                                : 'transparent',
-                                        },
-                                    ]}
-                                >
-                                    <Text
+                                <View style={styles.modePillSlot}>
+                                    <View
+                                        pointerEvents="none"
+                                        onLayout={(e) => {
+                                            const w = Math.ceil(e.nativeEvent.layout.width);
+                                            if (w > 40 && Math.abs(w - modePillWidth) > 1) {
+                                                setModePillWidth(w);
+                                            }
+                                        }}
+                                        style={styles.modePillSizer}
+                                    >
+                                        <Text numberOfLines={1} style={styles.modePillText}>{mode}</Text>
+                                    </View>
+                                    <Animated.View
                                         style={[
-                                            styles.modePillText,
-                                            { color: modeMenuOpen ? accentBlue : textPrimary },
+                                            styles.modeMorphBox,
+                                            {
+                                                elevation: modeMenuOpen ? 8 : 0,
+                                                shadowOpacity: modeMenuOpen ? 0.18 : 0,
+                                                width: modeMenuAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [Math.max(modePillWidth, mode === 'Thinking' ? 94 : 78), 276],
+                                                }),
+                                                height: modeMenuAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [38, 152],
+                                                }),
+                                                right: modeMenuAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [0, -32],
+                                                }),
+                                                borderRadius: modeMenuAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [19, 20],
+                                                }),
+                                                backgroundColor: modeMenuAnim.interpolate({
+                                                    inputRange: [0, 0.35, 1],
+                                                    outputRange: [
+                                                        composerBg,
+                                                        isDark ? '#1C1C1E' : '#FFFFFF',
+                                                        isDark ? '#1C1C1E' : '#FFFFFF',
+                                                    ],
+                                                }),
+                                                borderColor: modeMenuAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [
+                                                        actionBorder,
+                                                        isDark
+                                                            ? 'rgba(255, 255, 255, 0.14)'
+                                                            : 'rgba(60, 60, 67, 0.14)',
+                                                    ],
+                                                }),
+                                            },
                                         ]}
                                     >
-                                        {mode}
-                                    </Text>
-                                </TactilePillButton>
+                                        <Animated.View
+                                            pointerEvents={modeMenuOpen ? 'none' : 'auto'}
+                                            style={[
+                                                styles.modeMorphPillFace,
+                                                {
+                                                    opacity: modeMenuAnim.interpolate({
+                                                        inputRange: [0, 0.35],
+                                                        outputRange: [1, 0],
+                                                        extrapolate: 'clamp',
+                                                    }),
+                                                },
+                                            ]}
+                                        >
+                                            <Pressable
+                                                onPress={() => {
+                                                    triggerHaptic('tap');
+                                                    toggleModeMenu(true);
+                                                }}
+                                                accessibilityLabel={`Mode ${mode}`}
+                                                android_ripple={{
+                                                    color: isDark
+                                                        ? 'rgba(255, 255, 255, 0.1)'
+                                                        : 'rgba(15, 23, 42, 0.08)',
+                                                }}
+                                                style={styles.modeMorphPillTap}
+                                            >
+                                                <Text numberOfLines={1} style={[styles.modePillText, { color: textPrimary }]}>
+                                                    {mode}
+                                                </Text>
+                                            </Pressable>
+                                        </Animated.View>
+
+                                        <Animated.View
+                                            pointerEvents={modeMenuOpen ? 'auto' : 'none'}
+                                            style={[
+                                                styles.modeMorphPanelFace,
+                                                {
+                                                    opacity: modeMenuAnim.interpolate({
+                                                        inputRange: [0.22, 0.85, 1],
+                                                        outputRange: [0, 1, 1],
+                                                        extrapolate: 'clamp',
+                                                    }),
+                                                },
+                                            ]}
+                                        >
+                                            {(
+                                                [
+                                                    {
+                                                        key: 'Instant' as const,
+                                                        title: 'Instant',
+                                                        description: 'Fast, direct replies for everyday chat',
+                                                    },
+                                                    {
+                                                        key: 'Thinking' as const,
+                                                        title: 'Thinking',
+                                                        description: 'Step-by-step reasoning for complex tasks',
+                                                    },
+                                                ] as const
+                                            ).map((opt, idx) => {
+                                                const selected = mode === opt.key;
+                                                return (
+                                                    <Pressable
+                                                        key={opt.key}
+                                                        onPress={() => {
+                                                            triggerHaptic('select');
+                                                            setMode(opt.key);
+                                                            toggleModeMenu(false);
+                                                        }}
+                                                        android_ripple={{
+                                                            color: isDark
+                                                                ? 'rgba(255, 255, 255, 0.07)'
+                                                                : 'rgba(15, 23, 42, 0.05)',
+                                                        }}
+                                                        style={[
+                                                            styles.modeOptionRow,
+                                                            idx === 0 && {
+                                                                borderBottomWidth: StyleSheet.hairlineWidth,
+                                                                borderBottomColor: isDark
+                                                                    ? 'rgba(255, 255, 255, 0.1)'
+                                                                    : 'rgba(60, 60, 67, 0.12)',
+                                                            },
+                                                        ]}
+                                                    >
+                                                        <View style={styles.modeOptionIconWrap}>
+                                                            <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                                                {opt.key === 'Instant' ? (
+                                                                    <Path
+                                                                        d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"
+                                                                        fill="none"
+                                                                        stroke={selected ? accentBlue : textPrimary}
+                                                                        strokeWidth={1.85}
+                                                                        strokeLinecap="round"
+                                                                        strokeLinejoin="round"
+                                                                    />
+                                                                ) : (
+                                                                    <Path
+                                                                        d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.1V17h6v-.2c0-.8.3-1.6 1-2.1A7 7 0 0 0 12 2z"
+                                                                        fill="none"
+                                                                        stroke={selected ? accentBlue : textPrimary}
+                                                                        strokeWidth={1.85}
+                                                                        strokeLinecap="round"
+                                                                        strokeLinejoin="round"
+                                                                    />
+                                                                )}
+                                                            </Svg>
+                                                        </View>
+                                                        <View style={styles.modeOptionTextCol}>
+                                                            <Text
+                                                                style={[
+                                                                    styles.modeOptionTitle,
+                                                                    { color: selected ? accentBlue : textPrimary },
+                                                                ]}
+                                                            >
+                                                                {opt.title}
+                                                            </Text>
+                                                            <Text style={[styles.modeOptionDesc, { color: mutedColor }]}>
+                                                                {opt.description}
+                                                            </Text>
+                                                        </View>
+                                                        {selected ? (
+                                                            <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
+                                                                <Path
+                                                                    d="M5 13l4 4L19 7"
+                                                                    fill="none"
+                                                                    stroke={accentBlue}
+                                                                    strokeWidth={2.3}
+                                                                    strokeLinecap="round"
+                                                                    strokeLinejoin="round"
+                                                                />
+                                                            </Svg>
+                                                        ) : null}
+                                                    </Pressable>
+                                                );
+                                            })}
+                                        </Animated.View>
+                                    </Animated.View>
+                                </View>
 
                                 <TactilePillButton
                                     onPress={() => { }}
@@ -10923,13 +10970,21 @@ const styles = StyleSheet.create({
         width: 38,
         height: 38,
     },
-    modePill: {
+    modePillSlot: {
+        position: 'relative',
         height: 38,
-        borderWidth: 1,
+        zIndex: 50,
+    },
+    modePillSizer: {
+        height: 38,
+        paddingHorizontal: 15,
+        justifyContent: 'center',
+        alignItems: 'center',
+        opacity: 0,
     },
     modePillText: {
         fontSize: 14.5,
-        fontWeight: '500',
+        fontWeight: '400',
         letterSpacing: -0.1,
     },
     modeBackdropOverlay: {
@@ -10940,20 +10995,32 @@ const styles = StyleSheet.create({
         left: 0,
         zIndex: 11,
     },
-    modePopoverCard: {
+    modeMorphBox: {
         position: 'absolute',
-        right: 60,
-        bottom: 58,
-        width: 268,
-        borderRadius: 20,
-        borderWidth: StyleSheet.hairlineWidth,
+        bottom: 0,
+        borderWidth: 1,
         overflow: 'hidden',
-        zIndex: 40,
         shadowColor: '#000000',
-        shadowOpacity: 0.22,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 8 },
-        elevation: 10,
+        shadowOpacity: 0.18,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 6 },
+        elevation: 8,
+    },
+    modeMorphPillFace: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+    },
+    modeMorphPillTap: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 15,
+    },
+    modeMorphPanelFace: {
+        width: 276,
     },
     modeOptionRow: {
         flexDirection: 'row',
