@@ -112,7 +112,7 @@ function getModelRuntimeConfig(
         ? 2304
         : 1536;
 
-  const temperature = coding ? 0.18 : math ? 0.12 : quiz ? 0.28 : mode === 'Thinking' ? 0.28 : 0.25;
+  const temperature = math ? 0.12 : coding ? 0.18 : quiz ? 0.28 : mode === 'Thinking' ? 0.28 : 0.25;
   const topP = coding ? 0.85 : 0.88;
 
   return {
@@ -203,7 +203,7 @@ function buildSystemPrompt(
   } else {
     if (math) {
       parts.push(
-        'Solve math, chemistry, and word problems step by step once cleanly without restarting or repeating steps. For strong acids like H2SO4 assuming complete dissociation, compute [H+] directly from stoichiometry (2 × molarity for diprotic H2SO4) and pH = -log10([H+]). Use -log10([OH-]) for pOH. Check that the final pH agrees with the stated acidity. Use the assumptions and constants supplied in the question. Double-check arithmetic, write dollar amounts simply like $1.05 (never \\$), close every math delimiter cleanly, and state **Final Answer** once at the end before stopping.',
+        'Calculate the numeric result before drafting. For full dissociation, multiply concentration by the number of ions released per molecule. Compute pH directly from hydrogen ion molarity using pH = -log10([H+]). Use pOH = -log10([OH-]) when hydroxide molarity is given. Include the evaluated result and check that it agrees with the stated acidity.',
       );
     }
     parts.push(
@@ -211,7 +211,7 @@ function buildSystemPrompt(
     );
     if (coding) {
       parts.push(
-        'Include clean fenced code blocks with the language tag, concise bullet points, and short markdown tables when asked or comparing approaches.',
+        'Use fenced code blocks with a language tag. Include required imports and return the computed result. Fill each requested Markdown table row with an actual comparison.',
       );
     }
     if (!math && !coding) {
