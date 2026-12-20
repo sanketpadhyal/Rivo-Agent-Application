@@ -99,6 +99,56 @@ export const rivoVoiceCallNative =
         } | undefined)
         : undefined;
 
+function AnimatedCaptionBubble({
+    item,
+    userBg,
+    aiBg,
+    textColor,
+}: {
+    item: VoiceCaptionItem;
+    userBg: string;
+    aiBg: string;
+    textColor: string;
+}) {
+    const enterAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        Animated.timing(enterAnim, {
+            toValue: 1,
+            duration: 220,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+        }).start();
+    }, [enterAnim]);
+
+    const isUser = item.role === 'user';
+    return (
+        <Animated.View
+            style={[
+                styles.captionBubble,
+                isUser
+                    ? [styles.captionUser, { backgroundColor: userBg }]
+                    : [styles.captionAi, { backgroundColor: aiBg }],
+                {
+                    opacity: enterAnim,
+                    transform: [
+                        {
+                            translateY: enterAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [12, 0],
+                            }),
+                        },
+                    ],
+                },
+            ]}
+        >
+            <Text style={[styles.captionText, { color: textColor }]}>
+                {item.text}
+            </Text>
+        </Animated.View>
+    );
+}
+
 export default function VoiceCallOverlay({
     introVisible,
     callVisible,
@@ -482,25 +532,19 @@ export default function VoiceCallOverlay({
                                 style={styles.captionsWrap}
                                 contentContainerStyle={styles.captionsContent}
                                 showsVerticalScrollIndicator={false}
+                                onContentSizeChange={() => {
+                                    captionsScrollRef.current?.scrollToEnd({ animated: true });
+                                }}
                             >
-                                {captions.slice(-4).map((item) => {
-                                    const isUser = item.role === 'user';
-                                    return (
-                                        <View
-                                            key={item.id}
-                                            style={[
-                                                styles.captionBubble,
-                                                isUser
-                                                    ? [styles.captionUser, { backgroundColor: bubbleUserBg }]
-                                                    : [styles.captionAi, { backgroundColor: bubbleAiBg }],
-                                            ]}
-                                        >
-                                            <Text style={[styles.captionText, { color: textPrimary }]}>
-                                                {item.text}
-                                            </Text>
-                                        </View>
-                                    );
-                                })}
+                                {captions.map((item) => (
+                                    <AnimatedCaptionBubble
+                                        key={item.id}
+                                        item={item}
+                                        userBg={bubbleUserBg}
+                                        aiBg={bubbleAiBg}
+                                        textColor={textPrimary}
+                                    />
+                                ))}
                             </ScrollView>
                         ) : null}
 
