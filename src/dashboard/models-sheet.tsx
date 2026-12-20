@@ -17,7 +17,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import BottomSheet from '../components/bottom-sheet';
 import { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
-import { VOICE_MODELS } from '../setup-pages/voicemodelpage/voicemodel-download';
+import { hasIndianEnglishVoice } from '../setup-pages/voicemodelpage/voice-model-setup';
 
 export type ModelSuiteType = 'chat' | 'vision' | 'voice' | 'imagegen';
 
@@ -45,10 +45,6 @@ const CHAT_ACTIVE_KEY = 'rivo_selected_chat_model';
 const CHAT_FILES_KEY = '@rivo_downloaded_model_files';
 const CHAT_CUSTOM_KEY = '@rivo_imported_chat_models_v1';
 
-const VOICE_STORAGE_KEY = 'rivo_downloaded_voice_models_v1';
-const VOICE_ACTIVE_KEY = 'rivo_selected_voice_model';
-const VOICE_FILES_KEY = '@rivo_downloaded_voice_model_files';
-const VOICE_CUSTOM_KEY = '@rivo_imported_voice_models_v1';
 
 const VISION_STORAGE_KEY = 'rivo_downloaded_vision_models_v1';
 const VISION_FILES_KEY = '@rivo_downloaded_vision_model_files';
@@ -127,8 +123,8 @@ const DOWNLOAD_OPTIONS: {
   },
   {
     suite: 'voice',
-    title: 'Voice Models',
-    subtitle: 'Talk-back TTS',
+    title: 'Voice',
+    subtitle: 'Indian English',
     icon: require('../assets/setup-icons/voice-model.png'),
   },
 ];
@@ -209,10 +205,7 @@ export default function ModelsSheet({
         chatActive,
         chatFilesRaw,
         chatCustomRaw,
-        voiceIdsRaw,
-        voiceActive,
-        voiceFilesRaw,
-        voiceCustomRaw,
+        indianEnglishInstalled,
         visionIdsRaw,
         visionFilesRaw,
         imagegenIdsRaw,
@@ -222,10 +215,7 @@ export default function ModelsSheet({
         AsyncStorage.getItem(CHAT_ACTIVE_KEY),
         AsyncStorage.getItem(CHAT_FILES_KEY),
         AsyncStorage.getItem(CHAT_CUSTOM_KEY),
-        AsyncStorage.getItem(VOICE_STORAGE_KEY),
-        AsyncStorage.getItem(VOICE_ACTIVE_KEY),
-        AsyncStorage.getItem(VOICE_FILES_KEY),
-        AsyncStorage.getItem(VOICE_CUSTOM_KEY),
+        hasIndianEnglishVoice(),
         AsyncStorage.getItem(VISION_STORAGE_KEY),
         AsyncStorage.getItem(VISION_FILES_KEY),
         AsyncStorage.getItem(IMAGEGEN_STORAGE_KEY),
@@ -280,32 +270,19 @@ export default function ModelsSheet({
         });
       });
 
-      const voiceIds = parseJsonArray(voiceIdsRaw).filter((id) => VOICE_MODELS.some((model) => model.id === id));
-      const voiceFiles = parseJsonRecord(voiceFilesRaw);
-      const voiceCustoms = parseCustomList(voiceCustomRaw);
-      const activeVoiceId = voiceActive?.startsWith('device-')
-        ? null
-        : voiceActive && voiceIds.includes(voiceActive) ? voiceActive : voiceIds[0] || null;
-
-      voiceIds.forEach((id) => {
-        const known = VOICE_MODELS.find((m) => m.id === id);
-        const custom = voiceCustoms.find((m) => m.id === id);
-        const file = voiceFiles[id];
-        const sizeLabel = known?.size || custom?.sizeLabel || formatBytes(file?.sizeBytes ?? 0);
-        const sizeBytes = file?.sizeBytes ?? parseSizeToBytes(sizeLabel);
+      if (indianEnglishInstalled) {
         next.push({
-          id,
+          id: 'device-en-in',
           suite: 'voice',
-          name: known?.name || custom?.name || id,
-          company: known?.company || custom?.company || 'Hugging Face',
-          params: known?.params || custom?.params,
-          sizeLabel,
-          sizeBytes,
-          logo: known?.logo || HF_LOGO,
-          active: activeVoiceId === id,
-          selectable: true,
+          name: 'Indian English',
+          company: 'Android offline voice',
+          sizeLabel: '',
+          sizeBytes: 0,
+          logo: require('../assets/setup-icons/voice-model.png'),
+          active: true,
+          selectable: false,
         });
-      });
+      }
 
       const imagegenIds = parseJsonArray(imagegenIdsRaw);
       const imagegenFiles = parseJsonRecord(imagegenFilesRaw);
@@ -386,8 +363,6 @@ export default function ModelsSheet({
     if (!entry.selectable) return;
     if (entry.suite === 'chat') {
       await AsyncStorage.setItem(CHAT_ACTIVE_KEY, entry.id).catch(() => {});
-    } else if (entry.suite === 'voice') {
-      await AsyncStorage.setItem(VOICE_ACTIVE_KEY, entry.id).catch(() => {});
     }
     setEntries((prev) =>
       prev.map((item) =>

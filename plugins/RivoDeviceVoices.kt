@@ -20,10 +20,9 @@ internal class RivoDeviceVoices(
   private val waiting = mutableListOf<(TextToSpeech?) -> Unit>()
   private var active: Playback? = null
 
-  private data class SpeechPart(val text: String, val voice: Voice)
   private data class Playback(
     val serial: Int,
-    val parts: List<SpeechPart>,
+    val parts: List<String>,
     val promise: Promise,
     var index: Int = 0
   ) {
@@ -77,9 +76,9 @@ internal class RivoDeviceVoices(
     }
   }
 
-  private fun findVoice(tts: TextToSpeech, language: String): Voice? =
+  private fun findVoice(tts: TextToSpeech): Voice? =
     tts.voices.orEmpty().filter { voice ->
-      voice.locale.language == language && voice.locale.country == "IN" &&
+      voice.locale.language == "en" && voice.locale.country == "IN" &&
         !voice.isNetworkConnectionRequired &&
         TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in voice.features.orEmpty()
     }.maxByOrNull { it.quality }
@@ -87,30 +86,31 @@ internal class RivoDeviceVoices(
   fun availability(promise: Promise) {
     main.post {
       withEngine { tts ->
-        val english = tts?.let { findVoice(it, "en") } != null
-        val hindi = tts?.let { findVoice(it, "hi") } != null
+        val english = tts?.let { findVoice(it) } != null
         val result = Arguments.createMap()
         result.putBoolean("indianEnglish", english)
-        result.putBoolean("mixedHindiEnglish", english && hindi)
         promise.resolve(result)
       }
     }
   }
 
-  fun speak(text: String, mixed: Boolean, serial: Int, isCurrent: () -> Boolean, promise: Promise) {
+  fun speak(text: String, serial: Int, isCurrent: () -> Boolean, promise: Promise) {
     main.post {
       withEngine { tts ->
         if (!isCurrent()) {
           promise.resolve(null)
           return@withEngine
         }
-        val english = tts?.let { findVoice(it, "en") }
-        val hindi = if (mixed) tts?.let { findVoice(it, "hi") } else null
-        if (tts == null || english == null || (mixed && hindi == null)) {
-          promise.reject("DEVICE_VOICE_MISSING", "Install the required offline voices in Android speech settings.")
+        val english = tts?.let { findVoice(it) }
+        if (tts == null || english == null) {
+          promise.reject("DEVICE_VOICE_MISSING", "Install English (India) in Android’s offline voice settings.")
           return@withEngine
         }
-        val parts = splitSpeech(text, english, hindi)
+        if (tts.setVoice(english) != TextToSpeech.SUCCESS) {
+          promise.reject("DEVICE_VOICE_FAILED", "Android could not use its offline Indian English voice.")
+          return@withEngine
+        }
+        val parts = splitSpeech(text)
         if (parts.isEmpty()) {
           promise.resolve(null)
           return@withEngine
@@ -122,35 +122,25 @@ internal class RivoDeviceVoices(
     }
   }
 
-  private fun splitSpeech(text: String, english: Voice, hindi: Voice?): List<SpeechPart> {
+  private fun splitSpeech(text: String): List<String> {
     val limit = TextToSpeech.getMaxSpeechInputLength() / 2
-    val parts = mutableListOf<SpeechPart>()
-    var voice = english
+    val parts = mutableListOf<String>()
     val sentence = StringBuilder()
-    fun flush() {
-      if (sentence.isNotEmpty()) parts.add(SpeechPart(sentence.toString(), voice))
-      sentence.clear()
-    }
-    for (word in text.split(Regex("\\s+")).filter(String::isNotBlank).flatMap { it.chunked(limit) }) {
-      val next = when {
-        hindi != null && word.any { it in '\u0900'..'\u097F' } -> hindi
-        word.any { it in 'a'..'z' || it in 'A'..'Z' } -> english
-        else -> voice
+    for (word in text.split(Regex("""\s+""")).filter(String::isNotBlank).flatMap { it.chunked(limit) }) {
+      if (sentence.length + word.length + 1 > limit && sentence.isNotEmpty()) {
+        parts.add(sentence.toString())
+        sentence.clear()
       }
-      if (next != voice || sentence.length + word.length + 1 > limit) flush()
-      voice = next
       if (sentence.isNotEmpty()) sentence.append(' ')
       sentence.append(word)
     }
-    flush()
+    if (sentence.isNotEmpty()) parts.add(sentence.toString())
     return parts
   }
 
   private fun playNext(tts: TextToSpeech, playback: Playback) {
-    val part = playback.parts[playback.index]
-    if (tts.setVoice(part.voice) != TextToSpeech.SUCCESS ||
-      tts.speak(part.text, TextToSpeech.QUEUE_FLUSH, null, playback.utteranceId) != TextToSpeech.SUCCESS) {
-      finish("Android could not start the selected offline voice.")
+    if (tts.speak(playback.parts[playback.index], TextToSpeech.QUEUE_FLUSH, null, playback.utteranceId) != TextToSpeech.SUCCESS) {
+      finish("Android could not start its offline Indian English voice.")
     }
   }
 

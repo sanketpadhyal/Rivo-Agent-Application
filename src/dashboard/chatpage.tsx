@@ -37,7 +37,7 @@ import ChatModelDownload, { CHAT_MODELS } from '../setup-pages/chatmodelpage/cha
 import ImageGenDownloadingView from '../setup-pages/imagegeneratorpage/image-gen-downloading-view';
 import VisionModelDownloadingView from '../setup-pages/imagerecognisationpage/vision-model-downloading-view';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
-import VoiceModelDownload from '../setup-pages/voicemodelpage/voicemodel-download';
+import VoiceModelSetup from '../setup-pages/voicemodelpage/voice-model-setup';
 import UniversalLoader from '../universal-loader';
 import {
     buildDemoMediaItems,
@@ -3346,8 +3346,7 @@ const EmptyChatHero = React.memo(function EmptyChatHero({
 });
 
 const replySpeech = NativeModules.RivoSpeech as {
-    speak: (text: string) => Promise<void>;
-    speakWithStatus?: (text: string, serial: number) => Promise<void>;
+    speakIndianEnglish?: (text: string, serial: number) => Promise<void>;
     speakDeviceVoice?: (text: string, mixed: boolean, serial: number) => Promise<void>;
     stop: () => void;
 } | undefined;
@@ -4032,15 +4031,12 @@ export default function ChatPage({
         triggerHaptic('tap');
         replySpeech.stop();
         try {
-            const voice = await AsyncStorage.getItem('rivo_selected_voice_model');
-            if (speechRequest.current.serial !== serial) return;
-            if (voice === 'device-en-in' || voice === 'device-hi-en-in') {
-                if (!replySpeech.speakDeviceVoice) throw new Error('Update Rivo to use Android voices.');
-                await replySpeech.speakDeviceVoice(text, voice === 'device-hi-en-in', serial);
-            } else if (replySpeech.speakWithStatus) {
-                await replySpeech.speakWithStatus(text, serial);
+            if (replySpeech.speakIndianEnglish) {
+                await replySpeech.speakIndianEnglish(text, serial);
+            } else if (replySpeech.speakDeviceVoice) {
+                await replySpeech.speakDeviceVoice(text, false, serial);
             } else {
-                await replySpeech.speak(text);
+                throw new Error('Update Rivo to use Indian English.');
             }
         } catch (error) {
             if (speechRequest.current.serial === serial) {
@@ -8915,7 +8911,7 @@ export default function ChatPage({
                             {activeDownloader === 'chat'
                                 ? 'Chat Models'
                                 : activeDownloader === 'voice'
-                                    ? 'Voice Models'
+                                    ? 'Voice'
                                     : activeDownloader === 'vision'
                                         ? 'Vision Model'
                                         : 'Image Model'}
@@ -8938,14 +8934,7 @@ export default function ChatPage({
                             />
                         ) : null}
                         {activeDownloader === 'voice' ? (
-                            <VoiceModelDownload
-                                visible
-                                closeModelRef={closeModelRef}
-                                closeDownloadingRef={closeDownloadingRef}
-                                onViewingModelChange={(v) => { downloaderViewingRef.current = v; }}
-                                onDownloadingModelChange={(d) => { downloaderDownloadingRef.current = d; }}
-                                onContinue={() => setActiveDownloader(null)}
-                            />
+                            <VoiceModelSetup visible onContinue={() => setActiveDownloader(null)} />
                         ) : null}
                         {activeDownloader === 'vision' ? (
                             <VisionModelDownloadingView

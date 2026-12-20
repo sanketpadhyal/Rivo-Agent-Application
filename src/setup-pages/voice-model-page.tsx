@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Animated,
@@ -6,7 +5,6 @@ import {
     Easing,
     Image,
     Keyboard,
-    NativeModules,
     Platform,
     ScrollView,
     StyleSheet,
@@ -18,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import UniversalButton from '../universalbutton';
-import VoiceModelDownload from './voicemodelpage/voicemodel-download';
+import VoiceModelSetup from './voicemodelpage/voice-model-setup';
 import {
     AppleCard,
     AppleInfoRow,
@@ -27,9 +25,9 @@ import {
 
 const VOICE_PROVIDERS = [
     {
-        company: 'Kokoro',
-        model: 'US English',
-        logo: require('../assets/hugging-face.png'),
+        company: 'Indian English',
+        model: 'Offline read aloud',
+        logo: require('../assets/setup-icons/voice-model.png'),
     },
 ] as const;
 
@@ -46,37 +44,13 @@ export default function VoiceModelPage({
     const isDark = useColorScheme() === 'dark';
     const { width } = useWindowDimensions();
     const [showDownload, setShowDownload] = useState(false);
-    const [viewingModel, setViewingModel] = useState(false);
-    const [downloadingModel, setDownloadingModel] = useState(false);
     const [hasInstalledModel, setHasInstalledModel] = useState(false);
     const [showBlurredLayer, setShowBlurredLayer] = useState(true);
-    const closeModelRef = useRef<(() => void) | null>(null);
-    const closeDownloadingRef = useRef<(() => void) | null>(null);
 
     const focusAnim = useRef(new Animated.Value(0)).current;
     const stageAnim = useRef(new Animated.Value(0)).current;
     const introScrollRef = useRef<ScrollView>(null);
     const introScrollY = useRef(new Animated.Value(0)).current;
-
-    useEffect(() => {
-        let mounted = true;
-        Promise.all([
-            AsyncStorage.getItem('@rivo_active_voice_download_model'),
-            NativeModules.RivoModelDownloader?.getDownloadState?.(null),
-        ])
-            .then(([rawActive, state]) => {
-                if (!mounted || !rawActive) return;
-                const st = state?.status;
-                if (st === 'downloading' || st === 'paused' || st === 'done' || st === 'error') {
-                    setShowDownload(true);
-                    stageAnim.setValue(3);
-                }
-            })
-            .catch(() => { });
-        return () => {
-            mounted = false;
-        };
-    }, [stageAnim]);
 
     useEffect(() => {
         if (!isActive) return;
@@ -106,10 +80,6 @@ export default function VoiceModelPage({
 
     const closeDownload = useCallback(() => {
         Keyboard.dismiss();
-        setDownloadingModel(false);
-        closeDownloadingRef.current?.();
-        setViewingModel(false);
-        closeModelRef.current?.();
         setShowDownload(false);
         Animated.timing(stageAnim, {
             toValue: 0,
@@ -120,42 +90,15 @@ export default function VoiceModelPage({
     }, [stageAnim]);
 
     useEffect(() => {
-        if (!showDownload) return;
-        const targetStage = downloadingModel ? 3 : viewingModel ? 2 : 1;
-        Animated.timing(stageAnim, {
-            toValue: targetStage,
-            duration: 340,
-            easing: Easing.bezier(0.22, 1, 0.36, 1),
-            useNativeDriver: true,
-        }).start();
-    }, [showDownload, viewingModel, downloadingModel, stageAnim]);
-
-    useEffect(() => {
-        if (Platform.OS !== 'android' || !showDownload) return undefined;
+        if (Platform.OS !== 'android' || !showDownload) return;
         const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-            if (downloadingModel) {
-                closeDownloadingRef.current?.();
-                return true;
-            }
-            if (viewingModel) {
-                closeModelRef.current?.();
-                return true;
-            }
             closeDownload();
             return true;
         });
         return () => subscription.remove();
-    }, [showDownload, viewingModel, downloadingModel, closeDownload]);
+    }, [showDownload, closeDownload]);
 
     const handleTopBack = () => {
-        if (downloadingModel) {
-            closeDownloadingRef.current?.();
-            return;
-        }
-        if (viewingModel) {
-            closeModelRef.current?.();
-            return;
-        }
         if (showDownload) {
             closeDownload();
             return;
@@ -261,11 +204,7 @@ export default function VoiceModelPage({
                         style={[styles.doneWrap, { opacity: doneOpacity }]}
                     >
                         <UniversalButton
-                            onPress={() => {
-                                AsyncStorage.removeItem('@rivo_active_voice_download_model').catch(() => { });
-                                NativeModules.RivoModelDownloader?.clearDownloadState?.().catch(() => { });
-                                onNext();
-                            }}
+                            onPress={onNext}
                             disabled={!hasInstalledModel}
                             accessibilityRole="button"
                             accessibilityState={{ disabled: !hasInstalledModel }}
@@ -361,7 +300,7 @@ export default function VoiceModelPage({
                             Voice Model
                         </Text>
                         <Text style={[styles.subtitle, isDark && styles.mutedDark]}>
-                            Download an offline English voice to read chat replies aloud.
+                            Set up Indian English to read chat replies aloud offline.
                         </Text>
                     </View>
 
@@ -395,7 +334,7 @@ export default function VoiceModelPage({
                         <AppleCard>
                             <AppleInfoRow
                                 title="Offline read aloud"
-                                description="After downloading Kokoro, tap the speaker below a chat reply to hear it."
+                                description="After installing English (India), tap the speaker below a chat reply to hear it."
                                 iconBg={isDark ? '#1D2D33' : '#F4F5F7'}
                                 icon={
                                     <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
@@ -451,19 +390,7 @@ export default function VoiceModelPage({
                 </View>
             </Animated.View>
 
-            <VoiceModelDownload
-                visible={showDownload}
-                onInstalledChange={setHasInstalledModel}
-                onViewingModelChange={setViewingModel}
-                onDownloadingModelChange={setDownloadingModel}
-                onContinue={() => {
-                    AsyncStorage.removeItem('@rivo_active_voice_download_model').catch(() => { });
-                    NativeModules.RivoModelDownloader?.clearDownloadState?.().catch(() => { });
-                    onNext();
-                }}
-                closeModelRef={closeModelRef}
-                closeDownloadingRef={closeDownloadingRef}
-            />
+            <VoiceModelSetup visible={showDownload} onInstalledChange={setHasInstalledModel} onContinue={onNext} />
         </View>
     );
 }

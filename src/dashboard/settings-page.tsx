@@ -551,7 +551,7 @@ export default function SettingsPage({
                                     ['Local Chat Engine', 'llama.rn · Active'],
                                     ['Image Generator', 'Realistic Vision V6 Q8 · Active'],
                                     ['Image Reader', 'Offline vision'],
-                                    ['Voice TTS', 'Offline read aloud'],
+                                    ['Voice TTS', 'Indian English'],
                                 ].map(([name, status], idx, arr) => (
                                     <View key={name}>
                                         <View style={styles.row}>

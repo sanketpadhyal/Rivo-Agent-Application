@@ -1,6 +1,6 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { withAndroidManifest, withAppBuildGradle, withMainApplication } = require('expo/config-plugins');
+const { withAndroidManifest, withMainApplication } = require('expo/config-plugins');
 
 module.exports = function withSetupPermissions(config) {
   config = withAndroidManifest(config, (config) => {
@@ -13,21 +13,6 @@ module.exports = function withSetupPermissions(config) {
     if (!alreadyDeclared) {
       const first = queries[0] ?? (queries[0] = {});
       (first.intent ??= []).push({ action: [{ $: { 'android:name': action } }] });
-    }
-    return config;
-  });
-
-  config = withAppBuildGradle(config, async (config) => {
-    const statement = 'apply from: "rivo-speech.gradle"';
-    if (!config.modResults.contents.includes(statement)) {
-      config.modResults.contents += '\n' + statement + '\n';
-    }
-    const appDir = path.join(config.modRequest.platformProjectRoot, 'app');
-    await fs.copyFile(path.join(__dirname, 'rivo-speech.gradle'), path.join(appDir, 'rivo-speech.gradle'));
-    const assetsDir = path.join(appDir, 'src', 'main', 'assets');
-    await fs.mkdir(assetsDir, { recursive: true });
-    for (const filename of ['kokoro-voice-af_heart.gguf', 'kokoro-voice-LICENSE.txt']) {
-      await fs.copyFile(path.join(__dirname, 'assets', filename), path.join(assetsDir, filename));
     }
     return config;
   });
