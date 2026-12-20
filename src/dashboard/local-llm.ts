@@ -85,10 +85,17 @@ function isTranslationRequest(prompt: string): boolean {
   return /^(?:please\s+)?translate\b[\s\S]*\b(?:into|to)\s+[^\s.!?]/i.test(prompt.trim());
 }
 
+export function isQuizProgressQuery(prompt: string): boolean {
+  return /\b(?:quiz|test|mcqs?)\b/i.test(prompt) &&
+    /\b(?:progress|score|results?|how (?:did|am) i|how many (?:did i|(?:are )?(?:right|correct|wrong))|what did i (?:miss|get))\b/i.test(prompt) &&
+    !/\b(?:new|another|more)\s+(?:quiz|test|mcqs?|questions)\b/i.test(prompt);
+}
+
 export function isQuizQuery(prompt: string): boolean {
-  return /\b(quiz|quizzes|mcq|mcqs|multiple[\s-]?choice|test me|quiz me|ask me questions|practice questions?|mock test|trivia|pop quiz|exam questions?)\b/i.test(
-    prompt,
-  );
+  if (isQuizProgressQuery(prompt)) return false;
+  return /\b(?:quiz me|test me|ask me questions)\b/i.test(prompt) ||
+    /^(?:(?:please )?(?:a |an )?)?(?:quiz|mcqs?|practice questions|mock test|trivia)(?:[.!?]?$|\s+(?:on|about|for)\b)/i.test(prompt.trim()) ||
+    /\b(?:give|make|create|generate|write|prepare|start|want|need)\b[^.!?]*\b(?:quiz|mcqs?|multiple.choice questions|practice questions|mock test|trivia)\b/i.test(prompt);
 }
 
 function getModelRuntimeConfig(

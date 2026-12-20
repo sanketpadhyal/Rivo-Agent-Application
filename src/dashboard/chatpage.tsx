@@ -83,6 +83,7 @@ import {
     generateVisionReply,
     getContextStats,
     getVisionModelBundle,
+    isQuizProgressQuery,
     isQuizQuery,
     refineImagePromptWithChatModel,
     stopLocalGeneration,
@@ -1285,6 +1286,29 @@ async function saveQuizState(quizKey: string, state: CachedQuizState | null): Pr
     }
 }
 
+function getQuizStateKey(messageId: string | undefined, question: string): string {
+    return `${messageId ? `${messageId}:` : ''}${question.slice(0, 64).toLowerCase()}`;
+}
+
+async function getQuizProgressReply(messages: ChatMessage[]): Promise<string> {
+    const states = await getAllQuizStates();
+    for (const message of [...messages].reverse()) {
+        if (message.role !== 'assistant' || message.streaming) continue;
+        const questions = splitStreamingBlocks(message.text, false, Boolean(message.isQuiz))
+            .filter((block) => block.type === 'quiz');
+        if (questions.length === 0) continue;
+
+        const answers = states[getQuizStateKey(message.id, questions[0].question)]?.answers ?? {};
+        const answered = questions.filter((_, index) => Boolean(answers[index])).length;
+        const correct = questions.filter((question, index) => question.answer && answers[index] === question.answer).length;
+        if (answered === questions.length) {
+            return `You finished the quiz with **${correct}/${questions.length} correct (${Math.round(correct / questions.length * 100)}%)**.`;
+        }
+        return `You’ve answered **${answered} of ${questions.length}** questions, with **${correct} correct** so far.`;
+    }
+    return 'There’s no quiz to track in this chat yet.';
+}
+
 const QuizBuildingCard = React.memo(function QuizBuildingCard({
     questionNumber,
     isDark,
@@ -1392,7 +1416,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
     msgId?: string;
     isBuilding?: boolean;
 }) {
-    const quizKey = `${msgId ? `${msgId}:` : ''}${(items[0]?.question || '').slice(0, 64).toLowerCase()}`;
+    const quizKey = getQuizStateKey(msgId, items[0]?.question ?? '');
     const initialCached = quizStateCache?.[quizKey];
     const [activeIdx, setActiveIdx] = useState(initialCached?.activeIdx ?? 0);
     const [answers, setAnswers] = useState<Record<number, string>>(initialCached?.answers ?? {});
@@ -4669,6 +4693,20 @@ export default function ChatPage({
         triggerHaptic('send');
         Keyboard.dismiss();
         setIsGenerating(true);
+
+        if (sentAttachments.length === 0 && !wantImageGen && isQuizProgressQuery(trimmed)) {
+            const text = await getQuizProgressReply(messages);
+            const interrupted = isTargetCancelled();
+            applyChatUpdate(
+                (prev) => prev.map((m) => m.id === assistantId
+                    ? { ...m, text: interrupted ? '' : text, statusText: '', streaming: false, interrupted, finishedAt: Date.now() }
+                    : m),
+                true,
+            );
+            finishTask();
+            if (!interrupted) triggerHaptic('done');
+            return;
+        }
 
         const updateAssistantStatus = (statusText: string) => {
             applyChatUpdate((prev) =>
