@@ -2517,6 +2517,128 @@ function useSmoothedStreamText(targetText: string, isStreaming?: boolean): strin
     return targetText.slice(0, visibleLen);
 }
 
+const EMPTY_HERO_PHRASES = [
+    'creates and edits images',
+    'reads PDFs and photos',
+    'thinks step by step',
+    'quizzes you on any topic',
+    'writes and debugs code',
+    'answers privately offline',
+];
+
+const EmptyChatHero = React.memo(function EmptyChatHero({
+    textPrimary,
+    accentColor,
+    logoScale,
+}: {
+    textPrimary: string;
+    accentColor: string;
+    logoScale: Animated.AnimatedInterpolation<string | number> | Animated.Value;
+}) {
+    const [phraseIdx, setPhraseIdx] = useState(0);
+    const phraseAnim = useRef(new Animated.Value(1)).current;
+    const breatheAnim = useRef(new Animated.Value(0)).current;
+    const supportsBlur = Platform.OS === 'android' && Number(Platform.Version) >= 31;
+
+    useEffect(() => {
+        const breatheLoop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(breatheAnim, {
+                    toValue: 1,
+                    duration: 1800,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(breatheAnim, {
+                    toValue: 0,
+                    duration: 1800,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+            ]),
+        );
+        breatheLoop.start();
+        return () => breatheLoop.stop();
+    }, [breatheAnim]);
+
+    useEffect(() => {
+        const timer = setInterval(() => {
+            Animated.timing(phraseAnim, {
+                toValue: 0,
+                duration: 210,
+                easing: Easing.in(Easing.quad),
+                useNativeDriver: false,
+            }).start(({ finished }) => {
+                if (!finished) return;
+                setPhraseIdx((prev) => (prev + 1) % EMPTY_HERO_PHRASES.length);
+                Animated.timing(phraseAnim, {
+                    toValue: 1,
+                    duration: 260,
+                    easing: Easing.bezier(0.22, 1, 0.36, 1),
+                    useNativeDriver: false,
+                }).start();
+            });
+        }, 2800);
+        return () => clearInterval(timer);
+    }, [phraseAnim]);
+
+    const breatheScale = breatheAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.96, 1.04],
+    });
+
+    return (
+        <View style={styles.emptyHeroInner}>
+            <Animated.View style={{ transform: [{ scale: logoScale }] }}>
+                <Animated.Image
+                    source={RIVO_THINKING_LOGO}
+                    accessibilityLabel="Rivo AI"
+                    style={[styles.centerHeroLogo, { transform: [{ scale: breatheScale }] }]}
+                    resizeMode="contain"
+                />
+            </Animated.View>
+            <View style={styles.emptyHeroTextBlock}>
+                <Text style={[styles.emptyHeroHeadline, { color: textPrimary }]}>
+                    {'Rivo AI, your offline\nassistant that'}
+                </Text>
+                <Animated.Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[
+                        styles.emptyHeroPhrase,
+                        {
+                            color: accentColor,
+                            opacity: phraseAnim,
+                            transform: [
+                                {
+                                    translateY: phraseAnim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [6, 0],
+                                    }),
+                                },
+                            ],
+                            ...(supportsBlur
+                                ? {
+                                      filter: [
+                                          {
+                                              blur: phraseAnim.interpolate({
+                                                  inputRange: [0, 1],
+                                                  outputRange: [5, 0],
+                                              }),
+                                          },
+                                      ],
+                                  }
+                                : null),
+                        },
+                    ]}
+                >
+                    {EMPTY_HERO_PHRASES[phraseIdx]}
+                </Animated.Text>
+            </View>
+        </View>
+    );
+});
+
 const AssistantMessageView = React.memo(function AssistantMessageView({
     msg,
     isDark,
@@ -5226,11 +5348,10 @@ export default function ChatPage({
                                 transform: [{ scale: logoTypingScale }],
                             }}
                         >
-                            <Animated.Image
-                                source={require('../assets/rivo.png')}
-                                accessibilityLabel="Rivo AI"
-                                style={[styles.centerLogo, { transform: [{ scale: logoScale }] }]}
-                                resizeMode="contain"
+                            <EmptyChatHero
+                                textPrimary={textPrimary}
+                                accentColor={accentBlue}
+                                logoScale={logoScale}
                             />
                         </Animated.View>
                     </Animated.View>
@@ -8049,6 +8170,34 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
+        paddingHorizontal: 24,
+    },
+    emptyHeroInner: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 18,
+    },
+    centerHeroLogo: {
+        width: 82,
+        height: 82,
+    },
+    emptyHeroTextBlock: {
+        alignItems: 'center',
+        gap: 2,
+    },
+    emptyHeroHeadline: {
+        fontSize: 25,
+        lineHeight: 33,
+        fontWeight: '400',
+        letterSpacing: -0.45,
+        textAlign: 'center',
+    },
+    emptyHeroPhrase: {
+        fontSize: 25,
+        lineHeight: 33,
+        fontWeight: '400',
+        letterSpacing: -0.45,
+        textAlign: 'center',
     },
     centerLogo: {
         width: 144,
