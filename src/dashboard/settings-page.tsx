@@ -1069,7 +1069,10 @@ export default function SettingsPage({
                             }
                         }}
                         android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
-                        style={[styles.confirmBtn, { backgroundColor: danger }]}
+                        style={[
+                            styles.confirmBtn,
+                            { backgroundColor: isDark ? '#DC2626' : '#DC2626' },
+                        ]}
                     >
                         <Text style={[styles.confirmBtnText, { color: '#FFFFFF' }]}>
                             {confirmAction === 'chats' ? 'Clear all' : 'Clear cache'}
@@ -1331,16 +1334,20 @@ const styles = StyleSheet.create({
     confirmBody: {
         fontSize: 15,
         lineHeight: 22,
-        paddingBottom: 6,
+        paddingHorizontal: 4,
+        paddingBottom: 10,
     },
     confirmActions: {
         flexDirection: 'row',
-        gap: 10,
+        gap: 12,
+        paddingHorizontal: 18,
+        paddingTop: 4,
+        paddingBottom: 6,
     },
     confirmBtn: {
         flex: 1,
+        height: 48,
         borderRadius: 999,
-        paddingVertical: 14,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
