@@ -82,6 +82,7 @@ import {
     generateVisionReply,
     getContextStats,
     getVisionModelBundle,
+    refineImagePromptWithChatModel,
     stopLocalGeneration,
     type GenerationPhase,
 } from './local-llm';
@@ -3756,9 +3757,7 @@ export default function ChatPage({
         const initialEtaSec = wantImageGen ? estimateImageGenSeconds(IMAGEGEN_DEFAULT_STEPS) : 0;
         const toolMeta = sentAttachments.length > 0
             ? getToolLabelForAttachments(sentAttachments)
-            : wantImageGen
-                ? { toolName: 'Image Generator', kind: 'imagegen' as const }
-                : null;
+            : null;
         const now = Date.now();
         const userMsg: ChatMessage = {
             id: `${now}-u`,
@@ -3781,7 +3780,9 @@ export default function ChatPage({
             thinking: '',
             phase: 'processing',
             statusText: wantImageGen
-                ? `Generating ${imageSubject} image`
+                ? activeChatModel?.name
+                    ? `Analyzing prompt with ${activeChatModel.name}...`
+                    : 'Analyzing prompt...'
                 : toolMeta
                     ? `Loading ${toolMeta.toolName}...`
                     : mode === 'Thinking'
@@ -3789,24 +3790,13 @@ export default function ChatPage({
                         : 'Reading prompt...',
             streaming: true,
             toolUsed: toolMeta ? { name: toolMeta.toolName, kind: toolMeta.kind } : undefined,
-            imageGen: wantImageGen
-                ? {
-                      subject: imageSubject,
-                      step: 0,
-                      totalSteps: IMAGEGEN_DEFAULT_STEPS,
-                      etaSec: initialEtaSec,
-                      progress: 4,
-                  }
-                : undefined,
         };
         const seedMessages = [...messages, userMsg, assistantPlaceholder];
-        const taskKind: 'chat' | 'vision' | 'imagegen' = wantImageGen
-            ? 'imagegen'
-            : toolMeta?.kind === 'image'
-                ? 'vision'
-                : 'chat';
+        const taskKind: 'chat' | 'vision' | 'imagegen' = toolMeta?.kind === 'image'
+            ? 'vision'
+            : 'chat';
         const initialTaskLabel = wantImageGen
-            ? `0/${IMAGEGEN_DEFAULT_STEPS}`
+            ? 'Analyzing'
             : taskKind === 'vision'
                 ? 'Reading'
                 : 'Running';
@@ -4017,8 +4007,75 @@ export default function ChatPage({
         if (wantImageGen && !wasInterruptedRef.current) {
             const genStart = Date.now();
             try {
+                const promptAnalysis = await refineImagePromptWithChatModel({
+                    rawPrompt: trimmed,
+                    modelId: activeChatModel?.id,
+                    modelName: activeChatModel?.name,
+                    onStatus: (status) => updateAssistantStatus(status),
+                    isCancelled: () => wasInterruptedRef.current,
+                });
+
+                if (wasInterruptedRef.current) {
+                    const finishedAt = Date.now();
+                    applyChatUpdate(
+                        (prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? {
+                                          ...m,
+                                          text: '',
+                                          statusText: '',
+                                          streaming: false,
+                                          interrupted: true,
+                                          elapsedMs: finishedAt - genStart,
+                                          finishedAt,
+                                      }
+                                    : m,
+                            ),
+                        true,
+                    );
+                    return;
+                }
+
+                if (promptAnalysis.analyzed) {
+                    trackTokens(
+                        'chat',
+                        estimateTokens(trimmed) + estimateTokens(promptAnalysis.refinedPrompt),
+                    );
+                }
+
+                setOngoingTasks((prev) => ({
+                    ...prev,
+                    [targetChatId]: {
+                        label: `0/${IMAGEGEN_DEFAULT_STEPS}`,
+                        kind: 'imagegen',
+                    },
+                }));
+                applyChatUpdate((prev) =>
+                    prev.map((m) =>
+                        m.id === assistantId
+                            ? {
+                                  ...m,
+                                  statusText: 'Loading Image Generator...',
+                                  thinking: promptAnalysis.analyzed
+                                      ? `Prompt description:\n${promptAnalysis.refinedPrompt}`
+                                      : '',
+                                  toolUsed: { name: 'Image Generator', kind: 'imagegen' },
+                                  imageGen: {
+                                      subject: imageSubject,
+                                      step: 0,
+                                      totalSteps: IMAGEGEN_DEFAULT_STEPS,
+                                      etaSec: initialEtaSec,
+                                      progress: 4,
+                                  },
+                              }
+                            : m,
+                    ),
+                );
+                await yieldFrame(40);
+
                 const imgResult = await generateLocalImage({
-                    prompt: trimmed,
+                    prompt: promptAnalysis.refinedPrompt,
                     steps: IMAGEGEN_DEFAULT_STEPS,
                     isCancelled: () => wasInterruptedRef.current,
                     onProgress: (ev) => {
@@ -4051,7 +4108,8 @@ export default function ChatPage({
                 });
                 const finishedAt = Date.now();
                 if (imgResult.ok && imgResult.uri) {
-                    const imageGenTokens = estimateTokens(trimmed) + imgResult.steps * 16;
+                    const imageGenTokens =
+                        estimateTokens(promptAnalysis.refinedPrompt) + imgResult.steps * 16;
                     trackTokens('imagegen', imageGenTokens);
                     persistMediaToAppCache(
                         {
@@ -4068,13 +4126,16 @@ export default function ChatPage({
                         .then((cachedItem) => cacheMediaAttachments([cachedItem]))
                         .then((updated) => setRecentMedia(updated))
                         .catch(() => { });
+                    const doneMessageText = promptAnalysis.analyzed
+                        ? `Here is your image of **${imageSubject}**.\n\n**Description:** ${promptAnalysis.refinedPrompt}`
+                        : `Here is your image of **${imageSubject}**. Want to refine it further?`;
                     applyChatUpdate(
                         (prev) =>
                             prev.map((m) =>
                                 m.id === assistantId
                                     ? {
                                           ...m,
-                                          text: `Here is your image of **${imageSubject}**. Want to refine it further?`,
+                                          text: doneMessageText,
                                           generatedImage: imgResult.uri,
                                           statusText: '',
                                           streaming: false,

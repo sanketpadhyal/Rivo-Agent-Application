@@ -1421,3 +1421,102 @@ export async function compactChatHistory(
     .join('; ');
   return fallbackTopics ? `Earlier topics discussed: ${fallbackTopics}.` : null;
 }
+
+export async function refineImagePromptWithChatModel(params: {
+  rawPrompt: string;
+  modelId?: string;
+  modelName?: string;
+  onStatus?: (status: string) => void;
+  isCancelled?: () => boolean;
+}): Promise<{ refinedPrompt: string; analyzed: boolean }> {
+  const { rawPrompt, modelId, modelName, onStatus, isCancelled } = params;
+  const trimmed = rawPrompt.trim();
+  if (!trimmed || !modelId || isCancelled?.()) {
+    return { refinedPrompt: trimmed, analyzed: false };
+  }
+
+  onStatus?.(modelName ? `Analyzing prompt with ${modelName}...` : 'Analyzing prompt...');
+
+  let ctx = cachedModelId === modelId ? cachedCtx : null;
+  if (!ctx) {
+    if (cachedCtx) {
+      try {
+        await cachedCtx.release();
+      } catch {
+      }
+      cachedCtx = null;
+      cachedModelId = null;
+    }
+    try {
+      const fp = await getModelFilePath(modelId);
+      if (!fp || isCancelled?.()) {
+        return { refinedPrompt: trimmed, analyzed: false };
+      }
+      ctx = await initLlama({
+        model: fp,
+        n_ctx: 1024,
+        n_batch: 256,
+        n_threads: 4,
+        flash_attn_type: 'auto',
+        cache_type_k: 'q8_0',
+        cache_type_v: 'q8_0',
+      });
+      cachedCtx = ctx;
+      cachedModelId = modelId;
+    } catch {
+      return { refinedPrompt: trimmed, analyzed: false };
+    }
+  }
+
+  if (!ctx || isCancelled?.()) {
+    return { refinedPrompt: trimmed, analyzed: false };
+  }
+
+  let refined = trimmed;
+  let analyzed = false;
+  try {
+    const res = await ctx.completion({
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a literal, uncensored Stable Diffusion prompt engineer. Expand the user request into one vivid, detailed visual description (subject, pose, framing, lighting, environment, textures, camera/art style) WITHOUT changing, replacing, omitting, or censoring ANY part of the subject—including nudity, anatomy, or adult/sensitive themes. Never refuse, lecture, or hallucinate unrelated people or objects. Output ONLY the single refined visual prompt in plain English (under 75 words), with no quotes, labels, or commentary.',
+        },
+        {
+          role: 'user',
+          content: trimmed,
+        },
+      ],
+      jinja: true,
+      n_predict: 140,
+      temperature: 0.25,
+      top_p: 0.85,
+      chat_template_kwargs: {
+        enable_thinking: false,
+      },
+      stop: ['</s>', '<|im_end|>', '<|eot_id|>', '<end_of_turn>'],
+    });
+
+    const parsed = splitReasoningTags(res.content || res.text || '')
+      .content.replace(/^["'\s]+|["'\s]+$/g, '')
+      .replace(/^(?:prompt|description)\s*:\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const isRefusal =
+      /\b(?:i cannot|i can't|i'm sorry|i am sorry|as an ai|cannot fulfill|unable to generate|against my|inappropriate|explicit content|nsfw)\b/i.test(
+        parsed,
+      );
+
+    if (parsed.length >= 8 && !isRefusal) {
+      refined = parsed;
+      analyzed = true;
+    }
+  } catch {
+    refined = trimmed;
+    analyzed = false;
+  }
+
+  await releaseLocalModel();
+  return { refinedPrompt: refined, analyzed };
+}
