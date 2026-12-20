@@ -185,7 +185,9 @@ function ShimmerText({
     highlightColor: string;
 }) {
     const [offset, setOffset] = useState(0);
-    const width = Math.max(120, Math.round(text.length * 8.6 + 16));
+    const maxWidth = Math.max(160, Dimensions.get('window').width - 48);
+    const rawWidth = Math.max(120, Math.round(text.length * 8.6 + 18));
+    const width = Math.min(maxWidth, rawWidth);
 
     useEffect(() => {
         let rafId = 0;
@@ -206,7 +208,7 @@ function ShimmerText({
     const gradId = 'rivo-shimmer-grad';
 
     return (
-        <Svg width={width} height={22} viewBox={`0 0 ${width} 22`} accessible={false}>
+        <Svg width={width} height={24} viewBox={`0 0 ${width} 24`} accessible={false}>
             <Defs>
                 <LinearGradient id={gradId} x1={x1} y1="0%" x2={x2} y2="0%">
                     <Stop offset="0%" stopColor={color} stopOpacity="0.52" />
@@ -216,8 +218,8 @@ function ShimmerText({
             </Defs>
             <SvgText
                 x={0}
-                y={16}
-                fontSize={15.5}
+                y={17}
+                fontSize={15}
                 fontWeight="500"
                 fill={`url(#${gradId})`}
             >
@@ -237,13 +239,15 @@ function decodeEntities(s: string): string {
         .replace(/&nbsp;/g, ' ');
 }
 
+const INLINE_BOLD_WEIGHT: '600' | '700' = Platform.OS === 'ios' ? '600' : '700';
+
 function renderInlineMarkdown(
     line: string,
     textColor: string,
     isDark: boolean,
     keyPrefix: string,
 ) {
-    const normalized = decodeEntities(line)
+    let normalized = decodeEntities(line)
         .replace(/\\\(([^)<]+?)<\/>/g, '$1')
         .replace(/<\/>/g, '')
         .replace(/\\\((?!.*\\\))/g, '')
@@ -252,13 +256,27 @@ function renderInlineMarkdown(
         .replace(/\\?\bfrac\{1\}\{4\}/g, '¼')
         .replace(/\\?\bfrac\{3\}\{4\}/g, '¾')
         .replace(/\\?\bfrac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)');
-    const tokens = normalized.split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|<kbd>[^<]+<\/kbd>|\[[^\]]+\]\([^)]+\)|\\\([\s\S]*?\\\)|\$[^$\n]+\$|\*[^*]+\*)/gi);
+    if ((normalized.match(/\*\*/g) || []).length % 2 === 1 && normalized.trimEnd().endsWith('**')) {
+        normalized = normalized.replace(/\*\*\s*$/, '');
+    }
+    const tokens = normalized.split(/(\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|<kbd>[^<\n]+<\/kbd>|\[[^\]]+\]\([^)]+\)|\\\([\s\S]*?\\\)|\$[^$\n]+\$|\*\S[^*\n]*\S\*|\*\S\*)/gi);
     return tokens.map((tok, i) => {
+        if (tok.startsWith('***') && tok.endsWith('***') && tok.length > 6) {
+            const inner = tok.slice(3, -3);
+            return (
+                <Text
+                    key={`${keyPrefix}-bi-${i}`}
+                    style={{ fontWeight: INLINE_BOLD_WEIGHT, fontStyle: 'italic', color: textColor }}
+                >
+                    {inner}
+                </Text>
+            );
+        }
         if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
             const inner = tok.slice(2, -2);
             return (
-                <Text key={`${keyPrefix}-b-${i}`} style={{ fontWeight: '600', color: textColor }}>
-                    {/\$.*\$|\\\(/.test(inner)
+                <Text key={`${keyPrefix}-b-${i}`} style={{ fontWeight: INLINE_BOLD_WEIGHT, color: textColor }}>
+                    {/\$.*\$|\\\(|\*[^*]+\*|`[^`]+`/.test(inner)
                         ? renderInlineMarkdown(inner, textColor, isDark, `${keyPrefix}-bi-${i}`)
                         : inner}
                 </Text>
@@ -321,14 +339,18 @@ function renderInlineMarkdown(
             );
         }
         if (tok.startsWith('$') && tok.endsWith('$') && tok.length > 2) {
-            return (
-                <Text
-                    key={`${keyPrefix}-dm-${i}`}
-                    style={{ fontStyle: 'italic', color: textColor }}
-                >
-                    {prettifyLatex(tok.slice(1, -1))}
-                </Text>
-            );
+            const innerMath = tok.slice(1, -1);
+            if (/[=+\-^_\\/*<>]|^[A-Za-z][A-Za-z0-9]{0,3}$/.test(innerMath.trim())) {
+                return (
+                    <Text
+                        key={`${keyPrefix}-dm-${i}`}
+                        style={{ fontStyle: 'italic', color: textColor }}
+                    >
+                        {prettifyLatex(innerMath)}
+                    </Text>
+                );
+            }
+            return tok;
         }
         const linkMatch = tok.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
         if (linkMatch) {
@@ -1860,17 +1882,22 @@ function renderFormattedText(
                     const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
                     if (headingMatch) {
                         const level = headingMatch[1].length;
+                        const headingMetrics =
+                            level === 1
+                                ? { fontSize: 21, lineHeight: 28, marginTop: 10, marginBottom: 3, fontWeight: '700' as const, letterSpacing: -0.35 }
+                                : level === 2
+                                  ? { fontSize: 18.5, lineHeight: 25.5, marginTop: 8, marginBottom: 2, fontWeight: '700' as const, letterSpacing: -0.25 }
+                                  : level === 3
+                                    ? { fontSize: 17, lineHeight: 24, marginTop: 6, marginBottom: 2, fontWeight: INLINE_BOLD_WEIGHT, letterSpacing: -0.15 }
+                                    : { fontSize: 16, lineHeight: 23, marginTop: 4, marginBottom: 1, fontWeight: INLINE_BOLD_WEIGHT, letterSpacing: -0.1 };
                         return (
                             <Text
                                 key={`h-${idx}-${lIdx}`}
                                 selectable
                                 style={[
                                     styles.mdHeading,
-                                    {
-                                        color: textColor,
-                                        fontSize:
-                                            level === 1 ? 20 : level === 2 ? 18.5 : level === 3 ? 17 : 16,
-                                    },
+                                    headingMetrics,
+                                    { color: textColor },
                                 ]}
                             >
                                 {renderInlineMarkdown(headingMatch[2], textColor, isDark, `h-${idx}-${lIdx}`)}
@@ -1880,6 +1907,7 @@ function renderFormattedText(
                     const bulletMatch = line.match(/^(\s*)[-*•]\s+(.+)$/);
                     if (bulletMatch) {
                         const indentLevel = Math.min(3, Math.floor(bulletMatch[1].length / 2));
+                        const bulletInk = isDark ? 'rgba(245, 245, 247, 0.72)' : 'rgba(17, 24, 39, 0.62)';
                         return (
                             <View
                                 key={`bl-${idx}-${lIdx}`}
@@ -1888,8 +1916,8 @@ function renderFormattedText(
                                     { paddingLeft: 2 + indentLevel * 16 },
                                 ]}
                             >
-                                <Text style={[styles.mdBullet, { color: textColor }]}>
-                                    {indentLevel > 0 ? '◦' : '•'}
+                                <Text style={[styles.mdBullet, { color: bulletInk }]}>
+                                    {indentLevel === 0 ? '•' : indentLevel === 1 ? '◦' : '▪'}
                                 </Text>
                                 <Text selectable style={[styles.assistantText, styles.mdListText, { color: textColor }]}>
                                     {renderInlineMarkdown(bulletMatch[2], textColor, isDark, `bl-${idx}-${lIdx}`)}
@@ -1901,7 +1929,7 @@ function renderFormattedText(
                     if (numMatch) {
                         return (
                             <View key={`nm-${idx}-${lIdx}`} style={styles.mdListRow}>
-                                <Text style={[styles.mdBullet, { color: textColor }]}>{numMatch[1]}</Text>
+                                <Text style={[styles.mdOrderedNum, { color: textColor }]}>{numMatch[1]}</Text>
                                 <Text selectable style={[styles.assistantText, styles.mdListText, { color: textColor }]}>
                                     {renderInlineMarkdown(numMatch[2], textColor, isDark, `nm-${idx}-${lIdx}`)}
                                 </Text>
@@ -9292,13 +9320,16 @@ const styles = StyleSheet.create({
         lineHeight: 18,
     },
     assistantBody: {
-        gap: 11,
+        gap: 12,
+        flexShrink: 1,
     },
     assistantText: {
         fontSize: 16,
-        lineHeight: 24.5,
+        lineHeight: 25,
         fontWeight: '400',
-        letterSpacing: -0.1,
+        letterSpacing: Platform.OS === 'ios' ? -0.15 : 0.08,
+        includeFontPadding: false,
+        flexShrink: 1,
     },
     codeBlockWrap: {
         borderRadius: 12,
@@ -9340,12 +9371,14 @@ const styles = StyleSheet.create({
     codeBlockText: {
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
         fontSize: 13.5,
-        lineHeight: 19,
+        lineHeight: 20,
+        includeFontPadding: false,
     },
     inlineCode: {
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-        fontSize: 13.5,
-        borderRadius: 4,
+        fontSize: 14,
+        lineHeight: 22,
+        borderRadius: 5,
     },
     kbdChip: {
         fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
@@ -9372,30 +9405,44 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     mdBlock: {
-        gap: 3,
+        gap: 4,
     },
     mdSpacer: {
-        height: 8,
+        height: 9,
     },
     mdHeading: {
         fontWeight: '700',
-        letterSpacing: -0.2,
-        lineHeight: 24,
-        marginTop: 6,
+        letterSpacing: -0.25,
+        lineHeight: 25.5,
+        marginTop: 8,
+        includeFontPadding: false,
     },
     mdListRow: {
         flexDirection: 'row',
         alignItems: 'flex-start',
-        gap: 8,
+        gap: 9,
         paddingLeft: 2,
+        marginVertical: 1.5,
     },
     mdBullet: {
-        fontSize: 16.5,
+        fontSize: 16,
         lineHeight: 25,
-        fontWeight: '500',
+        width: 12,
+        textAlign: 'center',
+        fontWeight: '600',
+        includeFontPadding: false,
+    },
+    mdOrderedNum: {
+        fontSize: 15.5,
+        lineHeight: 25,
+        minWidth: 22,
+        fontWeight: INLINE_BOLD_WEIGHT,
+        fontVariant: ['tabular-nums'],
+        includeFontPadding: false,
     },
     mdListText: {
         flex: 1,
+        flexShrink: 1,
     },
     mdQuote: {
         borderLeftWidth: 2.5,

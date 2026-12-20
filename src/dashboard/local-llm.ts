@@ -98,12 +98,12 @@ function getModelRuntimeConfig(
   const nPredict = coding
     ? mode === 'Thinking'
       ? 2560
-      : 2048
+      : 2304
     : quiz
-      ? 1100
+      ? 1200
       : mode === 'Thinking'
-        ? 2048
-        : 1280;
+        ? 2304
+        : 1536;
 
   const temperature = coding ? 0.18 : quiz ? 0.28 : mode === 'Thinking' ? 0.28 : 0.25;
   const topP = coding ? 0.85 : 0.88;
@@ -338,10 +338,10 @@ function findRepetitionLoopStart(text: string): number {
     cursor += rawLine.length + 1;
   }
 
-  for (const blockLen of [260, 180, 130]) {
+  for (const blockLen of [280, 210]) {
     if (sample.length < blockLen * 2 + 24) continue;
     const endChunk = sample.slice(-blockLen).trim();
-    if (endChunk.length < 95) continue;
+    if (endChunk.length < 140) continue;
     const earlierSlice = sample.slice(0, -blockLen);
     const hitIdx = earlierSlice.lastIndexOf(endChunk);
     if (hitIdx !== -1) {
@@ -372,7 +372,13 @@ function hasStructuralTruncation(text: string): boolean {
   const quizOpenCount = (trimmed.match(/^:::quiz\b/gim) || []).length;
   const quizCloseCount = (trimmed.match(/^:::\s*$/gm) || []).length;
   if (quizOpenCount > quizCloseCount) return true;
-  return /\([^(]*$/.test(trimmed.slice(-120));
+  if (/\([^(]*$/.test(trimmed.slice(-120))) return true;
+  const lastLine = trimmed.split('\n').pop()?.trim() ?? '';
+  if (!lastLine || /^:::\s*$/.test(lastLine)) return false;
+  if (/^#{1,6}\s/.test(lastLine)) return true;
+  if (/[,;\-(\[{+]$/.test(lastLine)) return true;
+  if (/:\s*$/.test(lastLine) && lastLine.length < 140 && !/^https?:/.test(lastLine)) return true;
+  return false;
 }
 
 function looksCutOff(text: string): boolean {
@@ -391,9 +397,12 @@ function looksCutOff(text: string): boolean {
 }
 
 function mergeContinuationText(base: string, chunk: string): string {
-  const cleanChunk = stripControlTokens(chunk)
-    .replace(/^(?:\s*---\s*|\s*#{1,4}\s*Remaining\s+Part\b[^\n]*\n?)+/i, '')
-    .trimStart();
+  const withoutHeader = stripControlTokens(chunk).replace(
+    /^(?:\s*---\s*|\s*#{1,4}\s*Remaining\s+Part\b[^\n]*\n?)+/i,
+    '',
+  );
+  const hadLeadingSpace = /^[ \t\n]/.test(withoutHeader);
+  const cleanChunk = withoutHeader.trimStart();
   if (!cleanChunk) return base;
   if (!base) return cleanChunk;
 
@@ -405,11 +414,20 @@ function mergeContinuationText(base: string, chunk: string): string {
       .filter((l) => l.length >= 16),
   );
 
-  const filteredLines = cleanChunk.split('\n').filter((line) => {
+  const rawLines = cleanChunk.split('\n');
+  let droppedFirstLine = false;
+  const filteredLines = rawLines.filter((line, idx) => {
     const norm = line.replace(/^[-*•\d.\s]+/, '').replace(/\*\*/g, '').trim().toLowerCase();
     if (!norm) return true;
-    if (/^remaining\s+part\b/i.test(norm)) return false;
-    return !recentLines.has(norm);
+    if (/^remaining\s+part\b/i.test(norm)) {
+      if (idx === 0) droppedFirstLine = true;
+      return false;
+    }
+    if (recentLines.has(norm)) {
+      if (idx === 0) droppedFirstLine = true;
+      return false;
+    }
+    return true;
   });
 
   let trimmedChunk = filteredLines.join('\n').replace(/^\s+/, '');
@@ -444,7 +462,13 @@ function mergeContinuationText(base: string, chunk: string): string {
   if (startsBlock) {
     return `${base.trimEnd()}\n${trimmedChunk}`;
   }
+  const joinWordDirectly =
+    !hadLeadingSpace &&
+    !droppedFirstLine &&
+    /[A-Za-z0-9]$/.test(base) &&
+    /^[a-z0-9]/.test(trimmedChunk);
   const needsSpace =
+    !joinWordDirectly &&
     !/[\s\n(\[{/*]$/.test(base) &&
     !/^[\s\n.,!?;:)\]}]/.test(trimmedChunk);
   return `${base}${needsSpace ? ' ' : ''}${trimmedChunk}`;
