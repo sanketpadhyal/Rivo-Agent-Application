@@ -8256,12 +8256,12 @@ const styles = StyleSheet.create({
     emptyStage: {
         flex: 1,
         alignItems: 'center',
-        justifyContent: 'flex-end',
+        justifyContent: 'space-between',
         paddingHorizontal: 16,
-        paddingTop: 58,
-        gap: 28,
+        paddingTop: 56,
     },
     emptyHeroCenter: {
+        flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
     },
