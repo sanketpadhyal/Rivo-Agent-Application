@@ -236,12 +236,20 @@ function estimateTokens(text: string): number {
   return Math.ceil(text.length / 3.6) + 6;
 }
 
+function remainingGenerationTokens(messages: RNLlamaOAICompatibleMessage[], nCtx: number): number {
+  const promptTokens = messages.reduce(
+    (sum, message) => sum + estimateTokens(typeof message.content === 'string' ? message.content : ''),
+    0,
+  );
+  return Math.max(0, nCtx - promptTokens - 64);
+}
+
 function buildContextMessages(
   history: ChatHistoryTurn[],
   systemPrompt: string,
   nCtx: number,
 ): RNLlamaOAICompatibleMessage[] {
-  const maxPromptTokens = Math.max(512, Math.floor(nCtx * 0.72));
+  const maxPromptTokens = Math.max(512, Math.floor(nCtx * 0.60));
   let usedTokens = estimateTokens(systemPrompt);
   const selected: RNLlamaOAICompatibleMessage[] = [];
 
@@ -962,7 +970,7 @@ export async function generateLocalReply(params: {
 
     while (pass <= maxContinuations && !stopRequested) {
       const isContinuation = pass > 0;
-      const passMessages = isContinuation
+      const passMessages = isContinuation && (forceCompact || accumulatedContent.trim())
         ? buildCompactContinuationMessages(
           systemPrompt,
           lastUserTurn,
@@ -970,11 +978,11 @@ export async function generateLocalReply(params: {
           forceCompact || pass >= 2,
         )
         : messages;
-      const passMsgTokens = passMessages.reduce(
-        (sum, m) => sum + estimateTokens(typeof m.content === 'string' ? m.content : ''),
-        0,
-      );
-      const remainingCtx = Math.max(256, cfg.nCtx - passMsgTokens - 32);
+      const remainingCtx = remainingGenerationTokens(passMessages, cfg.nCtx);
+      if (remainingCtx === 0) {
+        if (accumulatedContent.trim()) break;
+        throw new Error('The prompt exceeds this model’s context window. Shorten it and try again.');
+      }
       const passPredict = isContinuation
         ? Math.min(remainingCtx, Math.max(512, Math.floor(cfg.nCtx * 0.45)))
         : Math.min(remainingCtx, Math.max(cfg.nPredict, Math.floor(remainingCtx * 0.9)));
@@ -1019,7 +1027,6 @@ export async function generateLocalReply(params: {
           throw err;
         }
         forceCompact = true;
-        messages = buildCompactContinuationMessages(systemPrompt, lastUserTurn, accumulatedContent, true);
         pass += 1;
         continue;
       }
@@ -1083,29 +1090,11 @@ export async function generateLocalReply(params: {
     try {
       activeCtx = ctx;
       emitStream('generating', 'Finalizing answer...', '', accumulatedThinking);
-      const thinkingContext = accumulatedThinking.trim().slice(-1400);
-      const recoveryMessages: RNLlamaOAICompatibleMessage[] = thinkingContext
-        ? [
-            {
-              role: 'system',
-              content: `${systemPrompt} Write ONLY the final answer cleanly without <think> tags.`,
-            },
-            {
-              role: 'user',
-              content: `${lastUserTurn}\n\nYour earlier reasoning:\n${thinkingContext}\n\nNow state the final answer clearly and concisely.`,
-            },
-          ]
-        : [
-            ...messages.slice(0, -1),
-            {
-              role: 'user',
-              content: `${lastUserTurn}\n\nAnswer directly without internal thinking tags.`,
-            },
-          ];
+      const recoveryMessages = buildCompactContinuationMessages(systemPrompt, lastUserTurn, '', false);
       const recoveryRes = await ctx.completion({
         messages: recoveryMessages,
         jinja: true,
-        n_predict: Math.min(900, cfg.nPredict),
+        n_predict: Math.min(cfg.nPredict, remainingGenerationTokens(recoveryMessages, cfg.nCtx)),
         enable_thinking: false,
         thinking_budget_tokens: 0,
         temperature: cfg.temperature,
@@ -1136,19 +1125,17 @@ export async function generateLocalReply(params: {
   if (!/[\u4e00-\u9fff]/.test(lastUserTurn) && /[\u4e00-\u9fff]/.test(finalContent) && !stopRequested) {
     try {
       activeCtx = ctx;
+      const retryMessages = messages.map((message, index) =>
+        index === 0
+          ? { ...message, content: `${systemPrompt} Reply in English while preserving all requested sections.` }
+          : message,
+      );
       const englishRetry = await ctx.completion({
-        messages: [
-          {
-            role: 'system',
-            content: `${systemPrompt} CRITICAL: Reply ONLY in English. Do not use any Chinese characters.`,
-          },
-          {
-            role: 'user',
-            content: lastUserTurn,
-          },
-        ],
+        messages: retryMessages,
         jinja: true,
-        n_predict: Math.min(256, cfg.nPredict),
+        n_predict: Math.min(cfg.nPredict, remainingGenerationTokens(retryMessages, cfg.nCtx)),
+        enable_thinking: false,
+        thinking_budget_tokens: 0,
         temperature: 0.35,
         top_p: 0.9,
         chat_template_kwargs: {
@@ -1159,7 +1146,9 @@ export async function generateLocalReply(params: {
       const retried = splitReasoningTags(
         stripControlTokens(englishRetry.content || englishRetry.text || ''),
       ).content.trim();
-      if (retried && !/[\u4e00-\u9fff]/.test(retried)) {
+      if (retried && !/[\u4e00-\u9fff]/.test(retried) && !englishRetry.context_full &&
+          !englishRetry.truncated && !englishRetry.stopped_limit && !englishRetry.interrupted &&
+          !hasStructuralTruncation(retried)) {
         finalContent = retried;
         emitStream('generating', '', finalContent, accumulatedThinking);
       }
