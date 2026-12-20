@@ -27,16 +27,6 @@ import BottomSheet from '../components/bottom-sheet';
 export const VOICE_CALL_ONBOARDED_KEY = '@rivo_voice_call_onboarded_v1';
 const RIVO_LOGO = require('../assets/rivo.png');
 
-const DOT_COLORS = [
-    '#5B5BFF',
-    '#6D4CFF',
-    '#8A3FFC',
-    '#A832F8',
-    '#7E3FF2',
-    '#5B5BFF',
-    '#4A5DFF',
-];
-
 export type VoiceCallPhase = 'listening' | 'thinking' | 'speaking' | 'muted';
 
 export interface VoiceCaptionItem {
@@ -127,7 +117,9 @@ export default function VoiceCallOverlay({
     const [typedText, setTypedText] = useState('');
 
     const openAnim = useRef(new Animated.Value(0)).current;
-    const dotScales = useRef(Array.from({ length: 7 }, () => new Animated.Value(1))).current;
+    const outerRingScale = useRef(new Animated.Value(1)).current;
+    const innerRingScale = useRef(new Animated.Value(1)).current;
+    const coreScale = useRef(new Animated.Value(1)).current;
     const captionsScrollRef = useRef<ScrollView>(null);
     const inputRef = useRef<TextInput>(null);
     const rmsRef = useRef(rmsLevel);
@@ -186,28 +178,50 @@ export default function VoiceCallOverlay({
         if (!callVisible) return undefined;
         let tick = 0;
         const interval = setInterval(() => {
-            tick += 0.42;
-            dotScales.forEach((anim, idx) => {
-                let target = 1;
-                if (muted || phase === 'muted') {
-                    target = 0.92;
-                } else if (phase === 'speaking') {
-                    target = 1 + 0.65 * Math.abs(Math.sin(tick * 1.45 + idx * 0.65));
-                } else if (phase === 'thinking') {
-                    target = 0.9 + 0.35 * Math.abs(Math.sin(tick * 1.1 + idx * 0.8));
-                } else {
-                    const amp = Math.max(0.18, rmsRef.current);
-                    target = 0.92 + amp * (0.35 + 0.4 * Math.abs(Math.sin(tick + idx * 0.7)));
-                }
-                Animated.timing(anim, {
-                    toValue: target,
+            tick += 0.35;
+            let outerTarget = 1;
+            let innerTarget = 1;
+            let coreTarget = 1;
+            if (muted || phase === 'muted') {
+                outerTarget = 0.96;
+                innerTarget = 0.96;
+                coreTarget = 0.95;
+            } else if (phase === 'speaking') {
+                const wave = Math.abs(Math.sin(tick * 1.5));
+                outerTarget = 1.08 + 0.32 * wave;
+                innerTarget = 1.04 + 0.2 * Math.abs(Math.cos(tick * 1.3));
+                coreTarget = 1 + 0.08 * wave;
+            } else if (phase === 'thinking') {
+                const pulse = Math.abs(Math.sin(tick * 0.95));
+                outerTarget = 1.02 + 0.16 * pulse;
+                innerTarget = 1 + 0.1 * pulse;
+                coreTarget = 0.98 + 0.04 * pulse;
+            } else {
+                const amp = Math.max(0.18, rmsRef.current);
+                outerTarget = 1.02 + amp * (0.28 + 0.14 * Math.abs(Math.sin(tick)));
+                innerTarget = 1 + amp * 0.18;
+                coreTarget = 1 + amp * 0.07;
+            }
+            Animated.parallel([
+                Animated.timing(outerRingScale, {
+                    toValue: outerTarget,
                     duration: 95,
                     useNativeDriver: true,
-                }).start();
-            });
+                }),
+                Animated.timing(innerRingScale, {
+                    toValue: innerTarget,
+                    duration: 95,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(coreScale, {
+                    toValue: coreTarget,
+                    duration: 95,
+                    useNativeDriver: true,
+                }),
+            ]).start();
         }, 100);
         return () => clearInterval(interval);
-    }, [callVisible, dotScales, muted, phase]);
+    }, [callVisible, coreScale, innerRingScale, muted, outerRingScale, phase]);
 
     useEffect(() => {
         if (ccEnabled && captions.length > 0) {
@@ -410,19 +424,52 @@ export default function VoiceCallOverlay({
                         </View>
 
                         <View style={styles.centerStage}>
-                            <View style={styles.dotsRow}>
-                                {dotScales.map((scaleY, idx) => (
-                                    <Animated.View
-                                        key={idx}
+                            <View style={styles.orbStage}>
+                                <Animated.View
+                                    style={[
+                                        styles.orbOuterRing,
+                                        {
+                                            borderColor: muted ? mutedColor : accentColor,
+                                            opacity: muted ? 0.16 : 0.24,
+                                            transform: [{ scale: outerRingScale }],
+                                        },
+                                    ]}
+                                />
+                                <Animated.View
+                                    style={[
+                                        styles.orbInnerRing,
+                                        {
+                                            backgroundColor: muted
+                                                ? isDark
+                                                    ? 'rgba(255,255,255,0.05)'
+                                                    : 'rgba(15,23,42,0.05)'
+                                                : `${accentColor}22`,
+                                            transform: [{ scale: innerRingScale }],
+                                        },
+                                    ]}
+                                />
+                                <Animated.View
+                                    style={[
+                                        styles.orbCore,
+                                        {
+                                            backgroundColor: isDark ? '#1A1C22' : '#F8FAFC',
+                                            borderColor: muted
+                                                ? isDark
+                                                    ? 'rgba(255,255,255,0.1)'
+                                                    : 'rgba(15,23,42,0.1)'
+                                                : `${accentColor}55`,
+                                            transform: [{ scale: coreScale }],
+                                        },
+                                    ]}
+                                >
+                                    <Image
+                                        source={RIVO_LOGO}
                                         style={[
-                                            styles.voiceDot,
-                                            {
-                                                backgroundColor: DOT_COLORS[idx],
-                                                transform: [{ scaleY }],
-                                            },
+                                            styles.orbLogo,
+                                            muted ? { opacity: 0.45 } : null,
                                         ]}
                                     />
-                                ))}
+                                </Animated.View>
                             </View>
                             <Text style={[styles.phaseHint, { color: mutedColor }]}>
                                 {muted || phase === 'muted'
@@ -714,16 +761,37 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 18,
     },
-    dotsRow: {
-        flexDirection: 'row',
+    orbStage: {
+        width: 190,
+        height: 190,
         alignItems: 'center',
-        gap: 12,
-        height: 56,
+        justifyContent: 'center',
     },
-    voiceDot: {
-        width: 18,
-        height: 18,
-        borderRadius: 9,
+    orbOuterRing: {
+        position: 'absolute',
+        width: 156,
+        height: 156,
+        borderRadius: 78,
+        borderWidth: 2,
+    },
+    orbInnerRing: {
+        position: 'absolute',
+        width: 122,
+        height: 122,
+        borderRadius: 61,
+    },
+    orbCore: {
+        width: 84,
+        height: 84,
+        borderRadius: 42,
+        borderWidth: 1.5,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    orbLogo: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
     },
     phaseHint: {
         fontSize: 14,
