@@ -203,9 +203,12 @@ function buildSystemPrompt(
   } else {
     if (math) {
       parts.push(
-        'Solve math, chemistry, and word problems step by step once cleanly without restarting or repeating steps. For strong acids like H2SO4 assuming complete dissociation, compute [H+] directly from stoichiometry (2 × molarity for diprotic H2SO4) and pH = -log10([H+]) without inventing Kw or Ka values not in the question. Double-check arithmetic, write dollar amounts simply like $1.05 (never \\$), close every math delimiter cleanly, and state **Final Answer** once at the end before stopping.',
+        'Solve math, chemistry, and word problems step by step once cleanly without restarting or repeating steps. For strong acids like H2SO4 assuming complete dissociation, compute [H+] directly from stoichiometry (2 × molarity for diprotic H2SO4) and pH = -log10([H+]). Use -log10([OH-]) for pOH. Check that the final pH agrees with the stated acidity. Use the assumptions and constants supplied in the question. Double-check arithmetic, write dollar amounts simply like $1.05 (never \\$), close every math delimiter cleanly, and state **Final Answer** once at the end before stopping.',
       );
     }
+    parts.push(
+      'When a request specifies multiple deliverables, include each one in the requested order and place any requested final answer after them.',
+    );
     if (coding) {
       parts.push(
         'Include clean fenced code blocks with the language tag, concise bullet points, and short markdown tables when asked or comparing approaches.',
@@ -561,9 +564,6 @@ function mergeContinuationText(base: string, chunk: string): string {
   if (/^#{1,6}\s+[^|\n]*\|\s*#{1,6}/.test(firstChunkLine)) {
     return base;
   }
-  if (hasCompletedConclusion(base)) {
-    return base;
-  }
   if (
     base.length > 180 &&
     /^(?:to (?:calculate|find|solve|determine)\b|let'?s (?:denote|solve|calculate)\b)/i.test(firstChunkLine)
@@ -631,13 +631,13 @@ function buildCompactContinuationMessages(
       },
       {
         role: 'user',
-        content: (compact ? cleanUserQuestion : userPrompt).slice(0, compact ? 420 : 720),
+        content: (compact ? cleanUserQuestion : userPrompt).slice(0, compact ? 960 : 1600),
       },
     ];
   }
   const tailChars = compact ? 240 : 420;
   const partialTail = accumulatedContent.slice(-tailChars);
-  const promptSnippet = cleanUserQuestion.slice(0, compact ? 220 : 380);
+  const promptSnippet = cleanUserQuestion.slice(0, compact ? 960 : 1600);
   return [
     {
       role: 'system',
@@ -896,6 +896,8 @@ export async function generateLocalReply(params: {
       );
     };
 
+    const thinkingBudget = allowThinking ? Math.floor(passPredict / 3) : 0;
+
     const baseParams = {
       messages: passMessages,
       n_predict: passPredict,
@@ -914,8 +916,10 @@ export async function generateLocalReply(params: {
         {
           ...baseParams,
           jinja: true,
+          enable_thinking: allowThinking && thinkingBudget > 0,
+          thinking_budget_tokens: thinkingBudget,
           chat_template_kwargs: {
-            enable_thinking: allowThinking,
+            enable_thinking: allowThinking && thinkingBudget > 0,
           },
         },
         handleToken,
@@ -933,6 +937,7 @@ export async function generateLocalReply(params: {
           ...baseParams,
           jinja: false,
           force_pure_content: true,
+          thinking_budget_tokens: thinkingBudget,
         },
         handleToken,
       );
@@ -1048,7 +1053,7 @@ export async function generateLocalReply(params: {
       if (result.interrupted) {
         break;
       }
-      if (concluded && !structuralCut) {
+      if (concluded && !structuralCut && !hitLimit) {
         break;
       }
       if (!hitLimit && !abruptStop) {
@@ -1101,6 +1106,8 @@ export async function generateLocalReply(params: {
         messages: recoveryMessages,
         jinja: true,
         n_predict: Math.min(900, cfg.nPredict),
+        enable_thinking: false,
+        thinking_budget_tokens: 0,
         temperature: cfg.temperature,
         top_p: cfg.topP,
         penalty_last_n: 128,
