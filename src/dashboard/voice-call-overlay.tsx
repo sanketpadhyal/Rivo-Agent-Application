@@ -446,35 +446,6 @@ export default function VoiceCallOverlay({
                             <Text style={[styles.timerText, { color: textPrimary }]}>
                                 {timerLabel}
                             </Text>
-                            <Pressable
-                                onPress={() => setCcEnabled((v) => !v)}
-                                accessibilityLabel="Toggle captions"
-                                style={[
-                                    styles.topRightPill,
-                                    { backgroundColor: pillBg },
-                                ]}
-                            >
-                                <View
-                                    style={[
-                                        styles.ccBadge,
-                                        {
-                                            backgroundColor: ccEnabled
-                                                ? textPrimary
-                                                : 'transparent',
-                                            borderColor: textPrimary,
-                                        },
-                                    ]}
-                                >
-                                    <Text
-                                        style={[
-                                            styles.ccText,
-                                            { color: ccEnabled ? bg : textPrimary },
-                                        ]}
-                                    >
-                                        CC
-                                    </Text>
-                                </View>
-                            </Pressable>
                         </View>
 
                         <View style={styles.centerStage}>
