@@ -25,6 +25,7 @@ import BottomSheet from '../components/bottom-sheet';
 
 export const VOICE_CALL_ONBOARDED_KEY = '@rivo_voice_call_onboarded_v1';
 const RIVO_LOGO = require('../assets/rivo.png');
+const RIVO_THINKING_GIF = require('../assets/rivo_thinking_split.gif');
 const WAVE_COLORS = [
     '#3B82F6',
     '#2563EB',
@@ -415,6 +416,14 @@ export default function VoiceCallOverlay({
                         </View>
 
                         <View style={styles.centerStage}>
+                            <Image
+                                source={RIVO_THINKING_GIF}
+                                style={[
+                                    styles.centerLogoGif,
+                                    muted ? { opacity: 0.45 } : null,
+                                ]}
+                                resizeMode="contain"
+                            />
                             <View style={styles.waveRow}>
                                 {waveBars.map((scaleY, idx) => (
                                     <Animated.View
@@ -719,7 +728,11 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 18,
+        gap: 20,
+    },
+    centerLogoGif: {
+        width: 72,
+        height: 72,
     },
     waveRow: {
         flexDirection: 'row',
