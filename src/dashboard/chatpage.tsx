@@ -4025,7 +4025,7 @@ export default function ChatPage({
         setIsPlayingSpeech(false);
         triggerHaptic('tap');
         try {
-            await speakWithSystemVoice(text, serial);
+            await speakWithSystemVoice(text, serial, appSettings.voiceSpeed);
         } catch (error) {
             if (speechRequest.current.serial === serial) {
                 speechRequest.current = { serial, messageId: null };
@@ -4034,7 +4034,7 @@ export default function ChatPage({
                 Alert.alert('Read aloud', error instanceof Error ? error.message : 'The voice could not play this reply.');
             }
         }
-    }, [stopReplySpeech]);
+    }, [appSettings.voiceSpeed, stopReplySpeech]);
     const activeChatIdRef = useRef<string | null>(null);
     activeChatIdRef.current = activeChatId;
     const [ongoingTasks, setOngoingTasks] = useState<

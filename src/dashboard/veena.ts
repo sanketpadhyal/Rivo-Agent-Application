@@ -2,6 +2,7 @@ import { NativeModules } from 'react-native';
 
 export const rivoSpeech = NativeModules.RivoSpeech as {
     speak: (text: string, serial: number) => Promise<void>;
+    setSpeed?: (rate: number) => void;
     stop: () => void;
 } | undefined;
 
@@ -101,11 +102,16 @@ export function stopSystemVoice(): void {
     rivoSpeech?.stop();
 }
 
-export async function speakWithSystemVoice(text: string, serial: number): Promise<void> {
+export async function speakWithSystemVoice(
+    text: string,
+    serial: number,
+    rate = 1,
+): Promise<void> {
     if (!rivoSpeech?.speak) {
         throw new Error('Update the Android build to use system read-aloud.');
     }
     const clean = formatTextForSpeech(text);
     if (!clean) return;
+    rivoSpeech.setSpeed?.(rate);
     await rivoSpeech.speak(clean, serial);
 }
