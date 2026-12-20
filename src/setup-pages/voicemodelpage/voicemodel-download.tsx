@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+    Alert,
     Animated,
+    AppState,
     Easing,
     Image,
     Keyboard,
@@ -32,6 +34,28 @@ const ACTIVE_MODEL_KEY = 'rivo_selected_voice_model';
 const CUSTOM_MODELS_KEY = 'rivo_custom_voice_models';
 const VOICE_FILES_STORAGE_KEY = '@rivo_downloaded_voice_model_files';
 const ACTIVE_VOICE_DOWNLOAD_MODEL_KEY = '@rivo_active_voice_download_model';
+const deviceSpeech = NativeModules.RivoSpeech as {
+    getDeviceVoices?: () => Promise<{ indianEnglish: boolean; mixedHindiEnglish: boolean }>;
+    installDeviceVoices?: () => Promise<void>;
+} | undefined;
+
+const DEVICE_VOICES = [
+    {
+        id: 'device-en-in',
+        name: 'Indian English',
+        detail: 'Offline Android voice',
+        setup: 'Install English (India) in Android',
+        availability: 'indianEnglish',
+    },
+    {
+        id: 'device-hi-en-in',
+        name: 'Hindi + English',
+        detail: 'Hindi in Devanagari and Indian English',
+        setup: 'Install Hindi (India) and English (India) in Android',
+        availability: 'mixedHindiEnglish',
+    },
+] as const;
+
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
 
 export interface VoiceModelItem {
@@ -341,6 +365,10 @@ export default function VoiceModelDownload({
     const [downloadedIds, setDownloadedIds] = useState<string[]>([]);
     const [customModels, setCustomModels] = useState<VoiceModelItem[]>([]);
     const [activeId, setActiveId] = useState<string | null>(null);
+    const [deviceVoices, setDeviceVoices] = useState<{
+        indianEnglish: boolean;
+        mixedHindiEnglish: boolean;
+    } | null>(null);
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
     const [fetchingInfoId, setFetchingInfoId] = useState<string | null>(null);
     const [selectedModelInfo, setSelectedModelInfo] = useState<ModelDetailData | null>(null);
@@ -580,8 +608,9 @@ export default function VoiceModelDownload({
     }, [downloadViewModel, customModels]);
 
     useEffect(() => {
-        onInstalledChange?.(downloadedIds.length > 0);
-    }, [downloadedIds.length, onInstalledChange]);
+        const hasDeviceVoice = DEVICE_VOICES.some((voice) => voice.id === activeId && deviceVoices?.[voice.availability]);
+        onInstalledChange?.(downloadedIds.length > 0 || hasDeviceVoice);
+    }, [activeId, deviceVoices, downloadedIds.length, onInstalledChange]);
 
     useEffect(() => {
         onViewingModelChange?.(Boolean(selectedModelInfo));
@@ -786,6 +815,40 @@ export default function VoiceModelDownload({
             controller.abort();
         };
     }, [importOpen, importRepo]);
+
+    useEffect(() => {
+        if (!visible || !deviceSpeech?.getDeviceVoices) return;
+        let mounted = true;
+        const refresh = () => {
+            deviceSpeech.getDeviceVoices?.().then((result) => {
+                if (mounted) setDeviceVoices(result);
+            }).catch(() => { });
+        };
+        refresh();
+        const subscription = AppState.addEventListener('change', (state) => {
+            if (state === 'active') refresh();
+        });
+        return () => {
+            mounted = false;
+            subscription.remove();
+        };
+    }, [visible]);
+
+    const shownDeviceVoices = provider === 'all' && deviceVoices
+        ? DEVICE_VOICES.filter(({ name, detail }) => `${name} ${detail}`.toLowerCase().includes(query.trim().toLowerCase()))
+        : [];
+    const selectDeviceVoice = async (voice: typeof DEVICE_VOICES[number]) => {
+        try {
+            if (!deviceVoices?.[voice.availability]) {
+                await deviceSpeech?.installDeviceVoices?.();
+                return;
+            }
+            await AsyncStorage.setItem(ACTIVE_MODEL_KEY, voice.id);
+            setActiveId(voice.id);
+        } catch (error) {
+            Alert.alert('Offline voice', error instanceof Error ? error.message : 'The device voice is unavailable.');
+        }
+    };
 
     const filteredModels = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -1270,13 +1333,13 @@ export default function VoiceModelDownload({
                                     },
                                 ]}
                             >
-                                {filteredModels.length === 0 ? (
+                                {filteredModels.length === 0 && shownDeviceVoices.length === 0 ? (
                                     <View style={[styles.emptyCard, isDark && styles.emptyCardDark]}>
                                         <Text style={[styles.emptyTitle, isDark && styles.titleDark]}>
                                             No matching voice models
                                         </Text>
                                         <Text style={[styles.emptySubtitle, isDark && styles.mutedDark]}>
-                                            Try searching by model name, provider, or Whisper / Moonshine / Parakeet.
+                                            Try searching by voice name or language.
                                         </Text>
                                     </View>
                                 ) : (
@@ -1438,6 +1501,39 @@ export default function VoiceModelDownload({
                                         })}
                                     </View>
                                 )}
+                                {shownDeviceVoices.map((voice) => {
+                                    const active = activeId === voice.id && Boolean(deviceVoices?.[voice.availability]);
+                                    const installed = Boolean(deviceVoices?.[voice.availability]);
+                                    return (
+                                        <View key={voice.id}>
+                                            <View style={[styles.divider, isDark && styles.dividerDark]} />
+                                            <View style={styles.modelRow}>
+                                                <View style={styles.modelInfo}>
+                                                    <Text style={[styles.modelName, isDark && styles.titleDark]}>
+                                                        {voice.name}
+                                                    </Text>
+                                                    <Text style={[styles.modelSummary, isDark && styles.mutedDark]}>
+                                                        {installed ? voice.detail : voice.setup}
+                                                    </Text>
+                                                </View>
+                                                <UniversalButton
+                                                    onPress={() => selectDeviceVoice(voice)}
+                                                    accessibilityRole="button"
+                                                    accessibilityLabel={`${voice.name}, ${active ? 'active' : installed ? 'use voice' : 'install voices'}`}
+                                                    style={[
+                                                        styles.actionBtn,
+                                                        isDark && styles.actionBtnDark,
+                                                        active && (isDark ? styles.actionBtnSelectedDark : styles.actionBtnSelected),
+                                                    ]}
+                                                >
+                                                    <Text style={[styles.actionText, isDark && styles.actionTextDark, active && styles.actionTextSelected]}>
+                                                        {active ? 'Active' : installed ? 'Use' : 'Install'}
+                                                    </Text>
+                                                </UniversalButton>
+                                            </View>
+                                        </View>
+                                    );
+                                })}
                             </Animated.View>
                         </ScrollView>
 

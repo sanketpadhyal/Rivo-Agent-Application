@@ -3348,6 +3348,7 @@ const EmptyChatHero = React.memo(function EmptyChatHero({
 const replySpeech = NativeModules.RivoSpeech as {
     speak: (text: string) => Promise<void>;
     speakWithStatus?: (text: string, serial: number) => Promise<void>;
+    speakDeviceVoice?: (text: string, mixed: boolean, serial: number) => Promise<void>;
     stop: () => void;
 } | undefined;
 
@@ -4029,8 +4030,14 @@ export default function ChatPage({
         setSpeakingId(message.id);
         setIsPlayingSpeech(false);
         triggerHaptic('tap');
+        replySpeech.stop();
         try {
-            if (replySpeech.speakWithStatus) {
+            const voice = await AsyncStorage.getItem('rivo_selected_voice_model');
+            if (speechRequest.current.serial !== serial) return;
+            if (voice === 'device-en-in' || voice === 'device-hi-en-in') {
+                if (!replySpeech.speakDeviceVoice) throw new Error('Update Rivo to use Android voices.');
+                await replySpeech.speakDeviceVoice(text, voice === 'device-hi-en-in', serial);
+            } else if (replySpeech.speakWithStatus) {
                 await replySpeech.speakWithStatus(text, serial);
             } else {
                 await replySpeech.speak(text);

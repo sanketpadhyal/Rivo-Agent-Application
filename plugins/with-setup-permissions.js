@@ -1,8 +1,22 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { withAppBuildGradle, withMainApplication } = require('expo/config-plugins');
+const { withAndroidManifest, withAppBuildGradle, withMainApplication } = require('expo/config-plugins');
 
 module.exports = function withSetupPermissions(config) {
+  config = withAndroidManifest(config, (config) => {
+    const manifest = config.modResults.manifest;
+    const action = 'android.intent.action.TTS_SERVICE';
+    const queries = manifest.queries ??= [{}];
+    const alreadyDeclared = queries.some((query) => query.intent?.some((intent) =>
+      intent.action?.some((entry) => entry.$['android:name'] === action),
+    ));
+    if (!alreadyDeclared) {
+      const first = queries[0] ?? (queries[0] = {});
+      (first.intent ??= []).push({ action: [{ $: { 'android:name': action } }] });
+    }
+    return config;
+  });
+
   config = withAppBuildGradle(config, async (config) => {
     const statement = 'apply from: "rivo-speech.gradle"';
     if (!config.modResults.contents.includes(statement)) {
@@ -34,7 +48,7 @@ module.exports = function withSetupPermissions(config) {
       );
     }
 
-    for (const filename of ['SetupPermissionsPackage.kt', 'RivoSpeechModule.kt']) {
+    for (const filename of ['SetupPermissionsPackage.kt', 'RivoSpeechModule.kt', 'RivoDeviceVoices.kt']) {
       const nativeSource = await fs.readFile(path.join(__dirname, filename), 'utf8');
       await fs.writeFile(
         path.join(path.dirname(application.path), filename),

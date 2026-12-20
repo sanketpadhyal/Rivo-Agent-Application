@@ -31,6 +31,7 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
   private val requestId = AtomicInteger()
   private val playbackLock = Any()
   private var playback: AudioTrack? = null
+  private val deviceVoices = RivoDeviceVoices(context) { serial, playing -> emitPlayback(serial, playing) }
 
   override fun getName() = "RivoSpeech"
 
@@ -39,6 +40,18 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
 
   @ReactMethod
   fun speakWithStatus(text: String, serial: Int, promise: Promise) = startSpeech(text, serial, promise)
+
+  @ReactMethod
+  fun getDeviceVoices(promise: Promise) = deviceVoices.availability(promise)
+
+  @ReactMethod
+  fun installDeviceVoices(promise: Promise) = deviceVoices.install(promise)
+
+  @ReactMethod
+  fun speakDeviceVoice(text: String, mixed: Boolean, serial: Int, promise: Promise) {
+    val id = cancelPlayback()
+    deviceVoices.speak(text, mixed, serial, { id == requestId.get() }, promise)
+  }
 
   private fun emitPlayback(serial: Int?, playing: Boolean) {
     if (serial == null || !context.hasActiveReactInstance()) return
@@ -147,6 +160,7 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
   private fun cancelPlayback(): Int = synchronized(playbackLock) {
     val id = requestId.incrementAndGet()
     playback?.pause()
+    deviceVoices.stop()
     id
   }
 
@@ -157,6 +171,7 @@ class RivoSpeechModule(private val context: ReactApplicationContext) : ReactCont
 
   override fun invalidate() {
     cancelPlayback()
+    deviceVoices.close()
     worker.shutdownNow()
     super.invalidate()
   }
