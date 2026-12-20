@@ -1903,6 +1903,22 @@ function renderFormattedText(
         (b): b is Extract<FormattedBlock, { type: 'quiz' }> => b.type === 'quiz',
     );
     const isQuizBuilding = blocks.some((b) => b.type === 'quiz_building');
+    if (isQuizTurn) {
+        if (quizItems.length > 0) {
+            return (
+                <QuizDeckView key="quiz-deck" items={quizItems} isDark={isDark} msgId={msgId} isBuilding={isStreaming} />
+            );
+        }
+        if (isStreaming) {
+            return <QuizBuildingCard questionNumber={1} isDark={isDark} />;
+        }
+        return (
+            <Text style={[styles.assistantText, { color: textColor }]}>
+                The model didn’t produce a complete quiz. Ask it to try again.
+            </Text>
+        );
+    }
+
     let renderedDeck = false;
     return blocks.map((block, idx) => {
         if (block.type === 'quiz') {
