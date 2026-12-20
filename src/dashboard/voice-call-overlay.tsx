@@ -7,7 +7,6 @@ import {
     Easing,
     Image,
     Keyboard,
-    KeyboardAvoidingView,
     Modal,
     NativeModules,
     PermissionsAndroid,
@@ -115,6 +114,7 @@ export default function VoiceCallOverlay({
     const [ccEnabled, setCcEnabled] = useState(true);
     const [keyboardMode, setKeyboardMode] = useState(false);
     const [typedText, setTypedText] = useState('');
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
 
     const openAnim = useRef(new Animated.Value(0)).current;
     const outerRingScale = useRef(new Animated.Value(1)).current;
@@ -153,11 +153,57 @@ export default function VoiceCallOverlay({
     }, [callVisible, mounted, openAnim]);
 
     useEffect(() => {
+        if (!callVisible) {
+            setKeyboardHeight(0);
+            return undefined;
+        }
+        const showSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+            (e) => {
+                setKeyboardHeight(e.endCoordinates?.height ?? 0);
+            },
+        );
+        const hideSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+            () => {
+                setKeyboardHeight(0);
+            },
+        );
+        return () => {
+            showSub.remove();
+            hideSub.remove();
+        };
+    }, [callVisible]);
+
+    useEffect(() => {
         if (!callVisible) return undefined;
         const timer = setInterval(() => {
             setElapsedSeconds((s) => s + 1);
         }, 1000);
         return () => clearInterval(timer);
+    }, [callVisible]);
+
+    useEffect(() => {
+        if (!callVisible) {
+            setKeyboardHeight(0);
+            return undefined;
+        }
+        const showSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+            (e) => {
+                setKeyboardHeight(e.endCoordinates?.height ?? 0);
+            },
+        );
+        const hideSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+            () => {
+                setKeyboardHeight(0);
+            },
+        );
+        return () => {
+            showSub.remove();
+            hideSub.remove();
+        };
     }, [callVisible]);
 
     useEffect(() => {
@@ -173,6 +219,29 @@ export default function VoiceCallOverlay({
         });
         return () => sub.remove();
     }, [callVisible, keyboardMode, onEndCall]);
+
+    useEffect(() => {
+        if (!callVisible) {
+            setKeyboardHeight(0);
+            return undefined;
+        }
+        const showSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+            (e) => {
+                setKeyboardHeight(e.endCoordinates?.height ?? 0);
+            },
+        );
+        const hideSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+            () => {
+                setKeyboardHeight(0);
+            },
+        );
+        return () => {
+            showSub.remove();
+            hideSub.remove();
+        };
+    }, [callVisible]);
 
     useEffect(() => {
         if (!callVisible) return undefined;
@@ -357,7 +426,10 @@ export default function VoiceCallOverlay({
                             {
                                 backgroundColor: bg,
                                 paddingTop: insets.top + 10,
-                                paddingBottom: Math.max(16, insets.bottom + 8),
+                                paddingBottom:
+                                    keyboardHeight > 0
+                                        ? keyboardHeight + 10
+                                        : Math.max(16, insets.bottom + 8),
                                 opacity: openAnim,
                                 transform: [
                                     {
@@ -374,10 +446,15 @@ export default function VoiceCallOverlay({
                             <Text style={[styles.timerText, { color: textPrimary }]}>
                                 {timerLabel}
                             </Text>
-                            <View style={[styles.topRightPill, { backgroundColor: pillBg }]}>
-                                <Pressable
-                                    onPress={() => setCcEnabled((v) => !v)}
-                                    accessibilityLabel="Toggle captions"
+                            <Pressable
+                                onPress={() => setCcEnabled((v) => !v)}
+                                accessibilityLabel="Toggle captions"
+                                style={[
+                                    styles.topRightPill,
+                                    { backgroundColor: pillBg },
+                                ]}
+                            >
+                                <View
                                     style={[
                                         styles.ccBadge,
                                         {
@@ -396,31 +473,8 @@ export default function VoiceCallOverlay({
                                     >
                                         CC
                                     </Text>
-                                </Pressable>
-                                {onOpenVoiceSettings ? (
-                                    <Pressable
-                                        onPress={onOpenVoiceSettings}
-                                        accessibilityLabel="Voice settings"
-                                        style={styles.tuneBtn}
-                                    >
-                                        <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
-                                            <Path
-                                                d="M4 8h10M18 8h2M4 16h2M10 16h10"
-                                                fill="none"
-                                                stroke={textPrimary}
-                                                strokeWidth={2}
-                                                strokeLinecap="round"
-                                            />
-                                            <Path
-                                                d="M16 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
-                                                fill="none"
-                                                stroke={textPrimary}
-                                                strokeWidth={2}
-                                            />
-                                        </Svg>
-                                    </Pressable>
-                                ) : null}
-                            </View>
+                                </View>
+                            </Pressable>
                         </View>
 
                         <View style={styles.centerStage}>
@@ -510,9 +564,7 @@ export default function VoiceCallOverlay({
                             </ScrollView>
                         ) : null}
 
-                        <KeyboardAvoidingView
-                            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                        >
+                        <View>
                             {keyboardMode ? (
                                 <View style={styles.bottomBar}>
                                     <Pressable
@@ -651,7 +703,7 @@ export default function VoiceCallOverlay({
                                     </Pressable>
                                 </View>
                             )}
-                        </KeyboardAvoidingView>
+                        </View>
                     </Animated.View>
                 </Modal>
             ) : null}
