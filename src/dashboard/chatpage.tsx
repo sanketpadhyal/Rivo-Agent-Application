@@ -4295,6 +4295,45 @@ export default function ChatPage({
     useEffect(() => {
         if (!appMediaSheetOpen) return;
         let cancelled = false;
+
+        const liveGenUris = new Set<string>();
+        const addUriVariants = (u?: string) => {
+            if (!u) return;
+            const bare = u.replace(/^file:\/\//, '');
+            liveGenUris.add(u);
+            liveGenUris.add(bare);
+            liveGenUris.add(`file://${bare}`);
+        };
+        for (const chat of savedChats) {
+            for (const msg of chat.messages) {
+                addUriVariants(msg.generatedImage);
+            }
+        }
+        for (const msg of messages) {
+            addUriVariants(msg.generatedImage);
+        }
+        const orphanedGenUris = recentMedia
+            .filter(
+                (m) =>
+                    m.kind === 'image' &&
+                    m.source === 'generated' &&
+                    m.uri &&
+                    !m.uri.startsWith('http') &&
+                    !liveGenUris.has(m.uri),
+            )
+            .map((m) => m.uri!)
+            .filter(Boolean);
+        if (orphanedGenUris.length > 0) {
+            removeMediaByUris(orphanedGenUris, true)
+                .then((updated) => {
+                    if (!cancelled) setRecentMedia(updated);
+                })
+                .catch(() => { });
+            return () => {
+                cancelled = true;
+            };
+        }
+
         const missing = recentMedia.filter(
             (m) =>
                 m.kind === 'image' &&
