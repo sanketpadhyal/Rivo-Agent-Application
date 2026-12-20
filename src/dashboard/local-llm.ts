@@ -69,7 +69,7 @@ function isCodingQuery(prompt: string): boolean {
   );
 }
 
-function isQuizQuery(prompt: string): boolean {
+export function isQuizQuery(prompt: string): boolean {
   return /\b(quiz|quizzes|mcq|mcqs|multiple[\s-]?choice|test me|quiz me|ask me questions|practice questions?|mock test|trivia|pop quiz|exam questions?)\b/i.test(
     prompt,
   );
@@ -99,11 +99,13 @@ function getModelRuntimeConfig(
     ? mode === 'Thinking'
       ? 2560
       : 2048
-    : mode === 'Thinking'
-      ? 2048
-      : 1280;
+    : quiz
+      ? 1100
+      : mode === 'Thinking'
+        ? 2048
+        : 1280;
 
-  const temperature = coding ? 0.18 : quiz ? 0.35 : mode === 'Thinking' ? 0.28 : 0.25;
+  const temperature = coding ? 0.18 : quiz ? 0.28 : mode === 'Thinking' ? 0.28 : 0.25;
   const topP = coding ? 0.85 : 0.88;
 
   return {
@@ -112,7 +114,7 @@ function getModelRuntimeConfig(
     temperature,
     topP,
     coding,
-    enableThinking: mode === 'Thinking',
+    enableThinking: mode === 'Thinking' && !quiz,
   };
 }
 
@@ -454,6 +456,7 @@ function buildCompactContinuationMessages(
   accumulatedContent: string,
   compact: boolean,
 ): RNLlamaOAICompatibleMessage[] {
+  const cleanUserQuestion = userPrompt.replace(/\n\[Tool\s+[^\]]*$/s, '').trim() || userPrompt;
   if (accumulatedContent.trim().length < 20) {
     return [
       {
@@ -462,13 +465,13 @@ function buildCompactContinuationMessages(
       },
       {
         role: 'user',
-        content: userPrompt.slice(0, 600),
+        content: (compact ? cleanUserQuestion : userPrompt).slice(0, compact ? 420 : 720),
       },
     ];
   }
   const tailChars = compact ? 280 : 480;
   const partialTail = accumulatedContent.slice(-tailChars);
-  const promptSnippet = compact ? userPrompt.slice(0, 260) : userPrompt.slice(0, 600);
+  const promptSnippet = cleanUserQuestion.slice(0, compact ? 260 : 480);
   const headings = accumulatedContent
     .split('\n')
     .map((l) => l.trim())
@@ -581,36 +584,29 @@ export async function generateLocalReply(params: {
 
   const enableThinking = cfg.enableThinking;
 
+  const systemPrompt = buildSystemPrompt(profile, mode, lastUserTurn, modelName);
+  const quizMode = isQuizQuery(lastUserTurn);
   onUpdate({
     phase: 'processing',
-    statusText: enableThinking ? 'Analyzing prompt...' : 'Reading prompt...',
+    statusText: quizMode ? 'Creating quiz...' : enableThinking ? 'Analyzing prompt...' : 'Reading prompt...',
     content: '',
     thinking: '',
   });
-
-  const systemPrompt = buildSystemPrompt(profile, mode, lastUserTurn, modelName);
-  const quizMode = isQuizQuery(lastUserTurn);
   let messages = buildContextMessages(history, systemPrompt, cfg.nCtx);
   if (quizMode && messages.length >= 2) {
     const lastMsg = messages[messages.length - 1];
     const lastText = typeof lastMsg.content === 'string' ? lastMsg.content : lastUserTurn;
     messages = [
       { role: 'system', content: systemPrompt },
-      { role: 'user', content: 'Give me a 1-question MCQ quiz on water.' },
+      { role: 'user', content: 'Give me a 2-question MCQ quiz on science.' },
       {
         role: 'assistant',
         content:
-          ':::quiz\nQ: What is the chemical formula of water?\nA) CO2\nB) H2O\nC) NaCl\nD) O2\nAnswer: B\nExplanation: A water molecule contains two hydrogen atoms and one oxygen atom.\n:::',
-      },
-      { role: 'user', content: 'Give me a 2-question MCQ quiz on basic electricity.' },
-      {
-        role: 'assistant',
-        content:
-          ':::quiz\nQ: What is the SI unit of electrical resistance?\nA) Volt\nB) Ampere\nC) Ohm\nD) Watt\nAnswer: C\nExplanation: Resistance is measured in Ohms (Ω).\n:::\n\n:::quiz\nQ: Which law states V = I × R?\nA) Faraday\'s Law\nB) Ohm\'s Law\nC) Lenz\'s Law\nD) Gauss\'s Law\nAnswer: B\nExplanation: Ohm\'s Law relates voltage, current, and resistance.\n:::',
+          ':::quiz\nQ: What is the chemical formula of water?\nA) CO2\nB) H2O\nC) NaCl\nD) O2\nAnswer: B\nExplanation: A water molecule contains two hydrogen atoms and one oxygen atom.\n:::\n\n:::quiz\nQ: What is the SI unit of electrical resistance?\nA) Volt\nB) Ampere\nC) Ohm\nD) Watt\nAnswer: C\nExplanation: Resistance is measured in Ohms (Ω).\n:::',
       },
       {
         role: 'user',
-        content: `${lastText}\n\nIMPORTANT: Output ONLY :::quiz blocks (one block per question). Each block must contain ONLY: Q:, A), B), C), D) (4 short choices, no duplicate letters, no Correct/Incorrect notes), Answer: (one letter), Explanation: (one short line), and end with :::.`,
+        content: `${lastText}\n\nIMPORTANT: Output ONLY :::quiz blocks immediately (one block per question, no intro text). Format:\n:::quiz\nQ: ...\nA) ...\nB) ...\nC) ...\nD) ...\nAnswer: X\nExplanation: ...\n:::`,
       },
     ];
   }
@@ -636,6 +632,7 @@ export async function generateLocalReply(params: {
     onUpdate(next);
   };
 
+  const emitIntervalMs = quizMode ? 24 : 34;
   const emitStream = (
     phase: GenerationPhase,
     statusText: string,
@@ -645,12 +642,12 @@ export async function generateLocalReply(params: {
   ) => {
     queuedUpdate = { phase, statusText, content, thinking };
     const elapsed = Date.now() - lastEmitAt;
-    if (force || phase !== lastPhase || elapsed >= 34) {
+    if (force || phase !== lastPhase || elapsed >= emitIntervalMs) {
       flushEmit();
       return;
     }
     if (!emitTimer) {
-      emitTimer = setTimeout(flushEmit, Math.max(12, 34 - elapsed));
+      emitTimer = setTimeout(flushEmit, Math.max(12, emitIntervalMs - elapsed));
     }
   };
 
@@ -1409,21 +1406,80 @@ export function getContextStats(
 
 export async function compactChatHistory(
   history: ChatHistoryTurn[],
+  modelId?: string,
+  modelName?: string,
 ): Promise<string | null> {
   if (history.length < 4) return null;
-  const older = history.slice(0, -2);
-  const transcript = older
-    .map((m) => `${m.role === 'user' ? 'User' : 'AI'}: ${m.text.slice(0, 260)}`)
-    .join('\n');
+  stopRequested = false;
+  const older = history.slice(0, -2).filter((m) => m.text && m.text.trim().length > 0);
+  if (older.length === 0) return null;
 
-  if (cachedCtx && !activeCtx) {
+  const targetNCtx = modelId
+    ? getModelRuntimeConfig(modelId, modelName || modelId, 'Instant', '').nCtx
+    : cachedNCtx || 2560;
+  const maxTranscriptTokens = Math.max(480, Math.floor(targetNCtx * 0.45));
+  let budgetTokens = 0;
+  const transcriptLines: string[] = [];
+  for (let i = older.length - 1; i >= 0; i -= 1) {
+    const turn = older[i];
+    const cleanText = turn.text
+      .replace(/^>\s*\[!NOTE\]\s*Context (?:auto-)?compacted\s*\n?/i, 'Earlier summary: ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 240);
+    if (!cleanText) continue;
+    const line = `${turn.role === 'user' ? 'User' : 'AI'}: ${cleanText}`;
+    const lineCost = estimateTokens(line);
+    if (transcriptLines.length > 0 && budgetTokens + lineCost > maxTranscriptTokens) {
+      break;
+    }
+    budgetTokens += lineCost;
+    transcriptLines.unshift(line);
+  }
+  const transcript = transcriptLines.join('\n');
+  if (!transcript) return null;
+
+  let ctx = !modelId || (cachedModelId === modelId && cachedNCtx >= targetNCtx) ? cachedCtx : null;
+  if (!ctx && modelId && !activeCtx) {
     try {
-      const res = await cachedCtx.completion({
+      const fp = await getModelFilePath(modelId);
+      if (fp && !stopRequested) {
+        if (cachedCtx) {
+          try {
+            await cachedCtx.release();
+          } catch {
+          }
+          cachedCtx = null;
+          cachedModelId = null;
+          cachedNCtx = 0;
+        }
+        ctx = await initLlama({
+          model: fp,
+          n_ctx: targetNCtx,
+          n_batch: 256,
+          n_threads: 4,
+          flash_attn_type: 'auto',
+          cache_type_k: 'q8_0',
+          cache_type_v: 'q8_0',
+        });
+        cachedCtx = ctx;
+        cachedModelId = modelId;
+        cachedNCtx = targetNCtx;
+      }
+    } catch {
+      ctx = null;
+    }
+  }
+
+  if (ctx && !activeCtx && !stopRequested) {
+    activeCtx = ctx;
+    try {
+      const res = await ctx.completion({
         messages: [
           {
             role: 'system',
             content:
-              'Summarize the key facts, decisions, and topics from this conversation in 2 to 3 concise sentences.',
+              'Summarize the key facts, user details, decisions, and topics from this conversation in 2 to 3 concise plain sentences. Preserve exact names, numbers, and conclusions. Output ONLY the summary.',
           },
           {
             role: 'user',
@@ -1431,26 +1487,38 @@ export async function compactChatHistory(
           },
         ],
         jinja: true,
-        n_predict: 120,
-        temperature: 0.3,
-        top_p: 0.9,
+        n_predict: 128,
+        temperature: 0.25,
+        top_p: 0.88,
+        penalty_last_n: 128,
+        penalty_repeat: 1.2,
+        penalty_freq: 0.25,
         chat_template_kwargs: {
           enable_thinking: false,
         },
         stop: ['</s>', '<|im_end|>', '<|eot_id|>', '<end_of_turn>'],
       });
-      const summary = splitReasoningTags(res.content || res.text || '').content.trim();
+      const summary = sanitizeRepeatedOutput(
+        splitReasoningTags(stripControlTokens(res.content || res.text || '')).content,
+      )
+        .replace(/^>\s*\[!NOTE\]\s*Context (?:auto-)?compacted\s*\n?/i, '')
+        .trim();
       if (summary.length > 10) {
         return summary;
       }
     } catch {
+    } finally {
+      activeCtx = null;
     }
   }
+
+  if (stopRequested) return null;
 
   const fallbackTopics = older
     .filter((m) => m.role === 'user')
     .slice(-4)
-    .map((m) => m.text.trim().slice(0, 80))
+    .map((m) => m.text.replace(/\s+/g, ' ').trim().slice(0, 80))
+    .filter(Boolean)
     .join('; ');
   return fallbackTopics ? `Earlier topics discussed: ${fallbackTopics}.` : null;
 }

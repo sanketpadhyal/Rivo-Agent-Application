@@ -82,6 +82,7 @@ import {
     generateVisionReply,
     getContextStats,
     getVisionModelBundle,
+    isQuizQuery,
     refineImagePromptWithChatModel,
     stopLocalGeneration,
     type GenerationPhase,
@@ -104,6 +105,7 @@ interface ChatMessage {
     statusText?: string;
     streaming?: boolean;
     interrupted?: boolean;
+    isQuiz?: boolean;
     thoughtMs?: number;
     elapsedMs?: number;
     tokensUsed?: number;
@@ -367,7 +369,8 @@ type FormattedBlock =
         answer?: string;
         explanation?: string;
         index: number;
-    };
+    }
+    | { type: 'quiz_building'; index: number };
 
 function cleanQuizOuterBold(text: string): string {
     const trimmed = text.trim();
@@ -469,7 +472,11 @@ function isTableLine(line: string): boolean {
     return pipeCount >= 2;
 }
 
-function splitStreamingBlocks(text: string): FormattedBlock[] {
+function splitStreamingBlocks(
+    text: string,
+    isStreaming = false,
+    isQuizTurn = false,
+): FormattedBlock[] {
     const blocks: FormattedBlock[] = [];
     const lines = text.split('\n');
     let inCode = false;
@@ -481,6 +488,16 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
 
     const flushText = () => {
         if (buffer.length > 0) {
+            if (isStreaming && isQuizTurn) {
+                const rawLead = buffer.join('\n').trim();
+                if (
+                    rawLead.length < 180 &&
+                    (/:::|^Q\d*[:.)]|^Question\b|\bquiz\b|\bMCQ/i.test(rawLead) || quizCount === 0)
+                ) {
+                    buffer = [];
+                    return;
+                }
+            }
             blocks.push({ type: 'text', content: buffer.join('\n') });
             buffer = [];
         }
@@ -501,7 +518,7 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
             if (parsedQuiz) {
                 quizCount += 1;
                 blocks.push(parsedQuiz);
-            } else if (buffer.length > 0) {
+            } else if (!isStreaming && buffer.length > 0) {
                 blocks.push({ type: 'text', content: buffer.join('\n') });
             }
             buffer = [];
@@ -524,10 +541,10 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
             /^(?:\*{0,2}(?:Q\d*|Question\s*\d*|\d+)\s*[:.)]\*{0,2}\s+)\S/i.test(trimmedLine)
         ) {
             const lookahead = lines.slice(i + 1, i + 10);
-            const hasMcqOptions = lookahead.filter((l) =>
+            const optCount = lookahead.filter((l) =>
                 /^\s*(?:[-*]\s*)?\*{0,2}\(?[A-D]\)?[\).:\-]\*{0,2}\s+/.test(l),
-            ).length >= 2;
-            if (hasMcqOptions) {
+            ).length;
+            if (optCount >= 2) {
                 flushText();
                 const quizChunk: string[] = [line];
                 i += 1;
@@ -547,6 +564,18 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
                     i += 1;
                 }
                 const parsedQuiz = parseQuizLines(quizChunk, quizCount + 1);
+                const readyToShow =
+                    parsedQuiz &&
+                    (!isStreaming || i < lines.length || parsedQuiz.options.length >= 4 || Boolean(parsedQuiz.answer));
+                if (readyToShow && parsedQuiz) {
+                    quizCount += 1;
+                    blocks.push(parsedQuiz);
+                    continue;
+                }
+                if (isStreaming) {
+                    blocks.push({ type: 'quiz_building', index: quizCount + 1 });
+                    continue;
+                }
                 if (parsedQuiz) {
                     quizCount += 1;
                     blocks.push(parsedQuiz);
@@ -554,6 +583,10 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
                 }
                 buffer.push(...quizChunk);
                 continue;
+            } else if (isStreaming && isQuizTurn) {
+                flushText();
+                blocks.push({ type: 'quiz_building', index: quizCount + 1 });
+                break;
             }
         }
         const fenceMatch = line.match(/^\s*(?:```|~~~)([a-zA-Z0-9_+-]*)\s*$/);
@@ -659,11 +692,20 @@ function splitStreamingBlocks(text: string): FormattedBlock[] {
             blocks.push({ type: 'math', content: buffer.join('\n').trim() });
         } else if (inQuiz) {
             const parsedQuiz = parseQuizLines(buffer, quizCount + 1);
-            if (parsedQuiz) {
+            if (
+                parsedQuiz &&
+                (!isStreaming || parsedQuiz.options.length >= 4 || Boolean(parsedQuiz.answer))
+            ) {
+                blocks.push(parsedQuiz);
+            } else if (isStreaming) {
+                blocks.push({ type: 'quiz_building', index: quizCount + 1 });
+            } else if (parsedQuiz) {
                 blocks.push(parsedQuiz);
             } else if (buffer.length > 0) {
                 blocks.push({ type: 'text', content: buffer.join('\n') });
             }
+        } else if (isStreaming && isQuizTurn) {
+            blocks.push({ type: 'quiz_building', index: quizCount + 1 });
         } else {
             blocks.push({ type: 'text', content: buffer.join('\n') });
         }
@@ -1016,14 +1058,101 @@ async function saveQuizState(quizKey: string, state: CachedQuizState | null): Pr
     }
 }
 
+const QuizBuildingCard = React.memo(function QuizBuildingCard({
+    questionNumber,
+    isDark,
+}: {
+    questionNumber: number;
+    isDark: boolean;
+}) {
+    const pulse = useRef(new Animated.Value(0.45)).current;
+
+    useEffect(() => {
+        const loop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(pulse, {
+                    toValue: 0.95,
+                    duration: 700,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(pulse, {
+                    toValue: 0.45,
+                    duration: 700,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+            ]),
+        );
+        loop.start();
+        return () => loop.stop();
+    }, [pulse]);
+
+    const cardBg = isDark ? '#1C1C1E' : '#FFFFFF';
+    const cardBorder = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
+    const groupedSurface = isDark ? '#2C2C2E' : '#F2F2F7';
+    const muted = isDark ? '#8E8E93' : '#6E6E73';
+    const barColor = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)';
+    const hairlineColor = isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(0, 0, 0, 0.08)';
+
+    return (
+        <View style={[styles.quizCard, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+            <View style={styles.quizTopRow}>
+                <Text style={[styles.quizStepText, { color: muted }]}>
+                    {`Creating Question ${questionNumber}…`}
+                </Text>
+            </View>
+            <View style={[styles.quizThinTrack, { backgroundColor: barColor }]}>
+                <Animated.View
+                    style={[
+                        styles.quizThinFill,
+                        {
+                            backgroundColor: isDark ? '#0A84FF' : '#007AFF',
+                            width: '32%',
+                            opacity: pulse,
+                        },
+                    ]}
+                />
+            </View>
+            <Animated.View style={{ gap: 10, opacity: pulse }}>
+                <View style={{ height: 18, width: '82%', borderRadius: 6, backgroundColor: barColor }} />
+                <View style={[styles.quizGroupedList, { backgroundColor: groupedSurface }]}>
+                    {[0, 1, 2, 3].map((idx) => (
+                        <View key={idx}>
+                            <View style={styles.quizGroupedRow}>
+                                <View
+                                    style={{
+                                        height: 14,
+                                        width: idx % 2 === 0 ? '62%' : '48%',
+                                        borderRadius: 6,
+                                        backgroundColor: barColor,
+                                    }}
+                                />
+                                <Text style={[styles.quizGroupedIndicator, { color: muted }]}>
+                                    {String.fromCharCode(65 + idx)}
+                                </Text>
+                            </View>
+                            {idx < 3 ? (
+                                <View style={[styles.quizHairline, { backgroundColor: hairlineColor }]} />
+                            ) : null}
+                        </View>
+                    ))}
+                </View>
+            </Animated.View>
+        </View>
+    );
+});
+
 const QuizDeckView = React.memo(function QuizDeckView({
     items,
     isDark,
     msgId,
+    isBuilding,
 }: {
     items: Array<Extract<FormattedBlock, { type: 'quiz' }>>;
     isDark: boolean;
     msgId?: string;
+    isBuilding?: boolean;
 }) {
     const quizKey = `${msgId ? `${msgId}:` : ''}${(items[0]?.question || '').slice(0, 64).toLowerCase()}`;
     const initialCached = quizStateCache?.[quizKey];
@@ -1222,7 +1351,9 @@ const QuizDeckView = React.memo(function QuizDeckView({
         <View style={[styles.quizCard, { backgroundColor: cardBg, borderColor: cardBorder }]}>
             <View style={styles.quizTopRow}>
                 <Text style={[styles.quizStepText, { color: muted }]}>
-                    {`${safeIdx + 1} of ${items.length}`}
+                    {isBuilding
+                        ? `${safeIdx + 1} of ${items.length} · Creating Q${items.length + 1}…`
+                        : `${safeIdx + 1} of ${items.length}`}
                 </Text>
                 {answeredCount > 0 ? (
                     <Text style={[styles.quizScoreInline, { color: appleGreen }]}>
@@ -1414,11 +1545,14 @@ function renderFormattedText(
     textColor: string,
     isDark: boolean,
     msgId?: string,
+    isStreaming = false,
+    isQuizTurn = false,
 ) {
-    const blocks = splitStreamingBlocks(text);
+    const blocks = splitStreamingBlocks(text, isStreaming, isQuizTurn);
     const quizItems = blocks.filter(
         (b): b is Extract<FormattedBlock, { type: 'quiz' }> => b.type === 'quiz',
     );
+    const isQuizBuilding = blocks.some((b) => b.type === 'quiz_building');
     let renderedDeck = false;
     return blocks.map((block, idx) => {
         if (block.type === 'quiz') {
@@ -1430,6 +1564,17 @@ function renderFormattedText(
                     items={quizItems}
                     isDark={isDark}
                     msgId={msgId}
+                    isBuilding={isQuizBuilding}
+                />
+            );
+        }
+        if (block.type === 'quiz_building') {
+            if (quizItems.length > 0) return null;
+            return (
+                <QuizBuildingCard
+                    key={`quiz-skel-${idx}`}
+                    questionNumber={block.index}
+                    isDark={isDark}
                 />
             );
         }
@@ -2802,7 +2947,16 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     const showShimmer = Boolean(
         msg.streaming && !isActivelyThinking && (!msg.text || msg.phase === 'loading' || msg.phase === 'processing' || msg.phase === 'thinking'),
     );
-    const smoothedText = useSmoothedStreamText(msg.text, msg.streaming);
+    const isQuizMessage = Boolean(
+        msg.isQuiz ||
+            /:::quiz\b/i.test(msg.text || '') ||
+            /^(?:\s*(?:\*{0,2}(?:Q1?|Question\s*1)\s*[:.)]\*{0,2}\s+))/i.test(msg.text || ''),
+    );
+    const smoothedTextRaw = useSmoothedStreamText(
+        isQuizMessage ? '' : msg.text,
+        isQuizMessage ? false : msg.streaming,
+    );
+    const smoothedText = isQuizMessage ? msg.text : smoothedTextRaw;
     const smoothedThinking = useSmoothedStreamText(msg.thinking?.trim() || '', isActivelyThinking);
     const streamRevealedDone = Boolean(!msg.streaming && smoothedText.length >= (msg.text?.length ?? 0));
     const showFooterActions = Boolean((streamRevealedDone && msg.text) || (!msg.streaming && msg.interrupted));
@@ -3044,7 +3198,18 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
 
             {smoothedText ? (
                 <View style={styles.assistantBody}>
-                    {renderFormattedText(smoothedText, textPrimary, isDark, msg.id)}
+                    {renderFormattedText(
+                        smoothedText,
+                        textPrimary,
+                        isDark,
+                        msg.id,
+                        Boolean(msg.streaming),
+                        isQuizMessage,
+                    )}
+                </View>
+            ) : msg.streaming && isQuizMessage ? (
+                <View style={styles.assistantBody}>
+                    <QuizBuildingCard questionNumber={1} isDark={isDark} />
                 </View>
             ) : null}
 
@@ -3952,6 +4117,7 @@ export default function ChatPage({
         const sentAttachments = pendingAttachments.slice(0, 3);
         if ((!trimmed && sentAttachments.length === 0) || isGenerating || Object.keys(ongoingTasksRef.current).length > 0) return;
         const wantImageGen = sentAttachments.length === 0 && isImageGenQuery(trimmed);
+        const wantQuiz = sentAttachments.length === 0 && !wantImageGen && isQuizQuery(trimmed);
         const imageSubject = wantImageGen ? extractImageSubject(trimmed) : '';
         const initialEtaSec = wantImageGen ? estimateImageGenSeconds(IMAGEGEN_DEFAULT_STEPS) : 0;
         const targetModel = activeChatModel ?? {
@@ -3984,13 +4150,16 @@ export default function ChatPage({
             text: '',
             thinking: '',
             phase: 'processing',
+            isQuiz: wantQuiz,
             statusText: wantImageGen
                 ? `Analyzing prompt with ${targetModel.name}...`
-                : toolMeta
-                    ? `Loading ${toolMeta.toolName}...`
-                    : mode === 'Thinking'
-                        ? 'Analyzing prompt...'
-                        : 'Reading prompt...',
+                : wantQuiz
+                    ? 'Creating quiz...'
+                    : toolMeta
+                        ? `Loading ${toolMeta.toolName}...`
+                        : mode === 'Thinking'
+                            ? 'Analyzing prompt...'
+                            : 'Reading prompt...',
             streaming: true,
             toolUsed: toolMeta ? { name: toolMeta.toolName, kind: toolMeta.kind } : undefined,
         };
@@ -4617,8 +4786,20 @@ export default function ChatPage({
             mode,
             nextHistory,
         );
-        if (preSendStats.percent >= 80 && messages.length >= 4) {
-            setIsCompacting(true);
+        const olderMsgs = messages.slice(0, -2);
+        const olderTokens = olderMsgs.reduce((sum, m) => sum + estimateTokens(m.text), 0);
+        const alreadyCompacted =
+            messages.length <= 4 && Boolean(messages[0]?.isCompactBanner);
+        if (
+            preSendStats.percent >= 80 &&
+            messages.length >= 4 &&
+            olderTokens >= 180 &&
+            !alreadyCompacted &&
+            !isTargetCancelled()
+        ) {
+            if (activeChatIdRef.current === targetChatId) {
+                setIsCompacting(true);
+            }
             applyChatUpdate((prev) =>
                 prev.map((m) =>
                     m.id === assistantId
@@ -4629,7 +4810,31 @@ export default function ChatPage({
             try {
                 const summary = await compactChatHistory(
                     messages.map((m) => ({ role: m.role, text: m.text })),
+                    targetModel.id,
+                    targetModel.name,
                 );
+                if (isTargetCancelled()) {
+                    const finishedAt = Date.now();
+                    applyChatUpdate(
+                        (prev) =>
+                            prev.map((m) =>
+                                m.id === assistantId
+                                    ? {
+                                          ...m,
+                                          text: '',
+                                          statusText: '',
+                                          streaming: false,
+                                          interrupted: true,
+                                          elapsedMs: finishedAt - now,
+                                          finishedAt,
+                                      }
+                                    : m,
+                            ),
+                        true,
+                    );
+                    finishTask();
+                    return;
+                }
                 if (summary) {
                     const summaryTurn: ChatMessage = {
                         id: `ctx-${now}`,
@@ -4644,14 +4849,19 @@ export default function ChatPage({
                         userMsg,
                         {
                             ...assistantPlaceholder,
-                            statusText: mode === 'Thinking' ? 'Analyzing prompt...' : 'Reading prompt...',
+                            statusText: wantQuiz
+                                ? 'Creating quiz...'
+                                : mode === 'Thinking'
+                                    ? 'Analyzing prompt...'
+                                    : 'Reading prompt...',
                         },
                     ];
                     applyChatUpdate(() => compactedMessages, true);
+                    const lastHistoryTurn = nextHistory[nextHistory.length - 1];
                     effectiveHistory = [
                         { role: 'assistant', text: summary },
                         ...kept.map((m) => ({ role: m.role, text: m.text })),
-                        { role: 'user', text: userMsg.text },
+                        lastHistoryTurn ?? { role: 'user', text: userMsg.text },
                     ];
                 }
             } finally {
@@ -4659,7 +4869,14 @@ export default function ChatPage({
                 applyChatUpdate((prev) =>
                     prev.map((m) =>
                         m.id === assistantId && m.statusText === 'Compacting context...'
-                            ? { ...m, statusText: mode === 'Thinking' ? 'Analyzing prompt...' : 'Reading prompt...' }
+                            ? {
+                                  ...m,
+                                  statusText: wantQuiz
+                                      ? 'Creating quiz...'
+                                      : mode === 'Thinking'
+                                          ? 'Analyzing prompt...'
+                                          : 'Reading prompt...',
+                              }
                             : m,
                     ),
                 );
@@ -4683,6 +4900,11 @@ export default function ChatPage({
                         thoughtStart = Date.now();
                     } else if (update.phase === 'generating' && thoughtStart !== null && thoughtDurationMs === 0) {
                         thoughtDurationMs = Date.now() - thoughtStart;
+                    }
+                    if (activeChatIdRef.current === targetChatId) {
+                        setIsCompacting(
+                            update.phase === 'processing' && /compact/i.test(update.statusText || ''),
+                        );
                     }
                     applyChatUpdate((prev) =>
                         prev.map((m) =>
@@ -4772,6 +4994,7 @@ export default function ChatPage({
                 true,
             );
         } finally {
+            setIsCompacting(false);
             finishTask();
             triggerHaptic('done');
         }
@@ -4823,15 +5046,30 @@ export default function ChatPage({
         try {
             const summary = await compactChatHistory(
                 messages.map((m) => ({ role: m.role, text: m.text })),
+                activeChatModel?.id,
+                activeChatModel?.name,
             );
             if (summary) {
                 const kept = messages.slice(-2);
                 const summaryMsg: ChatMessage = {
                     id: `ctx-${Date.now()}`,
                     role: 'assistant',
-                    text: `> [!NOTE] Context compacted\n${summary}`,
+                    text: summary,
+                    isCompactBanner: true,
                 };
-                setMessages([summaryMsg, ...kept]);
+                const compacted = [summaryMsg, ...kept];
+                setMessages(compacted);
+                if (activeChatId) {
+                    setSavedChats((prev) => {
+                        const next = prev.map((c) =>
+                            c.id === activeChatId
+                                ? { ...c, updatedAt: Date.now(), messages: compacted }
+                                : c,
+                        );
+                        AsyncStorage.setItem(SAVED_CHATS_KEY, JSON.stringify(next)).catch(() => { });
+                        return next;
+                    });
+                }
                 triggerHaptic('done');
             }
         } finally {
