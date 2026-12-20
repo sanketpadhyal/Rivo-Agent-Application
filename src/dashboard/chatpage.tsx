@@ -2741,7 +2741,7 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
     const thoughtScrollRef = useRef<ScrollView>(null);
     const hasThinking = Boolean(msg.thinking && msg.thinking.trim().length > 0);
     const isActivelyThinking = Boolean(
-        msg.streaming && hasThinking && (msg.phase === 'thinking' || !msg.text),
+        msg.streaming && hasThinking && (msg.phase === 'thinking' || (!msg.text && !msg.imageGen && !msg.toolUsed)),
     );
     const showShimmer = Boolean(
         msg.streaming && !isActivelyThinking && (!msg.text || msg.phase === 'loading' || msg.phase === 'processing' || msg.phase === 'thinking'),
@@ -4073,7 +4073,7 @@ export default function ChatPage({
                                   ...m,
                                   phase: 'generating',
                                   statusText: 'Loading Image Generator...',
-                                  thoughtDurationMs: promptAnalysis.analyzed ? analysisDurationMs : undefined,
+                                  thoughtMs: promptAnalysis.analyzed ? analysisDurationMs : undefined,
                                   thinking: promptAnalysis.analyzed
                                       ? `Prompt description:\n${promptAnalysis.refinedPrompt}`
                                       : '',
