@@ -6,12 +6,15 @@ import {
     Easing,
     Image,
     Keyboard,
+    LayoutAnimation,
     Modal,
+    Platform,
     Pressable,
     ScrollView,
     StyleSheet,
     Switch,
     Text,
+    UIManager,
     View,
     useColorScheme,
     useWindowDimensions,
@@ -111,6 +114,29 @@ interface SettingsPageProps {
 }
 
 const SPEED_CHOICES = [0.75, 1, 1.25, 1.5];
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+    UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+const LEGAL_ITEMS: Array<{ title: string; body: string }> = [
+    {
+        title: 'Terms of Service',
+        body: 'Rivo AI is an offline-first personal assistant built by Sanket Padhyal. Outputs and generated images are produced locally on your device and provided as-is — always verify critical facts, code, or calculations before relying on them.',
+    },
+    {
+        title: 'Privacy Policy',
+        body: 'Your prompts, chat history, documents, and generated images stay on your device. Rivo does not upload your offline conversations or media to external inference servers. Sign-in credentials are used solely for optional account authentication.',
+    },
+    {
+        title: 'Third-party notices',
+        body: 'On-device language and vision inference runs via llama.cpp (llama.rn). Local image generation uses stable-diffusion.cpp. Speech playback uses Android TextToSpeech.',
+    },
+    {
+        title: 'Open-source licenses',
+        body: 'Built with open-source libraries under MIT, Apache-2.0, and BSD licenses, including React Native, Expo, llama.rn, react-native-svg, and @react-native-async-storage/async-storage.',
+    },
+];
 
 interface SegmentOption<T extends string | number> {
     value: T;
@@ -230,6 +256,7 @@ export default function SettingsPage({
     const [subRoute, setSubRoute] = useState<SettingsRoute | null>(null);
     const [clearedHint, setClearedHint] = useState('');
     const [confirmAction, setConfirmAction] = useState<'media' | 'chats' | null>(null);
+    const [expandedLegal, setExpandedLegal] = useState<string | null>(null);
 
     const slideAnim = useRef(new Animated.Value(0)).current;
     const subProgress = useRef(new Animated.Value(0)).current;
@@ -243,6 +270,7 @@ export default function SettingsPage({
         setSubRoute(null);
         setClearedHint('');
         setConfirmAction(null);
+        setExpandedLegal(null);
         subProgress.setValue(0);
         setMounted(true);
     }, [visible, subProgress]);
@@ -1002,24 +1030,50 @@ export default function SettingsPage({
                                 </Text>
                             </View>
                             <View style={[styles.card, styles.cardGap, { backgroundColor: cardBg }]}>
-                                {[
-                                    'Terms of Service',
-                                    'Privacy Policy',
-                                    'Third-party notices',
-                                    'Open-source licenses',
-                                ].map((item, idx, arr) => (
-                                    <View key={item}>
-                                        <View style={styles.row}>
-                                            <Text style={[styles.rowLabel, { color: textPrimary }]}>
-                                                {item}
-                                            </Text>
-                                            {renderChevron()}
+                                {LEGAL_ITEMS.map((item, idx, arr) => {
+                                    const isOpen = expandedLegal === item.title;
+                                    return (
+                                        <View key={item.title}>
+                                            <Pressable
+                                                onPress={() => {
+                                                    LayoutAnimation.configureNext(
+                                                        LayoutAnimation.Presets.easeInEaseOut,
+                                                    );
+                                                    setExpandedLegal((prev) =>
+                                                        prev === item.title ? null : item.title,
+                                                    );
+                                                }}
+                                                android_ripple={{
+                                                    color: isDark
+                                                        ? 'rgba(255,255,255,0.06)'
+                                                        : 'rgba(15,23,42,0.05)',
+                                                }}
+                                                style={styles.row}
+                                            >
+                                                <Text style={[styles.rowLabel, { color: textPrimary }]}>
+                                                    {item.title}
+                                                </Text>
+                                                <View
+                                                    style={{
+                                                        transform: [{ rotate: isOpen ? '90deg' : '0deg' }],
+                                                    }}
+                                                >
+                                                    {renderChevron()}
+                                                </View>
+                                            </Pressable>
+                                            {isOpen ? (
+                                                <View style={styles.legalExpandedBody}>
+                                                    <Text style={[styles.rowSub, { color: muted }]}>
+                                                        {item.body}
+                                                    </Text>
+                                                </View>
+                                            ) : null}
+                                            {idx < arr.length - 1 ? (
+                                                <View style={[styles.divider, { backgroundColor: divider }]} />
+                                            ) : null}
                                         </View>
-                                        {idx < arr.length - 1 ? (
-                                            <View style={[styles.divider, { backgroundColor: divider }]} />
-                                        ) : null}
-                                    </View>
-                                ))}
+                                    );
+                                })}
                             </View>
                         </>
                     ) : null}
@@ -1320,6 +1374,11 @@ const styles = StyleSheet.create({
     aboutAiCard: {
         paddingHorizontal: 16,
         paddingVertical: 16,
+    },
+    legalExpandedBody: {
+        paddingHorizontal: 18,
+        paddingBottom: 16,
+        paddingTop: 2,
     },
     hintText: {
         fontSize: 13,
