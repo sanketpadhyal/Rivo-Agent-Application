@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+    AccessibilityInfo,
     Animated,
     AppState,
     BackHandler,
@@ -1369,6 +1370,17 @@ const QuizBuildingCard = React.memo(function QuizBuildingCard({
     );
 });
 
+const QUIZ_CONFETTI = [
+    { x: -28, y: -15, color: '#30D158' },
+    { x: -17, y: -25, color: '#FFD60A' },
+    { x: -5, y: -29, color: '#64D2FF' },
+    { x: 15, y: -25, color: '#BF5AF2' },
+    { x: 19, y: -13, color: '#30D158' },
+    { x: -26, y: 11, color: '#FF9F0A' },
+    { x: -9, y: 21, color: '#BF5AF2' },
+    { x: 19, y: 17, color: '#64D2FF' },
+];
+
 const QuizDeckView = React.memo(function QuizDeckView({
     items,
     isDark,
@@ -1385,7 +1397,10 @@ const QuizDeckView = React.memo(function QuizDeckView({
     const [activeIdx, setActiveIdx] = useState(initialCached?.activeIdx ?? 0);
     const [answers, setAnswers] = useState<Record<number, string>>(initialCached?.answers ?? {});
     const [showResults, setShowResults] = useState(Boolean(initialCached?.showResults));
-    const revealAnim = useRef(new Animated.Value(0)).current;
+    const [reduceMotion, setReduceMotion] = useState(true);
+    const [celebratedIndex, setCelebratedIndex] = useState<number | null>(null);
+    const celebrationAnim = useRef(new Animated.Value(0)).current;
+    const revealAnim = useRef(new Animated.Value(1)).current;
     const slideAnim = useRef(new Animated.Value(0)).current;
     const fadeAnim = useRef(new Animated.Value(1)).current;
     const resultsAnim = useRef(new Animated.Value(initialCached?.showResults ? 1 : 0)).current;
@@ -1437,20 +1452,23 @@ const QuizDeckView = React.memo(function QuizDeckView({
     const hairlineColor = isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(0, 0, 0, 0.08)';
 
     useEffect(() => {
-        revealAnim.setValue(0);
-        if (isAnswered) {
-            Animated.timing(revealAnim, {
-                toValue: 1,
-                duration: 240,
-                easing: Easing.bezier(0.22, 1, 0.36, 1),
-                useNativeDriver: true,
-            }).start();
-        }
-    }, [isAnswered, safeIdx, revealAnim]);
+        let mounted = true;
+        const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+        AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+            if (mounted) setReduceMotion(enabled);
+        }).catch(() => {});
+        return () => {
+            mounted = false;
+            subscription.remove();
+            celebrationAnim.stopAnimation();
+            revealAnim.stopAnimation();
+        };
+    }, [celebrationAnim, revealAnim]);
 
     useEffect(() => {
         if (showResults) {
-            resultsAnim.setValue(0);
+            resultsAnim.setValue(reduceMotion ? 1 : 0);
+            if (reduceMotion) return;
             Animated.spring(resultsAnim, {
                 toValue: 1,
                 tension: 90,
@@ -1458,10 +1476,20 @@ const QuizDeckView = React.memo(function QuizDeckView({
                 useNativeDriver: true,
             }).start();
         }
-    }, [showResults, resultsAnim]);
+    }, [showResults, resultsAnim, reduceMotion]);
 
     const transitionToQuestion = (nextIdx: number) => {
         if (nextIdx === safeIdx || nextIdx < 0 || nextIdx >= items.length) return;
+        setCelebratedIndex(null);
+        celebrationAnim.stopAnimation();
+        revealAnim.stopAnimation();
+        revealAnim.setValue(1);
+        if (reduceMotion) {
+            fadeAnim.setValue(1);
+            slideAnim.setValue(0);
+            setActiveIdx(nextIdx);
+            return;
+        }
         slideDirRef.current = nextIdx > safeIdx ? 1 : -1;
         Animated.parallel([
             Animated.timing(fadeAnim, {
@@ -1499,6 +1527,16 @@ const QuizDeckView = React.memo(function QuizDeckView({
     const handlePick = (label: string) => {
         if (selected !== null) return;
         const nextAnswers = { ...answers, [safeIdx]: label };
+        revealAnim.setValue(reduceMotion ? 1 : 0);
+        if (!reduceMotion) {
+            Animated.timing(revealAnim, {
+                toValue: 1,
+                duration: 280,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+                isInteraction: false,
+            }).start();
+        }
         setAnswers(nextAnswers);
         saveQuizState(quizKey, {
             answers: nextAnswers,
@@ -1507,6 +1545,19 @@ const QuizDeckView = React.memo(function QuizDeckView({
         }).catch(() => { });
         if (current.answer && label === current.answer) {
             triggerHaptic('done');
+            if (!reduceMotion) {
+                celebrationAnim.setValue(0);
+                setCelebratedIndex(safeIdx);
+                Animated.timing(celebrationAnim, {
+                    toValue: 1,
+                    duration: 530,
+                    easing: Easing.out(Easing.cubic),
+                    useNativeDriver: true,
+                    isInteraction: false,
+                }).start(({ finished }) => {
+                    if (finished) setCelebratedIndex(null);
+                });
+            }
         } else {
             triggerHaptic('select');
         }
@@ -1514,6 +1565,10 @@ const QuizDeckView = React.memo(function QuizDeckView({
 
     const handleRetake = () => {
         triggerHaptic('tap');
+        setCelebratedIndex(null);
+        celebrationAnim.stopAnimation();
+        revealAnim.stopAnimation();
+        revealAnim.setValue(1);
         setAnswers({});
         setActiveIdx(0);
         setShowResults(false);
@@ -1658,9 +1713,47 @@ const QuizDeckView = React.memo(function QuizDeckView({
                                     >
                                         {renderInlineMarkdown(opt.text, textPrimary, isDark, `qz-${safeIdx}-${opt.label}`)}
                                     </Text>
-                                    <Text style={[styles.quizGroupedIndicator, { color: indicatorColor }]}>
-                                        {showRight ? '✓' : showWrong ? '✕' : opt.label}
-                                    </Text>
+                                    {showRight ? (
+                                        <View style={styles.quizAnswerMark}>
+                                            <Animated.View style={celebratedIndex === safeIdx && !reduceMotion ? {
+                                                transform: [{
+                                                    scale: celebrationAnim.interpolate({
+                                                        inputRange: [0, 0.58, 1],
+                                                        outputRange: [0.45, 1.2, 1],
+                                                    }),
+                                                }],
+                                            } : undefined}>
+                                                <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                                    <Path d="M5 12l4 4L19 6" fill="none" stroke={appleGreen} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" />
+                                                </Svg>
+                                            </Animated.View>
+                                            {celebratedIndex === safeIdx && !reduceMotion ? (
+                                                <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
+                                                    {QUIZ_CONFETTI.map(({ x, y, color }, index) => (
+                                                        <Animated.View key={color + index} style={[
+                                                            styles.quizConfetti,
+                                                            {
+                                                                backgroundColor: color,
+                                                                opacity: celebrationAnim.interpolate({
+                                                                    inputRange: [0, 0.15, 0.7, 1],
+                                                                    outputRange: [0, 1, 1, 0],
+                                                                }),
+                                                                transform: [
+                                                                    { translateX: Animated.multiply(celebrationAnim, x) },
+                                                                    { translateY: Animated.multiply(celebrationAnim, y) },
+                                                                    { rotate: index % 2 === 0 ? '35deg' : '-35deg' },
+                                                                ],
+                                                            },
+                                                        ]} />
+                                                    ))}
+                                                </View>
+                                            ) : null}
+                                        </View>
+                                    ) : (
+                                        <Text style={[styles.quizGroupedIndicator, { color: indicatorColor }]}>
+                                            {showWrong ? '✕' : opt.label}
+                                        </Text>
+                                    )}
                                 </Pressable>
                                 {optIdx < current.options.length - 1 ? (
                                     <View style={[styles.quizHairline, { backgroundColor: hairlineColor }]} />
@@ -1680,12 +1773,18 @@ const QuizDeckView = React.memo(function QuizDeckView({
                                     ? 'rgba(48, 209, 88, 0.12)'
                                     : 'rgba(52, 199, 89, 0.08)'
                                 : groupedSurface,
-                            opacity: revealAnim,
+                            opacity: reduceMotion ? 1 : revealAnim,
                             transform: [
                                 {
-                                    translateY: revealAnim.interpolate({
+                                    translateY: reduceMotion ? 0 : revealAnim.interpolate({
                                         inputRange: [0, 1],
-                                        outputRange: [-4, 0],
+                                        outputRange: [6, 0],
+                                    }),
+                                },
+                                {
+                                    scale: reduceMotion ? 1 : revealAnim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [0.98, 1],
                                     }),
                                 },
                             ],
@@ -9926,6 +10025,20 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 14.5,
         lineHeight: 20,
+    },
+    quizAnswerMark: {
+        width: 24,
+        height: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    quizConfetti: {
+        position: 'absolute',
+        left: 10,
+        top: 9,
+        width: 4,
+        height: 6,
+        borderRadius: 1,
     },
     quizFeedbackBox: {
         borderRadius: 10,
