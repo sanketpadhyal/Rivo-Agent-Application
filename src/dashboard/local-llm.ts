@@ -222,7 +222,7 @@ function buildSystemPrompt(
 
   if (quiz) {
     parts.push(
-      'You are creating an interactive quiz. Output ONLY quiz blocks using this exact format (no intro text, no markdown bold around labels):\n:::quiz\nQ: Write one clear, factual question?\nA) First choice\nB) Second choice\nC) Third choice\nD) Fourth choice\nAnswer: B\nExplanation: Brief 1-sentence reason why B is correct.\n:::\nMake every question distinct, accurate, and have 4 realistic options with exactly one correct letter (A, B, C, or D).',
+      'Create the requested number of distinct multiple-choice questions on the requested topic. Use one block per question: open with :::quiz on its own line, then write Q:, A), B), C), D), Answer:, and Explanation: on separate lines, and close with ::: on its own line. Answer: contains the single correct option letter. Explanation: gives one sentence that directly supports that option for that question. Use precise, unambiguous wording. Check that the letter matches the correct option before opening the next block. Output only quiz blocks.',
     );
   } else if (greeting) {
     parts.push('Reply warmly in one short friendly sentence with an emoji.');
@@ -784,24 +784,7 @@ export async function generateLocalReply(params: {
     content: '',
     thinking: '',
   });
-  let messages = buildContextMessages(history, systemPrompt, cfg.nCtx);
-  if (quizMode && messages.length >= 2) {
-    const lastMsg = messages[messages.length - 1];
-    const lastText = typeof lastMsg.content === 'string' ? lastMsg.content : lastUserTurn;
-    messages = [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: 'Give me a 2-question MCQ quiz on science.' },
-      {
-        role: 'assistant',
-        content:
-          ':::quiz\nQ: What is the chemical formula of water?\nA) CO2\nB) H2O\nC) NaCl\nD) O2\nAnswer: B\nExplanation: A water molecule contains two hydrogen atoms and one oxygen atom.\n:::\n\n:::quiz\nQ: What is the SI unit of electrical resistance?\nA) Volt\nB) Ampere\nC) Ohm\nD) Watt\nAnswer: C\nExplanation: Resistance is measured in Ohms (Ω).\n:::',
-      },
-      {
-        role: 'user',
-        content: `${lastText}\n\nIMPORTANT: Output ONLY :::quiz blocks immediately (one block per question, no intro text). Format:\n:::quiz\nQ: ...\nA) ...\nB) ...\nC) ...\nD) ...\nAnswer: X\nExplanation: ...\n:::`,
-      },
-    ];
-  }
+  const messages = buildContextMessages(history, systemPrompt, cfg.nCtx);
 
   let accumulatedContent = '';
   let accumulatedThinking = '';

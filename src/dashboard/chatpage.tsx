@@ -497,11 +497,13 @@ function parseQuizLines(rawLines: string[], quizIndex: number): Extract<Formatte
         }
         const ansMatch = line.match(/^(?:\*{0,2}(?:Correct(?:\s+Answer)?|Answer)\s*[:\-]\*{0,2}\s*)\*{0,2}\(?([A-D])\)?(?:\*{0,2}[\).:\-]|$|\s)/i);
         if (ansMatch) {
+            if (answer || options.length !== 4) return null;
             answer = ansMatch[1].toUpperCase();
             continue;
         }
         const expMatch = line.match(/^(?:\*{0,2}Explanation\s*[:\-]\*{0,2}\s*)(.+)$/i);
         if (expMatch) {
+            if (!answer || explanation) return null;
             explanation = cleanQuizOuterBold(expMatch[1]);
             continue;
         }
@@ -511,8 +513,8 @@ function parseQuizLines(rawLines: string[], quizIndex: number): Extract<Formatte
             const optText = cleanQuizOuterBold(optMatch[2]);
             if (
                 !seenLabels.has(label) &&
-                !/^(?:correct|incorrect)\b/i.test(optText) &&
-                !/^\d+$/.test(optText)
+                optText.length > 0 &&
+                !/^(?:correct|incorrect)\b/i.test(optText)
             ) {
                 seenLabels.add(label);
                 options.push({
@@ -529,7 +531,10 @@ function parseQuizLines(rawLines: string[], quizIndex: number): Extract<Formatte
         }
     }
 
-    if (!question || options.length < 2) {
+    const uniqueOptions = new Set(options.map((option) => option.text.toLowerCase().replace(/\s+/g, ' ')));
+    const hasLeakedQuizText = /:::|\bnext question\s*:|\bbrief (?:one|1)[ -]sentence reason\b/i.test(explanation);
+    if (!question || options.length !== 4 || uniqueOptions.size !== 4 ||
+        !answer || !seenLabels.has(answer) || !explanation || hasLeakedQuizText) {
         return null;
     }
 
@@ -622,7 +627,7 @@ function splitStreamingBlocks(
                 quizCount += 1;
                 blocks.push(parsedQuiz);
             } else if (!isStreaming && buffer.length > 0) {
-                blocks.push({ type: 'text', content: buffer.join('\n') });
+                blocks.push({ type: 'text', content: 'A question was skipped because its answer or explanation could not be read.' });
             }
             buffer = [];
             inQuiz = false;
@@ -684,7 +689,11 @@ function splitStreamingBlocks(
                     blocks.push(parsedQuiz);
                     continue;
                 }
-                buffer.push(...quizChunk);
+                if (isQuizTurn) {
+                    blocks.push({ type: 'text', content: 'A question was skipped because its answer or explanation could not be read.' });
+                } else {
+                    buffer.push(...quizChunk);
+                }
                 continue;
             } else if (isStreaming && isQuizTurn) {
                 flushText();
@@ -858,18 +867,10 @@ function splitStreamingBlocks(
         } else if (inMath) {
             blocks.push({ type: 'math', content: buffer.join('\n').trim() });
         } else if (inQuiz) {
-            const parsedQuiz = parseQuizLines(buffer, quizCount + 1);
-            if (
-                parsedQuiz &&
-                (!isStreaming || parsedQuiz.options.length >= 4 || Boolean(parsedQuiz.answer))
-            ) {
-                blocks.push(parsedQuiz);
-            } else if (isStreaming) {
+            if (isStreaming) {
                 blocks.push({ type: 'quiz_building', index: quizCount + 1 });
-            } else if (parsedQuiz) {
-                blocks.push(parsedQuiz);
-            } else if (buffer.length > 0) {
-                blocks.push({ type: 'text', content: buffer.join('\n') });
+            } else {
+                blocks.push({ type: 'text', content: 'A question was skipped because its answer or explanation could not be read.' });
             }
         } else if (isStreaming && isQuizTurn) {
             blocks.push({ type: 'quiz_building', index: quizCount + 1 });
