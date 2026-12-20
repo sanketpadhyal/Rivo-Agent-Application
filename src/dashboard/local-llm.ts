@@ -1253,10 +1253,15 @@ export async function generateChatTitle(
   }
   if (!ctx) return null;
 
-  const snippet = history
-    .slice(-4)
-    .map((m) => `${m.role === 'user' ? 'User' : 'AI'}: ${m.text.slice(0, 260)}`)
-    .join('\n');
+  const firstUser = history.find((m) => m.role === 'user')?.text ?? '';
+  const firstAi = history.find((m) => m.role === 'assistant')?.text ?? '';
+  const cleanSnippetText = (s: string) =>
+    s
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/[*_`~#>•]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const snippet = `User asked: ${cleanSnippetText(firstUser).slice(0, 220)}\nAssistant answer summary: ${cleanSnippetText(firstAi).slice(0, 220)}`;
 
   try {
     const res = await ctx.completion({
@@ -1264,7 +1269,7 @@ export async function generateChatTitle(
         {
           role: 'system',
           content:
-            'Write a clear, descriptive 3 to 6 word title describing what the user asked and what this chat is about (for example: "pH Calculation of H2SO4 Solution", "Water Bottle Image Analysis", "TCP vs UDP Comparison"). Always write in English. Never copy only the first words like "Calculate the pH". Reply with ONLY the title.',
+            'Write a complete, natural 3 to 5 word title for this chat topic in English (examples: "Hydrogen Bonding and Its Types", "H2SO4 Solution pH Calculation", "Water Bottle Image Analysis", "TCP vs UDP Comparison"). Never output partial words or labels like "Type I". Reply with ONLY the title.',
         },
         {
           role: 'user',
@@ -1272,9 +1277,9 @@ export async function generateChatTitle(
         },
       ],
       jinja: true,
-      n_predict: 48,
-      temperature: 0.25,
-      top_p: 0.9,
+      n_predict: 64,
+      temperature: 0.15,
+      top_p: 0.85,
       chat_template_kwargs: {
         enable_thinking: false,
       },
@@ -1294,8 +1299,9 @@ export async function generateChatTitle(
       .join(' ');
     if (
       !cleaned ||
-      cleaned.length < 3 ||
-      /^(what is this|explain this|describe this|new chat|untitled)$/i.test(cleaned)
+      cleaned.length < 5 ||
+      /^(what is this|explain this|describe this|new chat|untitled|type\s+[ivx0-9]+)/i.test(cleaned) ||
+      /\b(no|is|a|an|the|of|to|in|on|for|with|and|or)$/i.test(cleaned)
     ) {
       return null;
     }
