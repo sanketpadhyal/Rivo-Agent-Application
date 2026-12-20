@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import {
     Animated,
     BackHandler,
+    Easing,
     Image,
     Keyboard,
     Modal,
@@ -172,20 +173,26 @@ export default function SettingsPage({
         setRoute(nextRoute);
     }, [route, reduceMotion, subAnim]);
 
-    useLayoutEffect(() => {
+    useEffect(() => {
         if (!visible || reduceMotion) {
             subAnim.setValue(1);
             return;
         }
-        const animation = Animated.timing(subAnim, {
-            toValue: 1,
-            duration: PAGE_SLIDE_DURATION,
-            easing: PAGE_SLIDE_EASING,
-            useNativeDriver: true,
-            isInteraction: false,
+        let animation: Animated.CompositeAnimation | null = null;
+        const raf = requestAnimationFrame(() => {
+            animation = Animated.timing(subAnim, {
+                toValue: 1,
+                duration: 210,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+                isInteraction: false,
+            });
+            animation.start();
         });
-        animation.start();
-        return () => animation.stop();
+        return () => {
+            cancelAnimationFrame(raf);
+            animation?.stop();
+        };
     }, [route, visible, reduceMotion, subAnim]);
 
     useEffect(() => {
@@ -226,7 +233,11 @@ export default function SettingsPage({
     });
     const subTranslateX = subAnim.interpolate({
         inputRange: [0, 1],
-        outputRange: [route === 'main' ? -18 : 26, 0],
+        outputRange: [route === 'main' ? -22 : 34, 0],
+    });
+    const subOpacity = subAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.25, 1],
     });
 
     const normalizedName = displayName
@@ -352,7 +363,6 @@ export default function SettingsPage({
                     style={[
                         styles.circleBtn,
                         { backgroundColor: circleBg },
-                        !isDark ? styles.circleBtnLightShadow : null,
                     ]}
                     hitSlop={8}
                 >
@@ -386,7 +396,8 @@ export default function SettingsPage({
                 style={[
                     styles.bodyWrap,
                     {
-                        transform: [{ translateX: subTranslateX }],
+                        opacity: reduceMotion ? 1 : subOpacity,
+                        transform: [{ translateX: reduceMotion ? 0 : subTranslateX }],
                     },
                 ]}
             >
@@ -907,13 +918,6 @@ const styles = StyleSheet.create({
         borderRadius: 23,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    circleBtnLightShadow: {
-        shadowColor: '#000000',
-        shadowOpacity: 0.05,
-        shadowRadius: 6,
-        shadowOffset: { width: 0, height: 2 },
-        elevation: 2,
     },
     headerTitle: {
         fontSize: 20.5,
