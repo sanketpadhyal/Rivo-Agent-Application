@@ -5078,9 +5078,12 @@ export default function ChatPage({
                             <Pressable
                                 onPress={() => {
                                     triggerHaptic('tap');
-                                    closeHeaderMore(() => handleNewChat());
+                                    Keyboard.dismiss();
+                                    closeHeaderMore(() => {
+                                        setModelDropdownOpen((prev) => !prev);
+                                    });
                                 }}
-                                accessibilityLabel="New chat"
+                                accessibilityLabel="Select model"
                                 android_ripple={{
                                     color: isDark
                                         ? 'rgba(255, 255, 255, 0.07)'
@@ -5088,24 +5091,24 @@ export default function ChatPage({
                                 }}
                                 style={styles.headerActionHalfBtn}
                             >
-                                <Svg width={19} height={19} viewBox="0 0 24 24" accessible={false}>
-                                    <Path
-                                        d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.85}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
+                                {activeChatModel ? (
+                                    <Image
+                                        source={activeChatModel.logo}
+                                        style={styles.modelSelectPillLogo}
+                                        resizeMode="contain"
                                     />
-                                    <Path
-                                        d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.85}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                </Svg>
+                                ) : (
+                                    <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                        <Path
+                                            d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"
+                                            fill="none"
+                                            stroke={textPrimary}
+                                            strokeWidth={1.8}
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </Svg>
+                                )}
                             </Pressable>
                             <Pressable
                                 onPress={() => {
