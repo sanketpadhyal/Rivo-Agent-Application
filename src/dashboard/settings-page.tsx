@@ -112,7 +112,7 @@ export default function SettingsPage({
                 ? false
                 : systemIsDark;
     const insets = useSafeAreaInsets();
-    const { width: screenWidth } = useWindowDimensions();
+    const { height: screenHeight } = useWindowDimensions();
     const reduceMotion = useReduceMotion();
 
     const [mounted, setMounted] = useState(visible);
@@ -203,9 +203,9 @@ export default function SettingsPage({
     const muted = isDark ? '#9A9EA6' : '#64748B';
     const danger = isDark ? '#F87171' : '#DC2626';
 
-    const translateX = slideAnim.interpolate({
+    const translateY = slideAnim.interpolate({
         inputRange: [0, 1],
-        outputRange: [screenWidth, 0],
+        outputRange: [screenHeight, 0],
     });
     const subTranslateX = subAnim.interpolate({
         inputRange: [0, 1],
@@ -309,7 +309,7 @@ export default function SettingsPage({
                 styles.overlay,
                 {
                     backgroundColor: bg,
-                    transform: [{ translateX: reduceMotion ? 0 : translateX }],
+                    transform: [{ translateY: reduceMotion ? 0 : translateY }],
                     paddingTop: insets.top + 8,
                     paddingBottom: Math.max(16, insets.bottom),
                 },
