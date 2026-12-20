@@ -255,7 +255,7 @@ export default function SettingsPage({
     const [route, setRoute] = useState<SettingsRoute>('main');
     const [subRoute, setSubRoute] = useState<SettingsRoute | null>(null);
     const [clearedHint, setClearedHint] = useState('');
-    const [confirmAction, setConfirmAction] = useState<'media' | 'chats' | null>(null);
+    const [confirmAction, setConfirmAction] = useState<'media' | 'chats' | 'signout' | null>(null);
     const [expandedLegal, setExpandedLegal] = useState<string | null>(null);
 
     const slideAnim = useRef(new Animated.Value(0)).current;
@@ -671,10 +671,7 @@ export default function SettingsPage({
                                 <View style={[styles.card, styles.signOutCard, { backgroundColor: cardBg }]}>
                                     {renderRow(
                                         'Sign out',
-                                        () => {
-                                            onClose();
-                                            onSignOut();
-                                        },
+                                        () => setConfirmAction('signout'),
                                         <Svg width={24} height={24} viewBox="0 0 24 24" accessible={false}>
                                             <Path
                                                 d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
@@ -1087,7 +1084,11 @@ export default function SettingsPage({
             onClose={() => setConfirmAction(null)}
             header={
                 <Text style={[styles.confirmTitle, { color: textPrimary }]}>
-                    {confirmAction === 'chats' ? 'Clear all chats?' : 'Clear recent media cache?'}
+                    {confirmAction === 'chats'
+                        ? 'Clear all chats?'
+                        : confirmAction === 'signout'
+                            ? 'Sign out?'
+                            : 'Clear recent media cache?'}
                 </Text>
             }
             footer={
@@ -1120,16 +1121,23 @@ export default function SettingsPage({
                             } else if (action === 'media') {
                                 onClearMediaCache();
                                 setClearedHint('Recent media cache cleared.');
+                            } else if (action === 'signout') {
+                                onClose();
+                                onSignOut?.();
                             }
                         }}
                         android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
                         style={[
                             styles.confirmBtn,
-                            { backgroundColor: isDark ? '#DC2626' : '#DC2626' },
+                            { backgroundColor: '#DC2626' },
                         ]}
                     >
                         <Text style={[styles.confirmBtnText, { color: '#FFFFFF' }]}>
-                            {confirmAction === 'chats' ? 'Clear all' : 'Clear cache'}
+                            {confirmAction === 'chats'
+                                ? 'Clear all'
+                                : confirmAction === 'signout'
+                                    ? 'Sign out'
+                                    : 'Clear cache'}
                         </Text>
                     </Pressable>
                 </View>
@@ -1138,7 +1146,9 @@ export default function SettingsPage({
             <Text style={[styles.confirmBody, { color: muted }]}>
                 {confirmAction === 'chats'
                     ? 'Are you sure you want to permanently delete all saved conversations? This action cannot be undone.'
-                    : 'Are you sure you want to clear cached recent media? Generated images saved to your Gallery will remain safe.'}
+                    : confirmAction === 'signout'
+                        ? 'Are you sure you want to sign out of your Rivo AI account? Your local models will remain on your device.'
+                        : 'Are you sure you want to clear cached recent media? Generated images saved to your Gallery will remain safe.'}
             </Text>
         </BottomSheet>
         </Modal>
