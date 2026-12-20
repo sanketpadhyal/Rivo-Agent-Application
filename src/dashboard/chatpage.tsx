@@ -253,11 +253,22 @@ function renderInlineMarkdown(
     keyPrefix: string,
 ) {
     let normalized = decodeEntities(line)
+        .replace(/\[\/?p\]/gi, '')
         .replace(/\$\s*\\\$/g, ESCAPED_DOLLAR_TOKEN)
         .replace(/\\+\$/g, ESCAPED_DOLLAR_TOKEN)
+        .replace(/\\-/g, '-')
+        .replace(/\\_/g, '_')
         .replace(/\\\(([^)<]+?)<\/>/g, '$1')
-        .replace(/<\/>/g, '')
+        .replace(/<\/>/g, '');
+    for (let pass = 0; pass < 2; pass += 1) {
+        normalized = normalized.replace(/\\(?:text|mathrm|mathbf|mathit|mathsf|operatorname)\{([^{}]*)\}/g, '$1');
+    }
+    normalized = normalized
+        .replace(/\\\[(\[[^\]\n]{1,36}\])(?!.*\\\])/g, '$1')
+        .replace(/\\\[([^\\\n\]]{1,42})\](?!\\)(?!.*\\\])/g, (_m, inner) => `[${prettifyLatex(inner)}]`)
+        .replace(/\\\(([^()\n]{1,36})\)(?!.*\\\))/g, (_m, inner) => prettifyLatex(inner))
         .replace(/\\\((?!.*\\\))/g, '')
+        .replace(/([A-Za-z0-9\]\)])(\^\{[0-9+\-°o\s]{1,8}\}|_\{[0-9a-zA-Z]{1,6}\})(?![^$]*\$)/g, (_m, base, script) => `${base}${prettifyLatex(script)}`)
         .replace(/\\?\bfrac\{1\}\{2\}/g, '½')
         .replace(/\\?\bfrac\{1\}\{3\}/g, '⅓')
         .replace(/\\?\bfrac\{1\}\{4\}/g, '¼')
@@ -283,7 +294,7 @@ function renderInlineMarkdown(
             const inner = tok.slice(2, -2);
             return (
                 <Text key={`${keyPrefix}-b-${i}`} style={{ fontWeight: INLINE_BOLD_WEIGHT, color: textColor }}>
-                    {/\$.*\$|\\\(|\\\[|\*[^*]+\*|`[^`]+`|\uE000/.test(inner)
+                    {/\$.*\$|\\\(|\\\[|\*[^*]+\*|`[^`]+`|\uE000|[_^]/.test(inner)
                         ? renderInlineMarkdown(inner, textColor, isDark, `${keyPrefix}-bi-${i}`)
                         : restoreEscapedDollars(inner)}
                 </Text>
@@ -308,7 +319,7 @@ function renderInlineMarkdown(
                         {
                             backgroundColor: isDark
                                 ? 'rgba(255, 255, 255, 0.12)'
-                                : 'rgba(15, 23, 42, 0.08)',
+                                : 'rgba(60, 60, 67, 0.08)',
                             color: textColor,
                         },
                     ]}
@@ -325,8 +336,8 @@ function renderInlineMarkdown(
                         styles.inlineCode,
                         {
                             backgroundColor: isDark
-                                ? 'rgba(255, 255, 255, 0.1)'
-                                : 'rgba(15, 23, 42, 0.07)',
+                                ? 'rgba(255, 255, 255, 0.11)'
+                                : 'rgba(60, 60, 67, 0.08)',
                             color: textColor,
                         },
                     ]}
@@ -368,7 +379,10 @@ function renderInlineMarkdown(
             return (
                 <Text
                     key={`${keyPrefix}-l-${i}`}
-                    style={{ color: '#0088FF', textDecorationLine: 'underline' }}
+                    style={{
+                        color: isDark ? '#0A84FF' : '#007AFF',
+                        textDecorationLine: 'underline',
+                    }}
                 >
                     {restoreEscapedDollars(linkMatch[1])}
                 </Text>
@@ -515,6 +529,8 @@ function splitStreamingBlocks(
     let inCode = false;
     let codeLang = '';
     let inMath = false;
+    let mathOpenedByBracket = false;
+    let mathBlankSeen = false;
     let inQuiz = false;
     let quizCount = 0;
     let buffer: string[] = [];
@@ -652,34 +668,81 @@ function splitStreamingBlocks(
         }
 
         if (!inCode && !inMath) {
-            const singleBracketMath = line.match(/^\s*\\\[(.+?)\\\]\s*$/);
+            const singleBracketMath = line.match(/^\s*\\\[(.+?)\\\]([,.;:)]?)\s*(.*)$/);
             if (singleBracketMath) {
                 flushText();
                 blocks.push({ type: 'math', content: singleBracketMath[1].trim() });
-                i += 1;
-                continue;
-            }
-            const openBracketWithContent = line.match(/^\s*\\\[(.*)$/);
-            if (openBracketWithContent) {
-                flushText();
-                inMath = true;
-                if (openBracketWithContent[1].trim()) {
-                    buffer.push(openBracketWithContent[1]);
+                const trailing = `${singleBracketMath[2] ?? ''}${singleBracketMath[3] ? ` ${singleBracketMath[3].trim()}` : ''}`.trim();
+                if (trailing) {
+                    buffer.push(trailing);
                 }
                 i += 1;
                 continue;
             }
+            if (!line.includes('\\]')) {
+                const openBracketWithContent = line.match(/^\s*\\\[(.*)$/);
+                if (openBracketWithContent) {
+                    flushText();
+                    inMath = true;
+                    mathOpenedByBracket = true;
+                    mathBlankSeen = false;
+                    if (openBracketWithContent[1].trim()) {
+                        buffer.push(openBracketWithContent[1]);
+                    }
+                    i += 1;
+                    continue;
+                }
+            }
         }
         if (inMath) {
-            const closeBracketWithContent = line.match(/^(.*)\\\]\s*$/);
+            const closeBracketWithContent = line.match(/^(.*)\\\]\s*(?:\[\/?p\])?\s*(.*)$/);
             if (closeBracketWithContent) {
                 if (closeBracketWithContent[1].trim()) {
                     buffer.push(closeBracketWithContent[1]);
                 }
-                blocks.push({ type: 'math', content: buffer.join('\n').trim() });
+                const mathContent = buffer.join('\n').trim();
+                if (mathContent) {
+                    blocks.push({ type: 'math', content: mathContent });
+                }
                 buffer = [];
                 inMath = false;
+                mathOpenedByBracket = false;
+                mathBlankSeen = false;
+                if (closeBracketWithContent[2]?.trim()) {
+                    buffer.push(closeBracketWithContent[2].trim());
+                }
                 i += 1;
+                continue;
+            }
+            if (/^\[\/?p\]\s*$/i.test(trimmedLine)) {
+                const mathContent = buffer.join('\n').trim();
+                if (mathContent) {
+                    blocks.push({ type: 'math', content: mathContent });
+                }
+                buffer = [];
+                inMath = false;
+                mathOpenedByBracket = false;
+                mathBlankSeen = false;
+                i += 1;
+                continue;
+            }
+            if (trimmedLine === '') {
+                mathBlankSeen = true;
+            } else if (
+                mathOpenedByBracket &&
+                (/^(?:#{1,6}\s|:::\s*quiz\b|```|~~~|[-*•]\s+\S|\d+\.\s+\S|\*\*(?:Step\s+\d+|Final Answer|In summary|Note|Tip|Warning)\b)/i.test(trimmedLine) ||
+                    (mathBlankSeen &&
+                        /^[A-Z][a-z]{2,}\b(?:\s+[a-z]{2,}){1,}/.test(trimmedLine) &&
+                        !/\\(?:frac|text|sqrt|log|ln|sum|prod|int)\b/.test(trimmedLine)))
+            ) {
+                const mathContent = buffer.join('\n').trim();
+                if (mathContent) {
+                    blocks.push({ type: 'math', content: mathContent });
+                }
+                buffer = [];
+                inMath = false;
+                mathOpenedByBracket = false;
+                mathBlankSeen = false;
                 continue;
             }
         }
@@ -687,10 +750,17 @@ function splitStreamingBlocks(
             if (!inMath) {
                 flushText();
                 inMath = true;
+                mathOpenedByBracket = false;
+                mathBlankSeen = false;
             } else {
-                blocks.push({ type: 'math', content: buffer.join('\n').trim() });
+                const mathContent = buffer.join('\n').trim();
+                if (mathContent) {
+                    blocks.push({ type: 'math', content: mathContent });
+                }
                 buffer = [];
                 inMath = false;
+                mathOpenedByBracket = false;
+                mathBlankSeen = false;
             }
             i += 1;
             continue;
@@ -810,10 +880,10 @@ const CodeBlockView = React.memo(function CodeBlockView({
     isDark: boolean;
 }) {
     const [copied, setCopied] = useState(false);
-    const headerBg = isDark ? '#25272C' : '#EBEDF0';
-    const bodyBg = isDark ? '#141518' : '#F8F9FA';
-    const borderColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.1)';
-    const iconColor = isDark ? '#B4B9C2' : '#4B5563';
+    const headerBg = isDark ? '#1C1C1E' : '#F2F2F7';
+    const bodyBg = isDark ? '#141416' : '#FFFFFF';
+    const borderColor = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(60, 60, 67, 0.14)';
+    const iconColor = isDark ? '#AEAEB2' : '#636366';
 
     const handleCopy = () => {
         triggerHaptic('tap');
@@ -931,33 +1001,52 @@ const CodeBlockView = React.memo(function CodeBlockView({
 const SUPERSCRIPT_MAP: Record<string, string> = {
     '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴',
     '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
-    '+': '⁺', '-': '⁻', 'n': 'ⁿ', 'i': 'ⁱ',
+    '+': '⁺', '-': '⁻', '=': '⁼', '(': '⁽', ')': '⁾',
+    'n': 'ⁿ', 'i': 'ⁱ', '°': '°', 'o': '°',
 };
 const SUBSCRIPT_MAP: Record<string, string> = {
     '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄',
     '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+    '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎',
+    'a': 'ₐ', 'e': 'ₑ', 'o': 'ₒ', 'x': 'ₓ', 'n': 'ₙ',
 };
 
+function convertScriptGroup(raw: string, map: Record<string, string>, fallbackPrefix: '^' | '_'): string {
+    const compact = raw.replace(/\s+/g, '');
+    if (!compact) return '';
+    if (fallbackPrefix === '^' && (compact === 'circ' || compact === '°' || compact === 'o')) {
+        return '°';
+    }
+    if (compact.length <= 4 && [...compact].every((ch) => Boolean(map[ch]))) {
+        return [...compact].map((ch) => map[ch]).join('');
+    }
+    return compact.length === 1 ? `${fallbackPrefix}${compact}` : `${fallbackPrefix}${compact}`;
+}
+
 function prettifyLatex(input: string): string {
-    return input
-        .replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1')
-        .replace(/\\left|\\right/g, '')
+    let out = input
+        .replace(/\[\/?p\]/gi, '')
+        .replace(/\\\\\s*/g, '\n')
+        .replace(/\\_/g, '_')
+        .replace(/\\-/g, '-')
+        .replace(/\\left|\\right/g, '');
+    for (let pass = 0; pass < 3; pass += 1) {
+        out = out.replace(/\\(?:text|mathrm|mathbf|mathit|mathsf|operatorname|ce|pu)\{([^{}]*)\}/g, '$1');
+    }
+    out = out
         .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
-        .replace(/\\log\b/g, 'log')
-        .replace(/\\ln\b/g, 'ln')
-        .replace(/\\sin\b/g, 'sin')
-        .replace(/\\cos\b/g, 'cos')
-        .replace(/\\tan\b/g, 'tan')
-        .replace(/\^([0-9+\-ni])/g, (_m, c) => SUPERSCRIPT_MAP[c] || `^${c}`)
-        .replace(/_([0-9])/g, (_m, c) => SUBSCRIPT_MAP[c] || `_${c}`)
+        .replace(/\\circ\b|\\degree\b/g, '°')
         .replace(/\\times/g, '×')
         .replace(/\\cdot/g, '·')
+        .replace(/\\bullet/g, '•')
         .replace(/\\div/g, '÷')
         .replace(/\\pm/g, '±')
-        .replace(/\\leq|\\le/g, '≤')
-        .replace(/\\geq|\\ge/g, '≥')
-        .replace(/\\neq|\\ne/g, '≠')
+        .replace(/\\mp/g, '∓')
+        .replace(/\\leq|\\le\b/g, '≤')
+        .replace(/\\geq|\\ge\b/g, '≥')
+        .replace(/\\neq|\\ne\b/g, '≠')
         .replace(/\\approx/g, '≈')
+        .replace(/\\sim\b/g, '∼')
         .replace(/\\equiv/g, '≡')
         .replace(/\\propto/g, '∝')
         .replace(/\\infty/g, '∞')
@@ -968,37 +1057,61 @@ function prettifyLatex(input: string): string {
         .replace(/\\nabla/g, '∇')
         .replace(/\\forall/g, '∀')
         .replace(/\\exists/g, '∃')
+        .replace(/\\therefore/g, '∴')
+        .replace(/\\because/g, '∵')
         .replace(/\\notin/g, '∉')
         .replace(/\\in\b/g, '∈')
+        .replace(/\\subseteq/g, '⊆')
         .replace(/\\subset/g, '⊂')
         .replace(/\\cup/g, '∪')
         .replace(/\\cap/g, '∩')
         .replace(/\\emptyset/g, '∅')
-        .replace(/\\degree/g, '°')
-        .replace(/\\pi/g, 'π')
-        .replace(/\\alpha/g, 'α')
-        .replace(/\\beta/g, 'β')
-        .replace(/\\gamma/g, 'γ')
-        .replace(/\\theta/g, 'θ')
-        .replace(/\\lambda/g, 'λ')
-        .replace(/\\mu/g, 'μ')
-        .replace(/\\sigma/g, 'σ')
-        .replace(/\\omega/g, 'ω')
-        .replace(/\\phi/g, 'φ')
-        .replace(/\\Delta/g, 'Δ')
+        .replace(/\\dots|\\cdots|\\ldots/g, '…')
+        .replace(/\\rightleftharpoons/g, '⇌')
+        .replace(/\\leftrightarrow/g, '↔')
+        .replace(/\\leftarrow/g, '←')
         .replace(/\\Rightarrow/g, '⇒')
         .replace(/\\Leftrightarrow/g, '⇔')
-        .replace(/\\rightarrow|\\to/g, '→')
+        .replace(/\\rightarrow|\\to\b/g, '→')
         .replace(/\\arrow|\barrow\b/gi, '→')
+        .replace(/\\pi\b/g, 'π')
+        .replace(/\\alpha\b/g, 'α')
+        .replace(/\\beta\b/g, 'β')
+        .replace(/\\gamma\b/g, 'γ')
+        .replace(/\\theta\b/g, 'θ')
+        .replace(/\\lambda\b/g, 'λ')
+        .replace(/\\mu\b/g, 'μ')
+        .replace(/\\sigma\b/g, 'σ')
+        .replace(/\\omega\b/g, 'ω')
+        .replace(/\\phi\b/g, 'φ')
+        .replace(/\\Delta\b/g, 'Δ')
+        .replace(/\\Sigma\b/g, 'Σ')
+        .replace(/\\Omega\b/g, 'Ω')
+        .replace(/\\tau\b|\btau\b/g, 'τ')
+        .replace(/\\log\b/g, 'log')
+        .replace(/\\ln\b/g, 'ln')
+        .replace(/\\exp\b/g, 'exp')
+        .replace(/\\sin\b/g, 'sin')
+        .replace(/\\cos\b/g, 'cos')
+        .replace(/\\tan\b/g, 'tan')
+        .replace(/\^\{([^{}]*)\}/g, (_m, grp) => convertScriptGroup(grp, SUPERSCRIPT_MAP, '^'))
+        .replace(/_\{([^{}]*)\}/g, (_m, grp) => convertScriptGroup(grp, SUBSCRIPT_MAP, '_'))
+        .replace(/\^([0-9+\-ni°])/g, (_m, c) => SUPERSCRIPT_MAP[c] || `^${c}`)
+        .replace(/_([0-9+\-aeoxn])/g, (_m, c) => SUBSCRIPT_MAP[c] || `_${c}`)
         .replace(/\\?\bfrac\{1\}\{2\}/g, '½')
         .replace(/\\?\bfrac\{1\}\{3\}/g, '⅓')
         .replace(/\\?\bfrac\{1\}\{4\}/g, '¼')
         .replace(/\\?\bfrac\{3\}\{4\}/g, '¾')
         .replace(/\\?\bfrac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
-        .replace(/\\tau|\btau\b/g, 'τ')
-        .replace(/\\,/g, ' ')
-        .replace(/\\/g, '')
-        .replace(/\s+/g, ' ')
+        .replace(/(^|[^_^\\])\{([A-Za-z0-9]{1,8})\}/g, '$1$2')
+        .replace(/\\(?:quad|qquad|,|;|:|!)/g, ' ')
+        .replace(/\\/g, '');
+
+    return out
+        .split('\n')
+        .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+        .filter((line, idx, arr) => line.length > 0 || (idx > 0 && idx < arr.length - 1))
+        .join('\n')
         .trim();
 }
 
@@ -1017,10 +1130,11 @@ function parseBalancedGroup(str: string, startIdx: number): { value: string; nex
     return null;
 }
 
-function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
-    const cleaned = raw
-        .replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1')
-        .trim();
+function renderMathLine(rawLine: string, textColor: string, isDark: boolean, keyPrefix: string) {
+    let cleaned = rawLine.replace(/\[\/?p\]/gi, '').trim();
+    for (let pass = 0; pass < 3; pass += 1) {
+        cleaned = cleaned.replace(/\\(?:text|mathrm|mathbf|mathit|mathsf|operatorname)\{([^{}]*)\}/g, '$1');
+    }
     const fracIdx = cleaned.indexOf('\\frac{');
     if (fracIdx !== -1) {
         const numGroup = parseBalancedGroup(cleaned, fracIdx + 5);
@@ -1031,7 +1145,7 @@ function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
             const den = prettifyLatex(denGroup.value);
             const suffix = prettifyLatex(cleaned.slice(denGroup.nextIdx));
             return (
-                <View style={styles.mathFracRow}>
+                <View key={keyPrefix} style={styles.mathFracRow}>
                     {prefix ? (
                         <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
                             {`${prefix} `}
@@ -1046,8 +1160,8 @@ function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
                                 styles.mathFracBar,
                                 {
                                     backgroundColor: isDark
-                                        ? 'rgba(255, 255, 255, 0.55)'
-                                        : 'rgba(15, 23, 42, 0.55)',
+                                        ? 'rgba(255, 255, 255, 0.5)'
+                                        : 'rgba(60, 60, 67, 0.45)',
                                 },
                             ]}
                         />
@@ -1065,9 +1179,25 @@ function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
         }
     }
     return (
-        <Text selectable style={[styles.mathBlockText, { color: textColor }]}>
+        <Text key={keyPrefix} selectable style={[styles.mathBlockText, { color: textColor }]}>
             {prettifyLatex(cleaned)}
         </Text>
+    );
+}
+
+function renderMathExpression(raw: string, textColor: string, isDark: boolean) {
+    const lines = raw
+        .replace(/\[\/?p\]/gi, '')
+        .split(/\\\\\s*|\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+    if (lines.length <= 1) {
+        return renderMathLine(lines[0] ?? raw, textColor, isDark, 'ml-0');
+    }
+    return (
+        <View style={styles.mathMultiLineWrap}>
+            {lines.map((line, lIdx) => renderMathLine(line, textColor, isDark, `ml-${lIdx}`))}
+        </View>
     );
 }
 
@@ -1636,10 +1766,10 @@ function renderFormattedText(
                     style={[
                         styles.mathBlock,
                         {
-                            backgroundColor: isDark ? '#1A1B1E' : '#F3F4F6',
+                            backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
                             borderColor: isDark
-                                ? 'rgba(255, 255, 255, 0.08)'
-                                : 'rgba(15, 23, 42, 0.08)',
+                                ? 'rgba(255, 255, 255, 0.1)'
+                                : 'rgba(60, 60, 67, 0.12)',
                         },
                     ]}
                 >
@@ -1663,11 +1793,17 @@ function renderFormattedText(
             });
             const borderColor = isDark
                 ? 'rgba(255, 255, 255, 0.12)'
-                : 'rgba(15, 23, 42, 0.12)';
+                : 'rgba(60, 60, 67, 0.14)';
             return (
                 <View
                     key={`tbl-${idx}`}
-                    style={[styles.mdTableWrap, { borderColor }]}
+                    style={[
+                        styles.mdTableWrap,
+                        {
+                            borderColor,
+                            backgroundColor: isDark ? '#161618' : '#FFFFFF',
+                        },
+                    ]}
                 >
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                         <View>
@@ -1675,10 +1811,11 @@ function renderFormattedText(
                                 style={[
                                     styles.mdTableRow,
                                     {
+                                        borderBottomWidth: StyleSheet.hairlineWidth,
                                         borderBottomColor: borderColor,
                                         backgroundColor: isDark
-                                            ? 'rgba(255, 255, 255, 0.08)'
-                                            : 'rgba(15, 23, 42, 0.06)',
+                                            ? '#1C1C1E'
+                                            : '#F2F2F7',
                                     },
                                 ]}
                             >
@@ -1877,12 +2014,12 @@ function renderFormattedText(
                         const label = boldCalloutMatch[1].toUpperCase();
                         const accent =
                             label === 'WARNING'
-                                ? '#F59E0B'
+                                ? isDark ? '#FF9F0A' : '#FF9500'
                                 : label === 'TIP' || label === 'KEY TAKEAWAY'
-                                    ? '#10B981'
+                                    ? isDark ? '#30D158' : '#34C759'
                                     : label === 'IMPORTANT' || label === 'REMEMBER'
-                                        ? '#8B5CF6'
-                                        : '#0088FF';
+                                        ? isDark ? '#BF5AF2' : '#AF52DE'
+                                        : isDark ? '#0A84FF' : '#007AFF';
                         return (
                             <View
                                 key={`bco-${idx}-${lIdx}`}
@@ -1890,9 +2027,7 @@ function renderFormattedText(
                                     styles.mdCallout,
                                     {
                                         borderLeftColor: accent,
-                                        backgroundColor: isDark
-                                            ? 'rgba(255, 255, 255, 0.04)'
-                                            : 'rgba(15, 23, 42, 0.04)',
+                                        backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
                                     },
                                 ]}
                             >
@@ -1967,12 +2102,12 @@ function renderFormattedText(
                         const kind = calloutMatch[1].toUpperCase();
                         const accent =
                             kind === 'WARNING' || kind === 'CAUTION'
-                                ? '#F59E0B'
+                                ? isDark ? '#FF9F0A' : '#FF9500'
                                 : kind === 'TIP'
-                                    ? '#10B981'
+                                    ? isDark ? '#30D158' : '#34C759'
                                     : kind === 'IMPORTANT'
-                                        ? '#8B5CF6'
-                                        : '#0088FF';
+                                        ? isDark ? '#BF5AF2' : '#AF52DE'
+                                        : isDark ? '#0A84FF' : '#007AFF';
                         return (
                             <View
                                 key={`co-${idx}-${lIdx}`}
@@ -1980,9 +2115,7 @@ function renderFormattedText(
                                     styles.mdCallout,
                                     {
                                         borderLeftColor: accent,
-                                        backgroundColor: isDark
-                                            ? 'rgba(255, 255, 255, 0.04)'
-                                            : 'rgba(15, 23, 42, 0.04)',
+                                        backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
                                     },
                                 ]}
                             >
@@ -2006,8 +2139,8 @@ function renderFormattedText(
                                     styles.mdQuote,
                                     {
                                         borderLeftColor: isDark
-                                            ? 'rgba(255, 255, 255, 0.24)'
-                                            : 'rgba(15, 23, 42, 0.24)',
+                                            ? 'rgba(142, 142, 147, 0.5)'
+                                            : 'rgba(60, 60, 67, 0.28)',
                                     },
                                 ]}
                             >
@@ -2045,7 +2178,8 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
     const [contentHeight, setContentHeight] = useState(0);
     const progress = useRef(new Animated.Value(0)).current;
     const cleanSummary = summary.replace(/^>\s*\[!NOTE\]\s*Context (?:auto-)?compacted\s*\n?/i, '').trim();
-    const surfaceBg = isDark ? 'rgba(255, 255, 255, 0.045)' : 'rgba(15, 23, 42, 0.035)';
+    const surfaceBg = isDark ? '#1C1C1E' : '#F2F2F7';
+    const borderCol = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(60, 60, 67, 0.12)';
 
     useEffect(() => {
         Animated.timing(progress, {
@@ -2080,7 +2214,7 @@ const ContextCompactedBanner = React.memo(function ContextCompactedBanner({
                     triggerHaptic('tap');
                     setExpanded((prev) => !prev);
                 }}
-                style={[styles.compactCard, { backgroundColor: surfaceBg }]}
+                style={[styles.compactCard, { backgroundColor: surfaceBg, borderColor: borderCol }]}
             >
                 <View style={styles.compactCardHeader}>
                     <View style={styles.compactLabelRow}>
@@ -3132,12 +3266,10 @@ const AssistantMessageView = React.memo(function AssistantMessageView({
                         styles.thoughtAccordionContainer,
                         !showThinking && styles.thoughtAccordionCollapsed,
                         {
-                            backgroundColor: isDark
-                                ? 'rgba(255, 255, 255, 0.035)'
-                                : 'rgba(15, 23, 42, 0.03)',
+                            backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
                             borderColor: isDark
-                                ? 'rgba(255, 255, 255, 0.08)'
-                                : 'rgba(15, 23, 42, 0.09)',
+                                ? 'rgba(255, 255, 255, 0.1)'
+                                : 'rgba(60, 60, 67, 0.12)',
                         },
                     ]}
                 >
@@ -9280,8 +9412,8 @@ const styles = StyleSheet.create({
     },
     thoughtAccordionContainer: {
         width: '100%',
-        borderWidth: 1,
-        borderRadius: 12,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: 14,
         marginBottom: 4,
         overflow: 'hidden',
     },
@@ -9308,8 +9440,8 @@ const styles = StyleSheet.create({
         letterSpacing: 0.15,
     },
     thoughtAccordionBody: {
-        borderTopWidth: 1,
-        paddingHorizontal: 12,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        paddingHorizontal: 13,
         paddingVertical: 10,
     },
     thoughtAccordionScroll: {
@@ -9358,10 +9490,10 @@ const styles = StyleSheet.create({
         flexShrink: 1,
     },
     codeBlockWrap: {
-        borderRadius: 12,
-        borderWidth: 1,
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
         overflow: 'hidden',
-        marginVertical: 3,
+        marginVertical: 4,
     },
     codeBlockHeader: {
         flexDirection: 'row',
@@ -9471,8 +9603,9 @@ const styles = StyleSheet.create({
         flexShrink: 1,
     },
     mdQuote: {
-        borderLeftWidth: 2.5,
-        paddingLeft: 10,
+        borderLeftWidth: 3,
+        paddingLeft: 12,
+        paddingVertical: 1,
         marginVertical: 2,
     },
     mdRule: {
@@ -9495,8 +9628,8 @@ const styles = StyleSheet.create({
         lineHeight: 13,
     },
     mdTableWrap: {
-        borderRadius: 12,
-        borderWidth: 1,
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
         overflow: 'hidden',
         marginVertical: 6,
     },
@@ -9519,21 +9652,26 @@ const styles = StyleSheet.create({
         lineHeight: 20,
     },
     mathBlock: {
-        borderRadius: 12,
-        borderWidth: 1,
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
         marginVertical: 6,
     },
     mathBlockScrollContent: {
         paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingVertical: 13,
         alignItems: 'center',
         justifyContent: 'center',
         minWidth: '100%',
     },
+    mathMultiLineWrap: {
+        alignItems: 'center',
+        gap: 6,
+    },
     mathBlockText: {
-        fontSize: 16,
+        fontSize: 15.5,
         fontWeight: '500',
-        lineHeight: 24,
+        lineHeight: 23,
+        textAlign: 'center',
     },
     mathFracRow: {
         flexDirection: 'row',
@@ -9556,12 +9694,12 @@ const styles = StyleSheet.create({
         borderRadius: 1,
     },
     mdCallout: {
-        borderLeftWidth: 3,
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
+        borderLeftWidth: 3.5,
+        borderRadius: 14,
+        paddingHorizontal: 13,
+        paddingVertical: 9,
         marginVertical: 4,
-        gap: 3,
+        gap: 4,
     },
     mdCalloutLabel: {
         fontSize: 11.5,
@@ -9992,9 +10130,10 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     compactCard: {
-        borderRadius: 12,
-        paddingHorizontal: 13,
-        paddingVertical: 10,
+        borderRadius: 14,
+        borderWidth: StyleSheet.hairlineWidth,
+        paddingHorizontal: 14,
+        paddingVertical: 11,
         overflow: 'hidden',
     },
     compactSummaryInner: {

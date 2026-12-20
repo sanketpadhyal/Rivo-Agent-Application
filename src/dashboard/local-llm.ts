@@ -206,7 +206,7 @@ function buildSystemPrompt(
     parts.push('Reply warmly in one short friendly sentence with an emoji.');
   } else if (math) {
     parts.push(
-      'Solve math and word problems step by step cleanly. Always double-check arithmetic by plugging your numbers back into every condition in the question before giving your final answer, write dollar amounts simply like $1.05 (never \\$), and state the summary once without repeating yourself.',
+      'Solve math, chemistry, and word problems step by step once cleanly without restarting or repeating steps. Always double-check arithmetic by plugging your numbers back into every condition before writing **Final Answer** once at the end, write dollar amounts simply like $1.05 (never \\$), close every math delimiter cleanly, and stop immediately after finishing.',
     );
   } else if (mode === 'Instant') {
     parts.push(
@@ -215,6 +215,12 @@ function buildSystemPrompt(
   } else {
     parts.push(
       'Write in a clean, natural Meta AI style with well-spaced paragraphs. Highlight key terms, names, and takeaways in **bold**, and use short headings, bullet lists, tables, or fenced code blocks cleanly when organizing multi-part answers.',
+    );
+  }
+
+  if (mode === 'Thinking' && !quiz && !greeting) {
+    parts.push(
+      'Keep internal thinking brief and focused so the full answer completes cleanly in one pass without truncation.',
     );
   }
 
@@ -336,6 +342,45 @@ function findRepetitionLoopStart(text: string): number {
     }
   }
 
+  const pipeEchoMatch = text.match(/\n?#{1,6}\s+[^|\n]{6,}\|\s*#{1,6}/);
+  if (pipeEchoMatch && pipeEchoMatch.index !== undefined) {
+    return pipeEchoMatch.index;
+  }
+
+  const conclusionMatch = text.match(
+    /(?:^|\n)(?:#{1,4}\s*)?(?:\*\*)?(?:Final Answer|In summary|To summarize)\b[:\s*]*[^\n]{8,}[.!?:)"'\]*]/im,
+  );
+  if (conclusionMatch && conclusionMatch.index !== undefined) {
+    const afterConclusionStart = conclusionMatch.index + conclusionMatch[0].length;
+    const remainder = text.slice(afterConclusionStart);
+    const restartAfterConclusion = remainder.match(
+      /\n+(?:To (?:calculate|find|solve|determine)\b|Let'?s (?:denote|solve|calculate)\b|#{1,4}\s*Step\s*\d+\b|\*\*Step\s*\d+\b|\*\*Final Answer\b|###\s*Final Answer\b)/i,
+    );
+    if (restartAfterConclusion && restartAfterConclusion.index !== undefined) {
+      return afterConclusionStart + restartAfterConclusion.index;
+    }
+  }
+
+  const seenStepHeadings = new Map<string, number>();
+  const fullLines = text.split('\n');
+  let fullCursor = 0;
+  for (const rawLine of fullLines) {
+    const stepMatch = rawLine.trim().match(/^(?:#{1,4}\s*|\*\*)(Step\s+\d+)\b[:\s*]*([^\n|]{0,40})/i);
+    if (stepMatch) {
+      const stepNumKey = stepMatch[1].toLowerCase().replace(/\s+/g, ' ');
+      const stepPrefix = stepMatch[2].replace(/\*\*/g, '').trim().toLowerCase().slice(0, 18);
+      if (seenStepHeadings.has(stepNumKey)) {
+        const prevPrefix = seenStepHeadings.get(stepNumKey) ?? 0;
+        if (fullCursor - prevPrefix > 40 && stepPrefix.length >= 0) {
+          return fullCursor;
+        }
+      } else {
+        seenStepHeadings.set(stepNumKey, fullCursor);
+      }
+    }
+    fullCursor += rawLine.length + 1;
+  }
+
   if (text.length < 320) return -1;
 
   const lines = sample.split('\n');
@@ -375,11 +420,66 @@ function findRepetitionLoopStart(text: string): number {
 }
 
 function sanitizeRepeatedOutput(text: string): string {
-  let clean = text;
+  let clean = text.replace(/^(#{1,6}\s+[^\n|]{4,}?)\s*\|\s*#{1,6}\s*$/gm, '$1');
   for (let i = 0; i < 4; i += 1) {
     const loopAt = findRepetitionLoopStart(clean);
     if (loopAt === -1) break;
     clean = clean.slice(0, loopAt).trimEnd();
+  }
+  return clean;
+}
+
+function hasCompletedConclusion(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length < 40 || hasStructuralTruncation(trimmed)) return false;
+  const tail = trimmed.slice(-900);
+  const markerMatch = tail.match(
+    /(?:^|\n)(?:#{1,4}\s*)?(?:\*\*)?(?:Final Answer|In summary|To summarize|Conclusion)\b[:\s*]*([^\n]{6,})/im,
+  );
+  if (markerMatch && markerMatch.index !== undefined) {
+    const fromMarker = tail.slice(markerMatch.index).trim();
+    const lastChar = fromMarker.replace(/[*`]+$/g, '').trim().slice(-1);
+    if (fromMarker.length >= 24 && /[.!?)"'\]%0-9°]/.test(lastChar)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function trimDanglingFragment(text: string): string {
+  let clean = text.trimEnd();
+  if (clean.length < 90) return clean;
+  clean = clean.replace(/\n+#{1,6}\s+[^\n]{0,80}\s*$/, '').trimEnd();
+  const fenceCount = (clean.match(/```/g) || []).length;
+  if (fenceCount % 2 === 1) return clean;
+  const lines = clean.split('\n');
+  const lastLine = (lines[lines.length - 1] ?? '').trim();
+  if (!lastLine || /^[-*•\d.]\s/.test(lastLine) || /^```/.test(lastLine) || /^:::$/.test(lastLine)) {
+    return clean;
+  }
+  if (/[.!?:)"'`\]%0-9°*]$/.test(lastLine)) {
+    return clean;
+  }
+  const truncatedEnding =
+    /\b(?:will|would|should|could|can|may|might|must|is|are|was|were|have|has|had|do|does|did|to|for|of|in|on|at|by|from|with|as|into|through|over|between|the|a|an|this|that|these|those|our|your|its|their|and|or|but|so|if|when|while|because|since|then|than|very|quite|final answe|answe|calculat|determin|concentrat|equilibr|dissociat)\s*$/i.test(
+      lastLine,
+    ) || /(?:\(|\[|\\\[|\\\()[^)\]]*$/.test(lastLine);
+  if (!truncatedEnding) {
+    return clean;
+  }
+  let bestSentenceEnd = -1;
+  const sentenceEndRe = /[.!?](?:\*\*|["')\]])?(?=\s|$)/g;
+  let match: RegExpExecArray | null = sentenceEndRe.exec(clean);
+  while (match !== null) {
+    bestSentenceEnd = match.index + match[0].length;
+    match = sentenceEndRe.exec(clean);
+  }
+  if (bestSentenceEnd >= 40 && clean.length - bestSentenceEnd < 240) {
+    return clean.slice(0, bestSentenceEnd).trimEnd();
+  }
+  const withoutLastLine = lines.slice(0, -1).join('\n').trimEnd();
+  if (withoutLastLine.length >= 40 && /[.!?)"'\]]$/.test(withoutLastLine)) {
+    return withoutLastLine;
   }
   return clean;
 }
@@ -455,6 +555,24 @@ function mergeContinuationText(base: string, chunk: string): string {
   let trimmedChunk = filteredLines.join('\n').replace(/^\s+/, '');
   if (!trimmedChunk) return base;
 
+  const firstChunkLine = trimmedChunk.split('\n').find((l) => l.trim().length > 0)?.trim() ?? '';
+  if (/^#{1,6}\s+[^|\n]*\|\s*#{1,6}/.test(firstChunkLine)) {
+    return base;
+  }
+  if (hasCompletedConclusion(base)) {
+    return base;
+  }
+  if (
+    base.length > 180 &&
+    /^(?:to (?:calculate|find|solve|determine)\b|let'?s (?:denote|solve|calculate)\b)/i.test(firstChunkLine)
+  ) {
+    return base;
+  }
+  const chunkStepMatch = firstChunkLine.match(/^(?:#{1,4}\s*|\*\*)Step\s+(\d+)\b/i);
+  if (chunkStepMatch && new RegExp(`\\bStep\\s+${chunkStepMatch[1]}\\b`, 'i').test(base)) {
+    return base;
+  }
+
   if (trimmedChunk.length >= 40) {
     const probe = trimmedChunk.slice(0, 60);
     const dupPos = recentBase.indexOf(probe);
@@ -515,27 +633,17 @@ function buildCompactContinuationMessages(
       },
     ];
   }
-  const tailChars = compact ? 280 : 480;
+  const tailChars = compact ? 240 : 420;
   const partialTail = accumulatedContent.slice(-tailChars);
-  const promptSnippet = cleanUserQuestion.slice(0, compact ? 260 : 480);
-  const headings = accumulatedContent
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => /^(?:#{1,4}\s|\d+\.\s)/.test(l))
-    .slice(-6)
-    .map((l) => l.slice(0, 70));
-  const uniqueHeadings = Array.from(new Set(headings)).join(' | ');
-  const coveredNote = uniqueHeadings
-    ? `Already covered (DO NOT repeat these): ${uniqueHeadings}.\n`
-    : '';
+  const promptSnippet = cleanUserQuestion.slice(0, compact ? 220 : 380);
   return [
     {
       role: 'system',
-      content: `${systemPrompt} Continue seamlessly from the exact end of your previous text with only new points. Never repeat earlier bullets or write headings like "Remaining Part".`,
+      content: `${systemPrompt} Continue ONLY the unfinished final sentence or remaining step from where the text stopped. Never repeat earlier steps, never restart from the beginning, and stop immediately once the final answer is complete.`,
     },
     {
       role: 'user',
-      content: `Request: ${promptSnippet}\n${coveredNote}Text written so far ends with:\n${partialTail}\nContinue smoothly from the end to finish the answer.`,
+      content: `Question: ${promptSnippet}\n\nText ended at:\n${partialTail}\n\nContinue seamlessly from the exact end above and stop once finished.`,
     },
   ];
 }
@@ -661,7 +769,7 @@ export async function generateLocalReply(params: {
   let accumulatedThinking = '';
   let lastEmitAt = 0;
   let lastPhase: GenerationPhase = 'processing';
-  const maxContinuations = 12;
+  const maxContinuations = 3;
   let emitTimer: ReturnType<typeof setTimeout> | null = null;
   let queuedUpdate: StreamUpdate | null = null;
 
@@ -927,14 +1035,18 @@ export async function generateLocalReply(params: {
         result.stopped_limit > 0;
       const cleanStop = Boolean(result.stopped_eos) || Boolean(result.stopped_word);
       const structuralCut = hasStructuralTruncation(accumulatedContent);
+      const concluded = hasCompletedConclusion(accumulatedContent);
       const abruptStop =
         structuralCut ||
-        (!cleanStop && !hitLimit && looksCutOff(accumulatedContent));
+        (!cleanStop && !hitLimit && !concluded && looksCutOff(accumulatedContent));
 
       if (stopRequested || outcome.loopDetected) {
         break;
       }
       if (result.interrupted) {
+        break;
+      }
+      if (concluded && !structuralCut) {
         break;
       }
       if (!hitLimit && !abruptStop) {
@@ -1045,6 +1157,14 @@ export async function generateLocalReply(params: {
     } catch {
     } finally {
       activeCtx = null;
+    }
+  }
+
+  if (!stopRequested) {
+    const cleanedFinal = trimDanglingFragment(finalContent);
+    if (cleanedFinal !== finalContent) {
+      finalContent = cleanedFinal;
+      emitStream('generating', '', finalContent, accumulatedThinking, true);
     }
   }
 
