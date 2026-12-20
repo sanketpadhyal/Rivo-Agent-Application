@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { PAGE_SLIDE_DURATION, PAGE_SLIDE_EASING, useReduceMotion } from '../navigation/page-transition';
+import { sendFreshNotificationNow, syncRivoNotifications } from '../notifications/rivo-notifications';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
 
 const DEFAULT_PROFILE_AVATAR = require('../assets/default_profile_avatar.png');
@@ -83,6 +84,7 @@ interface SettingsPageProps {
     photoUrl: string | null;
     email?: string | null;
     profile?: LocalUserProfile | null;
+    recentTopics?: string[];
     settings: AppSettings;
     onChangeSettings: (next: AppSettings) => void;
     onClearChats: () => void;
@@ -100,6 +102,7 @@ export default function SettingsPage({
     photoUrl,
     email,
     profile,
+    recentTopics,
     settings,
     onChangeSettings,
     onClearChats,
@@ -121,6 +124,7 @@ export default function SettingsPage({
     const [modalReady, setModalReady] = useState(false);
     const [route, setRoute] = useState<SettingsRoute>('main');
     const [clearedHint, setClearedHint] = useState('');
+    const [notifSentHint, setNotifSentHint] = useState('');
 
     const slideAnim = useRef(new Animated.Value(0)).current;
     const subAnim = useRef(new Animated.Value(1)).current;
@@ -676,19 +680,63 @@ export default function SettingsPage({
                             <View style={styles.row}>
                                 <View style={styles.flexCol}>
                                     <Text style={[styles.rowLabel, { color: textPrimary }]}>
-                                        Download & save alerts
+                                        Periodic Rivo AI updates
                                     </Text>
                                     <Text style={[styles.rowSub, { color: muted }]}>
-                                        Notify when models finish or images are saved to Gallery.
+                                        Receive fresh AI prompts, quizzes, and alerts over time.
                                     </Text>
                                 </View>
                                 <Switch
                                     value={settings.notificationsEnabled}
-                                    onValueChange={(v) => updateSetting('notificationsEnabled', v)}
+                                    onValueChange={(v) => {
+                                        updateSetting('notificationsEnabled', v);
+                                        syncRivoNotifications({
+                                            enabled: v,
+                                            profile,
+                                            recentTopics,
+                                        }).catch(() => { });
+                                    }}
                                     trackColor={{ false: '#64748B55', true: activeAccent.color }}
                                     thumbColor="#FFFFFF"
                                 />
                             </View>
+                            <View style={[styles.divider, { backgroundColor: divider }]} />
+                            <Pressable
+                                onPress={() => {
+                                    setNotifSentHint('Sending...');
+                                    sendFreshNotificationNow({
+                                        profile,
+                                        recentTopics,
+                                    })
+                                        .then((item) => {
+                                            setNotifSentHint(item ? 'Sent' : 'Unavailable');
+                                            setTimeout(() => setNotifSentHint(''), 2500);
+                                        })
+                                        .catch(() => {
+                                            setNotifSentHint('');
+                                        });
+                                }}
+                                android_ripple={{
+                                    color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+                                }}
+                                style={styles.row}
+                            >
+                                <View style={styles.flexCol}>
+                                    <Text style={[styles.rowLabel, { color: textPrimary }]}>
+                                        Send fresh notification now
+                                    </Text>
+                                    <Text style={[styles.rowSub, { color: muted }]}>
+                                        Generates a new non-repeating notification from your interests.
+                                    </Text>
+                                </View>
+                                {notifSentHint ? (
+                                    <Text style={[styles.rightValue, { color: activeAccent.color }]}>
+                                        {notifSentHint}
+                                    </Text>
+                                ) : (
+                                    renderChevron()
+                                )}
+                            </Pressable>
                         </View>
                     ) : null}
 

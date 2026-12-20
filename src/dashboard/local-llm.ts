@@ -1830,3 +1830,73 @@ export async function refineImagePromptWithChatModel(params: {
   await releaseLocalModel();
   return { refinedPrompt: refined, analyzed };
 }
+
+export async function generateNotificationIdeas(params: {
+  userName?: string;
+  interests?: string[];
+  recentTopics?: string[];
+  timeOfDay: string;
+  avoidList?: string[];
+  count?: number;
+}): Promise<Array<{ body: string; prompt: string }>> {
+  if (activeCtx || !cachedCtx) return [];
+
+  const interestsText =
+    params.interests && params.interests.length > 0
+      ? params.interests.slice(0, 5).join(', ')
+      : 'Coding, AI & Tech, Science, Design';
+  const recentText =
+    params.recentTopics && params.recentTopics.length > 0
+      ? params.recentTopics.slice(0, 4).join(', ')
+      : 'none yet';
+  const avoidText =
+    params.avoidList && params.avoidList.length > 0
+      ? params.avoidList.slice(0, 6).join(' | ')
+      : 'none';
+  const desiredCount = Math.min(Math.max(params.count ?? 4, 1), 6);
+
+  try {
+    const res = await cachedCtx.completion({
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You write crisp, engaging mobile push notifications for Rivo AI (an offline AI assistant with chat, HD image generation, quizzes, and voice). Each notification must be unique, friendly, natural, under 95 characters, and suggest a specific prompt. Output only lines in the format: NOTIFICATION || PROMPT',
+        },
+        {
+          role: 'user',
+          content:
+            `User: ${params.userName || 'Friend'}\n` +
+            `Time of day: ${params.timeOfDay}\n` +
+            `Interests: ${interestsText}\n` +
+            `Recent chats: ${recentText}\n` +
+            `Do NOT repeat or closely copy: ${avoidText}\n` +
+            `Write ${desiredCount} completely fresh, varied lines in format: NOTIFICATION || PROMPT`,
+        },
+      ],
+      n_predict: 220,
+      temperature: 0.92,
+      top_p: 0.92,
+      penalty_repeat: 1.18,
+    });
+
+    const raw = splitReasoningTags(res.content || res.text || '').content;
+    const lines = raw
+      .split('\n')
+      .map((l) => l.replace(/^\s*[-*\d.)]+\s*/, '').trim())
+      .filter((l) => l.includes('||'));
+
+    const parsed: Array<{ body: string; prompt: string }> = [];
+    for (const line of lines) {
+      const [bodyPart, promptPart] = line.split('||');
+      const body = (bodyPart || '').replace(/^["']|["']$/g, '').trim();
+      const prompt = (promptPart || '').replace(/^["']|["']$/g, '').trim();
+      if (body.length >= 12 && body.length <= 130 && prompt.length >= 8) {
+        parsed.push({ body, prompt });
+      }
+    }
+    return parsed;
+  } catch {
+    return [];
+  }
+}

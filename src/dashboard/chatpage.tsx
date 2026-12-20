@@ -33,6 +33,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } 
 import type { User } from '@react-native-firebase/auth';
 import BottomSheet from '../components/bottom-sheet';
 import { useReduceMotion } from '../navigation/page-transition';
+import { syncRivoNotifications } from '../notifications/rivo-notifications';
 import ChatModelDownload, { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
 import ImageGenDownloadingView from '../setup-pages/imagegeneratorpage/image-gen-downloading-view';
 import VisionModelDownloadingView from '../setup-pages/imagerecognisationpage/vision-model-downloading-view';
@@ -4163,6 +4164,17 @@ export default function ChatPage({
             })
             .catch(() => { });
     }, []);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            syncRivoNotifications({
+                enabled: appSettings.notificationsEnabled,
+                profile,
+                recentTopics: savedChats.slice(0, 6).map((c) => c.title),
+            }).catch(() => { });
+        }, 2000);
+        return () => clearTimeout(timer);
+    }, [appSettings.notificationsEnabled, profile, savedChats.length]);
 
     const openChatMenu = useCallback(
         (id: string, anchor?: { top: number; left: number }) => {
@@ -8521,6 +8533,7 @@ export default function ChatPage({
                 photoUrl={photoUrl}
                 email={user?.email ?? null}
                 profile={profile}
+                recentTopics={savedChats.slice(0, 6).map((c) => c.title)}
                 settings={appSettings}
                 onChangeSettings={setAppSettings}
                 onClearChats={() => {
