@@ -5333,7 +5333,7 @@ export default function ChatPage({
                                     {
                                         translateY: keyboardShiftAnim.interpolate({
                                             inputRange: [0, 400],
-                                            outputRange: [0, -180],
+                                            outputRange: [0, -44],
                                             extrapolate: 'clamp',
                                         }),
                                     },
