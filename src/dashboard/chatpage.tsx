@@ -4916,19 +4916,11 @@ export default function ChatPage({
                                 style={styles.chatContextRow}
                             >
                                 <Text style={[styles.chatContextLabel, { color: textPrimary }]}>
-                                    Share a link
+                                    Share chat
                                 </Text>
                                 <Svg width={17} height={17} viewBox="0 0 24 24" accessible={false}>
                                     <Path
-                                        d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
-                                        fill="none"
-                                        stroke={textPrimary}
-                                        strokeWidth={1.75}
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                    <Path
-                                        d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+                                        d="M12 3v12M8 7l4-4 4 4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"
                                         fill="none"
                                         stroke={textPrimary}
                                         strokeWidth={1.75}
