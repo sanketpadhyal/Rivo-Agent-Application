@@ -3986,8 +3986,9 @@ export default function ChatPage({
     const voiceCancelledRef = useRef(false);
     const voiceTranscriptRef = useRef('');
     const voiceAnim = useRef(new Animated.Value(0)).current;
-    const eqLevelsRef = useRef<number[]>(Array.from({ length: 22 }, () => 0.16));
-    const eqBars = useRef(Array.from({ length: 22 }, () => new Animated.Value(0.16))).current;
+    const lastRmsAtRef = useRef(0);
+    const eqLevelsRef = useRef<number[]>(Array.from({ length: 22 }, () => 0.22));
+    const eqBars = useRef(Array.from({ length: 22 }, () => new Animated.Value(0.22))).current;
 
     const rivoVoiceInput = useMemo(
         () =>
@@ -4093,10 +4094,29 @@ export default function ChatPage({
         const timer = setInterval(() => {
             setVoiceSeconds((s) => s + 1);
         }, 1000);
+        let phase = 0;
+        const waveTimer = setInterval(() => {
+            if (!voiceListeningRef.current) return;
+            if (Date.now() - lastRmsAtRef.current < 220) return;
+            phase += 0.45;
+            const next = eqLevelsRef.current.map((_, idx) => {
+                const wave = 0.28 + 0.22 * Math.sin(phase + idx * 0.55) + 0.1 * Math.cos(phase * 1.7 - idx * 0.35);
+                return Math.min(0.75, Math.max(0.16, wave));
+            });
+            eqLevelsRef.current = next;
+            next.forEach((val, idx) => {
+                Animated.timing(eqBars[idx], {
+                    toValue: val,
+                    duration: 110,
+                    useNativeDriver: true,
+                }).start();
+            });
+        }, 120);
         const rmsSub = DeviceEventEmitter.addListener('rivoVoiceRms', (payload?: { rms?: number }) => {
             if (!voiceListeningRef.current) return;
-            const raw = typeof payload?.rms === 'number' ? payload.rms : 0.18;
-            const clamped = Math.min(1, Math.max(0.14, raw));
+            lastRmsAtRef.current = Date.now();
+            const raw = typeof payload?.rms === 'number' ? payload.rms : 0.22;
+            const clamped = Math.min(1, Math.max(0.18, raw));
             const next = [...eqLevelsRef.current.slice(1), clamped];
             eqLevelsRef.current = next;
             next.forEach((val, idx) => {
@@ -4126,6 +4146,7 @@ export default function ChatPage({
         });
         return () => {
             clearInterval(timer);
+            clearInterval(waveTimer);
             rmsSub.remove();
             resSub.remove();
             errSub.remove();
@@ -7369,6 +7390,7 @@ export default function ChatPage({
                     <View
                         style={[
                             styles.composerCard,
+                            voiceListening ? styles.composerCardListening : null,
                             { backgroundColor: composerBg, overflow: 'hidden' },
                             !isDark && styles.composerShadow,
                         ]}
@@ -7856,18 +7878,27 @@ export default function ChatPage({
                             </Text>
 
                             <View style={styles.voiceEqRow}>
-                                {eqBars.map((bar, idx) => (
-                                    <Animated.View
-                                        key={idx}
-                                        style={[
-                                            styles.voiceEqBar,
-                                            {
-                                                backgroundColor: textPrimary,
-                                                transform: [{ scaleY: bar }],
-                                            },
-                                        ]}
-                                    />
-                                ))}
+                                {eqBars.map((bar, idx) => {
+                                    const edgeOpacity =
+                                        idx < 2 || idx >= eqBars.length - 2
+                                            ? 0.45
+                                            : idx < 4 || idx >= eqBars.length - 4
+                                                ? 0.72
+                                                : 1;
+                                    return (
+                                        <Animated.View
+                                            key={idx}
+                                            style={[
+                                                styles.voiceEqBar,
+                                                {
+                                                    backgroundColor: textPrimary,
+                                                    opacity: edgeOpacity,
+                                                    transform: [{ scaleY: bar }],
+                                                },
+                                            ]}
+                                        />
+                                    );
+                                })}
                             </View>
 
                             <TactilePillButton
@@ -11157,6 +11188,14 @@ const styles = StyleSheet.create({
         paddingBottom: 11,
         position: 'relative',
     },
+    composerCardListening: {
+        height: 58,
+        borderRadius: 29,
+        paddingHorizontal: 12,
+        paddingTop: 0,
+        paddingBottom: 0,
+        justifyContent: 'center',
+    },
     voiceBarOverlay: {
         position: 'absolute',
         top: 0,
@@ -11165,7 +11204,7 @@ const styles = StyleSheet.create({
         left: 0,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 14,
+        paddingHorizontal: 12,
         gap: 10,
     },
     voiceCancelBtn: {
