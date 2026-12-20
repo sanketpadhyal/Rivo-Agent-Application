@@ -4016,11 +4016,7 @@ export default function ChatPage({
             stopReplySpeech();
             return;
         }
-        const text = message.text
-            .replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1')
-            .replace(/^[ \t]*(?:#{1,6}|>|[-*+])\s*/gm, '')
-            .replace(/[*_`~]/g, '')
-            .trim();
+        const text = message.text.trim();
         if (!text) return;
         const serial = speechRequest.current.serial + 1;
         speechRequest.current = { serial, messageId: message.id };
