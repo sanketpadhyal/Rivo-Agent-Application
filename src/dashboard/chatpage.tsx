@@ -2906,37 +2906,6 @@ function deriveChatTitle(msgs: ChatMessage[]): string {
             .replace(/\s+/g, ' ')
             .trim();
 
-    const joined = msgs
-        .slice(0, 4)
-        .map((m) => m.text)
-        .join(' ');
-    const lower = joined.toLowerCase();
-
-    if (/(who made|who created|sanket padhyal|@sanketpadhyal)/.test(lower)) return 'Rivo AI Creator';
-    if (/(palindrome|python|javascript|typescript|react native|sql|debounce|big-?o|recursion)/.test(lower)) {
-        if (/palindrome/.test(lower)) return 'Python Palindrome';
-        if (/react native/.test(lower)) return 'React Native Code';
-        if (/sql|salary/.test(lower)) return 'SQL Query Help';
-        if (/debounce/.test(lower)) return 'JS Debounce Guide';
-        if (/big-?o/.test(lower)) return 'Big-O Complexity';
-        if (/recursion/.test(lower)) return 'Recursion Explained';
-        if (/python/.test(lower)) return 'Python Coding';
-        return 'Coding Help';
-    }
-    if (/\b(newton|photosynthesis|tcp vs udp|ram and storage|exam|study|quiz|flashcard)\b/.test(lower)) {
-        if (/\bnewton\b/.test(lower)) return "Newton's Laws Notes";
-        if (/\bphotosynthesis\b/.test(lower)) return 'Photosynthesis Notes';
-        if (/\b(tcp|udp)\b/.test(lower)) return 'TCP vs UDP Study';
-        if (/\bram\b.*\bstorage\b/.test(lower)) return 'RAM vs Storage';
-        if (/\b(exam|stressed|study plan)\b/.test(lower)) return 'Exam Study Plan';
-        return 'Study Session';
-    }
-    if (/(git |rest api|graphql|json )/.test(lower)) {
-        if (/git /.test(lower)) return 'Git Quick Guide';
-        if (/graphql|rest api/.test(lower)) return 'REST vs GraphQL';
-        return 'JSON Example';
-    }
-
     const firstReply = msgs.find((m) => m.role === 'assistant' && !m.streaming && m.text.trim().length > 0);
     if (firstReply) {
         const heading = firstReply.text.match(/^#{1,3}\s+([^\n]+)/m)?.[1];
@@ -2944,19 +2913,12 @@ function deriveChatTitle(msgs: ChatMessage[]): string {
         const words = source
             .split(' ')
             .filter((w) => w.length > 1 && !/^(the|and|for|with|that|this|here|sure|yes|hello|hi|hey|i|am|is|are|a|an|to|of|in|on)$/i.test(w))
-            .slice(0, 3);
+            .slice(0, 4);
         if (words.length >= 2) {
             return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
         }
     }
 
-    const firstUser = msgs.find((m) => m.role === 'user');
-    if (firstUser) {
-        const trimmedUser = firstUser.text.trim();
-        if (/^(hi+|h+e+y+|h+y+|hello+|yo+|sup+|good\s*(morning|afternoon|evening|night))[!.,?\s]*$/i.test(trimmedUser)) {
-            return 'Quick Greeting';
-        }
-    }
     return 'New chat';
 }
 
