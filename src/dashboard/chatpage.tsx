@@ -616,7 +616,16 @@ function splitStreamingBlocks(
         const line = lines[i];
         const trimmedLine = line.trim();
         if (!inCode && !inMath && /^:::quiz\s*$/i.test(trimmedLine)) {
-            flushText();
+            if (inQuiz) {
+                const question = parseQuizLines(buffer, quizCount + 1);
+                if (question) {
+                    blocks.push(question);
+                    quizCount += 1;
+                }
+                buffer = [];
+            } else {
+                flushText();
+            }
             inQuiz = true;
             i += 1;
             continue;
@@ -870,7 +879,12 @@ function splitStreamingBlocks(
             if (isStreaming) {
                 blocks.push({ type: 'quiz_building', index: quizCount + 1 });
             } else {
-                blocks.push({ type: 'text', content: 'A question was skipped because its answer or explanation could not be read.' });
+                const question = parseQuizLines(buffer, quizCount + 1);
+                if (question) {
+                    blocks.push(question);
+                } else {
+                    blocks.push({ type: 'text', content: 'A question was skipped because its answer or explanation could not be read.' });
+                }
             }
         } else if (isStreaming && isQuizTurn) {
             blocks.push({ type: 'quiz_building', index: quizCount + 1 });

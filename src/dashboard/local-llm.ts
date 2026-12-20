@@ -222,7 +222,7 @@ function buildSystemPrompt(
 
   if (quiz) {
     parts.push(
-      'Create the requested number of distinct multiple-choice questions on the requested topic. Use one block per question: open with :::quiz on its own line, then write Q:, A), B), C), D), Answer:, and Explanation: on separate lines, and close with ::: on its own line. Answer: contains the single correct option letter. Explanation: gives one sentence that directly supports that option for that question. Use precise, unambiguous wording. Check that the letter matches the correct option before opening the next block. Output only quiz blocks.',
+      'Create the requested number of distinct multiple-choice questions on the requested topic. Use one block per question: open with :::quiz on its own line, then write Q:, A), B), C), D), Answer:, and Explanation: on separate lines, and close with ::: on its own line. Answer: contains the single correct option letter. Explanation: gives one sentence that directly supports that option for that question. Use precise, unambiguous wording. Check that the letter matches the correct option before opening the next block. Output only quiz blocks. Example of the format (use the user’s topic, not this question):\n:::quiz\nQ: How many hours are in one day?\nA) 12\nB) 18\nC) 24\nD) 48\nAnswer: C\nExplanation: One day contains 24 hours.\n:::',
     );
   } else if (greeting) {
     parts.push('Reply warmly in one short friendly sentence with an emoji.');
