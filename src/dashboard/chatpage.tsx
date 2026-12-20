@@ -1438,6 +1438,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
     const [showResults, setShowResults] = useState(Boolean(initialCached?.showResults));
     const [reduceMotion, setReduceMotion] = useState(true);
     const [celebratedIndex, setCelebratedIndex] = useState<number | null>(null);
+    const readyAnim = useRef(new Animated.Value(isBuilding ? 0 : 1)).current;
     const celebrationAnim = useRef(new Animated.Value(0)).current;
     const revealAnim = useRef(new Animated.Value(1)).current;
     const slideAnim = useRef(new Animated.Value(0)).current;
@@ -1517,6 +1518,22 @@ const QuizDeckView = React.memo(function QuizDeckView({
         }
     }, [showResults, resultsAnim, reduceMotion]);
 
+    useEffect(() => {
+        if (isBuilding || reduceMotion) {
+            readyAnim.setValue(isBuilding ? 0 : 1);
+            return;
+        }
+        const animation = Animated.timing(readyAnim, {
+            toValue: 1,
+            duration: 220,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+            isInteraction: false,
+        });
+        animation.start();
+        return () => animation.stop();
+    }, [isBuilding, readyAnim, reduceMotion]);
+
     const transitionToQuestion = (nextIdx: number) => {
         if (nextIdx === safeIdx || nextIdx < 0 || nextIdx >= items.length) return;
         setCelebratedIndex(null);
@@ -1564,7 +1581,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
     };
 
     const handlePick = (label: string) => {
-        if (selected !== null) return;
+        if (isBuilding || selected !== null) return;
         const nextAnswers = { ...answers, [safeIdx]: label };
         revealAnim.setValue(reduceMotion ? 1 : 0);
         if (!reduceMotion) {
@@ -1657,7 +1674,8 @@ const QuizDeckView = React.memo(function QuizDeckView({
                     </Text>
                     <Pressable
                         onPress={handleRetake}
-                        android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
+                        disabled={isBuilding}
+                    android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
                         style={styles.quizPrimaryBtn}
                     >
                         <Text style={styles.quizPrimaryBtnText}>Retake Quiz</Text>
@@ -1705,7 +1723,13 @@ const QuizDeckView = React.memo(function QuizDeckView({
                     {renderInlineMarkdown(current.question, textPrimary, isDark, `qz-q-${safeIdx}`)}
                 </Text>
 
-                <View style={[styles.quizGroupedList, { backgroundColor: groupedSurface }]}>
+                <Animated.View style={[
+                    styles.quizGroupedList,
+                    {
+                        backgroundColor: groupedSurface,
+                        opacity: readyAnim.interpolate({ inputRange: [0, 1], outputRange: [0.38, 1] }),
+                    },
+                ]}>
                     {current.options.map((opt, optIdx) => {
                         const isPicked = selected === opt.label;
                         const isRight = current.answer === opt.label;
@@ -1730,6 +1754,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
                             <View key={`${safeIdx}-${opt.label}-${optIdx}`}>
                                 <Pressable
                                     onPress={() => handlePick(opt.label)}
+                                    disabled={isBuilding || isAnswered}
                                     android_ripple={{
                                         color: isDark
                                             ? 'rgba(255, 255, 255, 0.07)'
@@ -1800,7 +1825,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
                             </View>
                         );
                     })}
-                </View>
+                </Animated.View>
 
             {isAnswered && (current.explanation || current.answer) ? (
                 <Animated.View
@@ -1851,7 +1876,12 @@ const QuizDeckView = React.memo(function QuizDeckView({
             ) : null}
             </Animated.View>
 
-            <View style={styles.quizNavRow}>
+            <Animated.View
+                pointerEvents={isBuilding ? 'none' : 'auto'}
+                accessibilityElementsHidden={isBuilding}
+                importantForAccessibility={isBuilding ? 'no-hide-descendants' : 'auto'}
+                style={[styles.quizNavRow, { opacity: readyAnim }]}
+            >
                 <Pressable
                     onPress={() => {
                         if (safeIdx > 0) {
@@ -1859,7 +1889,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
                             transitionToQuestion(safeIdx - 1);
                         }
                     }}
-                    disabled={safeIdx === 0}
+                    disabled={isBuilding || safeIdx === 0}
                     style={[
                         styles.quizSecondaryBtn,
                         {
@@ -1899,7 +1929,7 @@ const QuizDeckView = React.memo(function QuizDeckView({
                         {safeIdx < items.length - 1 ? 'Next' : 'Finish'}
                     </Text>
                 </Pressable>
-            </View>
+            </Animated.View>
         </View>
     );
 });
