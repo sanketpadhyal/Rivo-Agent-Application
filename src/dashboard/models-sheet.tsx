@@ -107,17 +107,28 @@ const SUITE_LABEL: Record<ModelSuiteType, string> = {
   imagegen: 'Image Gen',
 };
 
-const DOWNLOAD_OPTIONS: {
+const ALL_DOWNLOAD_OPTIONS: {
   suite: ModelSuiteType;
   title: string;
   subtitle: string;
-  icon: ImageSourcePropType;
+  icon?: ImageSourcePropType;
 }[] = [
   {
     suite: 'chat',
     title: 'Chat Models',
     subtitle: 'LLMs & reasoning',
     icon: require('../assets/setup-icons/chat-model.png'),
+  },
+  {
+    suite: 'vision',
+    title: 'Vision Model',
+    subtitle: 'Read photos & PDFs offline',
+    icon: require('../assets/setup-icons/image-recognition.png'),
+  },
+  {
+    suite: 'imagegen',
+    title: 'Image Generation',
+    subtitle: 'Generate images offline',
   },
 ];
 
@@ -239,31 +250,6 @@ export default function ModelsSheet({
         });
       });
 
-      const visionIds = parseJsonArray(visionIdsRaw);
-      const visionFiles = parseJsonRecord(visionFilesRaw);
-      const installedVisionModels = VISION_MODELS.filter((model) =>
-        visionIds.includes(model.id) || visionFiles[model.id]?.mmprojPath,
-      );
-      installedVisionModels.forEach((model, index) => {
-        const sizeBytes = Math.round((model.sizeMb + model.mmprojSizeMb) * 1024 * 1024);
-        next.push({
-          id: model.id,
-          suite: 'vision',
-          name: model.name,
-          company: model.ownedBy,
-          params: model.params,
-          sizeLabel: formatBytes(sizeBytes),
-          sizeBytes,
-          logo: model.id === VISION_MODELS[0].id ? require('../assets/model-logos/qwen.png') : HF_LOGO,
-          active: index === 0,
-          selectable: false,
-        });
-      });
-
-      const imagegenIds = parseJsonArray(imagegenIdsRaw);
-      const imagegenFiles = parseJsonRecord(imagegenFilesRaw);
-      const rv6Entry = imagegenFiles['realistic-vision-v6-q8-imagegen'];
-      let rv6OnDisk: { exists?: boolean; sizeBytes?: number } | null = null;
       const downloader = NativeModules.RivoModelDownloader as
         | {
             isDownloaded?: (
@@ -272,6 +258,58 @@ export default function ModelsSheet({
             ) => Promise<{ exists?: boolean; sizeBytes?: number }>;
           }
         | undefined;
+
+      const visionFiles = parseJsonRecord(visionFilesRaw);
+      const installedVisionChecks = await Promise.all(
+        VISION_MODELS.map(async (model) => {
+          const entry = visionFiles[model.id] as
+            | { sizeBytes?: number; fileName?: string; mmprojPath?: string; mmprojFilename?: string }
+            | undefined;
+          const mainName = entry?.fileName || model.defaultFile;
+          const mmprojName = entry?.mmprojFilename || model.defaultMmprojFile;
+          if (!downloader?.isDownloaded) {
+            return null;
+          }
+          try {
+            const [mainDisk, mmprojDisk] = await Promise.all([
+              downloader.isDownloaded(mainName, 0),
+              downloader.isDownloaded(mmprojName, 0),
+            ]);
+            if (mainDisk?.exists && mmprojDisk?.exists) {
+              const sizeBytes =
+                (mainDisk.sizeBytes || 0) + (mmprojDisk.sizeBytes || 0) ||
+                Math.round((model.sizeMb + model.mmprojSizeMb) * 1024 * 1024);
+              return { model, sizeBytes };
+            }
+          } catch {
+            return null;
+          }
+          return null;
+        }),
+      );
+      installedVisionChecks
+        .filter((item): item is { model: (typeof VISION_MODELS)[number]; sizeBytes: number } => item !== null)
+        .forEach(({ model, sizeBytes }, index) => {
+          next.push({
+            id: model.id,
+            suite: 'vision',
+            name: model.name,
+            company: model.ownedBy,
+            params: model.params,
+            sizeLabel: formatBytes(sizeBytes),
+            sizeBytes,
+            logo: model.id === VISION_MODELS[0].id ? require('../assets/model-logos/qwen.png') : HF_LOGO,
+            active: index === 0,
+            selectable: false,
+          });
+        });
+
+      const imagegenIds = parseJsonArray(imagegenIdsRaw);
+      const imagegenFiles = parseJsonRecord(imagegenFilesRaw);
+      const rv6Entry = imagegenFiles['realistic-vision-v6-q8-imagegen'];
+      const sd15Entry = imagegenFiles['sd-1.5-q4-imagegen'];
+      let rv6OnDisk: { exists?: boolean; sizeBytes?: number } | null = null;
+      let sd15OnDisk: { exists?: boolean; sizeBytes?: number } | null = null;
       if (downloader?.isDownloaded) {
         try {
           rv6OnDisk = await downloader.isDownloaded(
@@ -281,9 +319,19 @@ export default function ModelsSheet({
         } catch {
           rv6OnDisk = null;
         }
+        if (!rv6OnDisk?.exists && (imagegenIds.includes('sd-1.5-q4-imagegen') || sd15Entry?.fileName)) {
+          try {
+            sd15OnDisk = await downloader.isDownloaded(
+              sd15Entry?.fileName || 'sd-v1-5-q4_0.gguf',
+              0,
+            );
+          } catch {
+            sd15OnDisk = null;
+          }
+        }
       }
-      if (rv6OnDisk?.exists || rv6Entry) {
-        const sizeBytes = rv6OnDisk?.sizeBytes || rv6Entry?.sizeBytes || 1765950304;
+      if (rv6OnDisk?.exists) {
+        const sizeBytes = rv6OnDisk.sizeBytes || rv6Entry?.sizeBytes || 1765950304;
         next.push({
           id: 'realistic-vision-v6-q8-imagegen',
           suite: 'imagegen',
@@ -296,9 +344,8 @@ export default function ModelsSheet({
           active: true,
           selectable: false,
         });
-      } else if (imagegenIds.length > 0 || imagegenFiles['sd-1.5-q4-imagegen']) {
-        const file = imagegenFiles['sd-1.5-q4-imagegen'];
-        const sizeBytes = file?.sizeBytes ?? 1494 * 1024 * 1024;
+      } else if (sd15OnDisk?.exists) {
+        const sizeBytes = sd15OnDisk.sizeBytes || sd15Entry?.sizeBytes || 1494 * 1024 * 1024;
         next.push({
           id: 'sd-1.5-q4-imagegen',
           suite: 'imagegen',
@@ -348,6 +395,14 @@ export default function ModelsSheet({
       ),
     );
   };
+
+  const hasVisionInstalled = entries.some((item) => item.suite === 'vision');
+  const hasImageGenInstalled = entries.some((item) => item.suite === 'imagegen');
+  const downloadOptions = ALL_DOWNLOAD_OPTIONS.filter((opt) => {
+    if (opt.suite === 'vision') return !hasVisionInstalled;
+    if (opt.suite === 'imagegen') return !hasImageGenInstalled;
+    return true;
+  });
 
   const totalBytes = entries.reduce((sum, item) => sum + item.sizeBytes, 0);
   const textPrimary = isDark ? '#FFFFFF' : '#000000';
@@ -449,7 +504,7 @@ export default function ModelsSheet({
             DOWNLOAD NEW MODEL
           </Text>
           <View style={[styles.listCard, { backgroundColor: cardBg }]}>
-            {DOWNLOAD_OPTIONS.map((opt, idx) => (
+            {downloadOptions.map((opt, idx) => (
               <View key={opt.suite}>
                 <Pressable
                   onPress={() => {
@@ -463,12 +518,38 @@ export default function ModelsSheet({
                   }}
                   style={styles.downloadRow}
                 >
-                  <Image
-                    source={opt.icon}
-                    accessibilityElementsHidden
-                    style={styles.downloadIconImage}
-                    resizeMode="contain"
-                  />
+                  {opt.icon ? (
+                    <Image
+                      source={opt.icon}
+                      accessibilityElementsHidden
+                      style={styles.downloadIconImage}
+                      resizeMode="contain"
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.downloadIconFallback,
+                        { backgroundColor: tileBg },
+                      ]}
+                    >
+                      <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                        <Path
+                          d="M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7z"
+                          fill="none"
+                          stroke="#A855F7"
+                          strokeWidth={1.8}
+                        />
+                        <Path
+                          d="M8.5 10.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5.5 17l4.2-4.2a1.2 1.2 0 0 1 1.7 0l2.1 2.1 2-2a1.2 1.2 0 0 1 1.7 0L19 15"
+                          fill="none"
+                          stroke="#A855F7"
+                          strokeWidth={1.8}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </Svg>
+                    </View>
+                  )}
                   <View style={styles.modelInfo}>
                     <Text style={[styles.modelName, { color: textPrimary }]}>
                       {opt.title}
@@ -488,7 +569,7 @@ export default function ModelsSheet({
                     />
                   </Svg>
                 </Pressable>
-                {idx < DOWNLOAD_OPTIONS.length - 1 ? (
+                {idx < downloadOptions.length - 1 ? (
                   <View style={[styles.divider, { backgroundColor: dividerColor }]} />
                 ) : null}
               </View>
@@ -597,6 +678,13 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 9,
+  },
+  downloadIconFallback: {
+    width: 36,
+    height: 36,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   skeletonLineLg: {
     width: '58%',
