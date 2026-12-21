@@ -5,7 +5,6 @@ import {
   Image,
   NativeEventEmitter,
   NativeModules,
-  PermissionsAndroid,
   Platform,
   ScrollView,
   StyleSheet,
@@ -18,6 +17,12 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
+import {
+  ensureNotificationPermission,
+  formatMb,
+  toFriendlyNetworkError,
+  type NativeDownloadSnapshot,
+} from '../../utils/download-helpers';
 import { AppleCard } from '../setup-shell';
 import type { ModelDetailData } from './model-info-view';
 
@@ -25,18 +30,6 @@ const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 3
 const MODEL_FILES_STORAGE_KEY = '@rivo_downloaded_model_files';
 const ACTIVE_DOWNLOAD_MODEL_KEY = '@rivo_active_download_model';
 
-interface NativeDownloadSnapshot {
-  status?: 'idle' | 'downloading' | 'paused' | 'done' | 'cancelled' | 'error';
-  modelId?: string;
-  url?: string;
-  filename?: string;
-  displayName?: string;
-  bytesWritten?: number;
-  totalBytes?: number;
-  speedBps?: number;
-  filePath?: string;
-  errorMessage?: string;
-}
 
 const RivoModelDownloader = NativeModules.RivoModelDownloader as
   | {
@@ -71,15 +64,6 @@ function resolveModelIconKey(ownedBy: string, name: string): string {
   return 'huggingface';
 }
 
-function toFriendlyNetworkError(rawMsg: string): string {
-  const isNetworkErr =
-    /UnknownHostException|Unable to resolve host|Network request failed|ConnectException|SocketTimeoutException|timed out|EAI_AGAIN/i.test(
-      rawMsg,
-    );
-  return isNetworkErr
-    ? 'No internet connection or DNS unavailable. Check Wi-Fi / mobile data and try again.'
-    : rawMsg;
-}
 
 const HF_REPO_MAP: Record<string, string> = {
   'gemma-4-e2b': 'unsloth/gemma-3-1b-it-GGUF',
@@ -114,10 +98,6 @@ function parseTotalMb(size: string): number {
   return match[2].toUpperCase() === 'GB' ? Math.round(val * 1024) : Math.round(val);
 }
 
-function formatMb(mb: number): string {
-  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
-  return `${Math.round(mb)} MB`;
-}
 
 type DownloadStage = 'idle' | 'resolving' | 'downloading' | 'paused' | 'done';
 
@@ -405,14 +385,6 @@ export default function ModelDownloadingView({
     RivoModelDownloader?.cancelDownload?.(model.id).catch(() => { });
   };
 
-  const ensureNotificationPermission = async () => {
-    if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
-      try {
-        await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
-      } catch {
-      }
-    }
-  };
 
   const handleStartDownload = async () => {
     if (stage === 'resolving' || stage === 'downloading' || stage === 'done') return;

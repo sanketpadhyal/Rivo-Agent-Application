@@ -4,8 +4,6 @@ import {
     Image,
     NativeEventEmitter,
     NativeModules,
-    PermissionsAndroid,
-    Platform,
     Pressable,
     StyleSheet,
     Text,
@@ -14,6 +12,12 @@ import {
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import BottomSheet from '../components/bottom-sheet';
+import {
+    ensureNotificationPermission,
+    formatMbFromBytes,
+    toFriendlyNetworkError,
+    type NativeDownloadSnapshot,
+} from '../utils/download-helpers';
 import { QWEN_VISION_MODEL } from '../setup-pages/vision-models';
 import {
     IMAGEGEN_DEFAULT_FILE,
@@ -26,18 +30,6 @@ export type ToolModelKind = 'vision' | 'imagegen';
 
 type DownloadStatus = 'idle' | 'downloading' | 'paused' | 'done' | 'error';
 
-interface NativeDownloadSnapshot {
-    status?: string;
-    modelId?: string;
-    url?: string;
-    filename?: string;
-    displayName?: string;
-    bytesWritten?: number;
-    totalBytes?: number;
-    speedBps?: number;
-    filePath?: string;
-    errorMessage?: string;
-}
 
 const RivoModelDownloader = NativeModules.RivoModelDownloader as
     | {
@@ -73,22 +65,7 @@ const VISION_MAIN_URL = `https://huggingface.co/${QWEN_VISION_MODEL.repo}/resolv
 const VISION_MMPROJ_URL = `https://huggingface.co/${QWEN_VISION_MODEL.repo}/resolve/main/${QWEN_VISION_MODEL.defaultMmprojFile}`;
 const IMAGEGEN_URL = `https://huggingface.co/${IMAGEGEN_REPO}/resolve/main/${IMAGEGEN_DEFAULT_FILE}`;
 
-function toFriendlyError(raw: string): string {
-    if (
-        /UnknownHostException|Unable to resolve host|Network request failed|ConnectException|SocketTimeoutException|timed out|EAI_AGAIN/i.test(
-            raw,
-        )
-    ) {
-        return 'No internet connection. Check Wi-Fi or mobile data and try again.';
-    }
-    return raw;
-}
 
-function formatMbLabel(bytes: number): string {
-    const mb = Math.max(0, bytes) / (1024 * 1024);
-    if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
-    return `${mb.toFixed(0)} MB`;
-}
 
 export function ImageGenSquircleIcon({
     size = 36,
@@ -163,14 +140,6 @@ const INITIAL_IMAGEGEN_STATE: KindProgressState = {
     phase: 'main',
 };
 
-async function requestNotifPermission(): Promise<void> {
-    if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
-        try {
-            await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
-        } catch {
-        }
-    }
-}
 
 export default function ToolModelSheet({
     visible,
@@ -275,7 +244,7 @@ export default function ToolModelSheet({
                 ...prev,
                 status: 'error',
                 speedMbps: 0,
-                error: toFriendlyError(
+                error: toFriendlyNetworkError(
                     err instanceof Error ? err.message : 'Unable to start vision projector download.',
                 ),
             }));
@@ -443,7 +412,7 @@ export default function ToolModelSheet({
                             ...prev,
                             status: 'error',
                             speedMbps: 0,
-                            error: toFriendlyError(event.errorMessage || 'Download failed.'),
+                            error: toFriendlyNetworkError(event.errorMessage || 'Download failed.'),
                             phase: 'main',
                         }));
                     }
@@ -509,7 +478,7 @@ export default function ToolModelSheet({
                             ...prev,
                             status: 'error',
                             speedMbps: 0,
-                            error: toFriendlyError(event.errorMessage || 'Download failed.'),
+                            error: toFriendlyNetworkError(event.errorMessage || 'Download failed.'),
                             phase: 'mmproj',
                         }));
                     }
@@ -558,7 +527,7 @@ export default function ToolModelSheet({
                             ...prev,
                             status: 'error',
                             speedMbps: 0,
-                            error: toFriendlyError(event.errorMessage || 'Download failed.'),
+                            error: toFriendlyNetworkError(event.errorMessage || 'Download failed.'),
                         }));
                     }
                 }
@@ -577,7 +546,7 @@ export default function ToolModelSheet({
             }
             return;
         }
-        await requestNotifPermission();
+        await ensureNotificationPermission();
 
         if (kind === 'vision') {
             if (visionState.phase === 'mmproj' && visionMainPathRef.current) {
@@ -605,7 +574,7 @@ export default function ToolModelSheet({
                     ...prev,
                     status: 'error',
                     speedMbps: 0,
-                    error: toFriendlyError(
+                    error: toFriendlyNetworkError(
                         err instanceof Error ? err.message : 'Unable to start download.',
                     ),
                 }));
@@ -632,7 +601,7 @@ export default function ToolModelSheet({
                 ...prev,
                 status: 'error',
                 speedMbps: 0,
-                error: toFriendlyError(
+                error: toFriendlyNetworkError(
                     err instanceof Error ? err.message : 'Unable to start download.',
                 ),
             }));
@@ -817,7 +786,7 @@ export default function ToolModelSheet({
                         </View>
                         <View style={styles.metaRow}>
                             <Text style={[styles.metaText, { color: textPrimary }]}>
-                                {`${formatMbLabel(active.writtenBytes)} / ${formatMbLabel(active.totalBytes)} (${pct}%)`}
+                                {`${formatMbFromBytes(active.writtenBytes)} / ${formatMbFromBytes(active.totalBytes)} (${pct}%)`}
                             </Text>
                             {active.status === 'downloading' && active.speedMbps > 0 ? (
                                 <Text style={[styles.metaText, { color: mutedColor }]}>
@@ -920,25 +889,28 @@ const styles = StyleSheet.create({
         paddingHorizontal: 8,
     },
     footer: {
-        paddingTop: 6,
-        paddingBottom: 4,
+        paddingHorizontal: 18,
+        paddingTop: 4,
+        paddingBottom: 6,
     },
     btnRow: {
         flexDirection: 'row',
         gap: 10,
     },
     primaryBtn: {
-        height: 52,
-        borderRadius: 26,
+        height: 50,
+        borderRadius: 999,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
     },
     primaryBtnFlex: {
         flex: 1.4,
-        height: 52,
-        borderRadius: 26,
+        height: 50,
+        borderRadius: 999,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
     },
     primaryBtnText: {
         color: '#FFFFFF',
@@ -948,10 +920,11 @@ const styles = StyleSheet.create({
     },
     secondaryBtn: {
         flex: 1,
-        height: 52,
-        borderRadius: 26,
+        height: 50,
+        borderRadius: 999,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
     },
     secondaryBtnText: {
         fontSize: 15.5,

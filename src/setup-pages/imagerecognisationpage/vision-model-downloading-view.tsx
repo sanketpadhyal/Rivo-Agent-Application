@@ -7,7 +7,6 @@ import {
   Image,
   NativeEventEmitter,
   NativeModules,
-  PermissionsAndroid,
   Platform,
   ScrollView,
   StyleSheet,
@@ -21,6 +20,12 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import BottomSheet from '../../components/bottom-sheet';
 import UniversalButton from '../../universalbutton';
 import UniversalLoader from '../../universal-loader';
+import {
+  ensureNotificationPermission,
+  formatMb,
+  toFriendlyNetworkError,
+  type NativeDownloadSnapshot,
+} from '../../utils/download-helpers';
 import { AppleCard } from '../setup-shell';
 
 const SUPPORTS_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
@@ -32,19 +37,6 @@ const VISION_MODEL = {
   ...QWEN_VISION_MODEL,
   logo: require('../../assets/model-logos/qwen.png'),
 };
-
-interface NativeDownloadSnapshot {
-  status?: 'idle' | 'downloading' | 'paused' | 'done' | 'cancelled' | 'error';
-  modelId?: string;
-  url?: string;
-  filename?: string;
-  displayName?: string;
-  bytesWritten?: number;
-  totalBytes?: number;
-  speedBps?: number;
-  filePath?: string;
-  errorMessage?: string;
-}
 
 const RivoModelDownloader = NativeModules.RivoModelDownloader as
   | {
@@ -66,21 +58,6 @@ const RivoModelDownloader = NativeModules.RivoModelDownloader as
       ) => Promise<{ exists: boolean; filePath: string; sizeBytes: number }>;
     }
   | undefined;
-
-function toFriendlyNetworkError(rawMsg: string): string {
-  const isNetworkErr =
-    /UnknownHostException|Unable to resolve host|Network request failed|ConnectException|SocketTimeoutException|timed out|EAI_AGAIN/i.test(
-      rawMsg,
-    );
-  return isNetworkErr
-    ? 'No internet connection or DNS unavailable. Check Wi-Fi / mobile data and try again.'
-    : rawMsg;
-}
-
-function formatMb(mb: number): string {
-  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
-  return `${Math.round(mb)} MB`;
-}
 
 type DownloadStage = 'idle' | 'resolving' | 'downloading' | 'paused' | 'done';
 
@@ -469,15 +446,6 @@ export default function VisionModelDownloadingView({
       useNativeDriver: false,
     }).start();
   }, [progress, barAnim]);
-
-  const ensureNotificationPermission = async () => {
-    if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
-      try {
-        await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
-      } catch {
-      }
-    }
-  };
 
   const handleStartDownload = async () => {
     if (stage === 'resolving' || stage === 'downloading' || stage === 'done') return;
