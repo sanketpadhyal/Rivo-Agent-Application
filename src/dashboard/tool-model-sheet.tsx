@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+    Animated,
+    Easing,
     Image,
+    LayoutAnimation,
     NativeEventEmitter,
     NativeModules,
     Pressable,
@@ -644,6 +647,67 @@ export default function ToolModelSheet({
     };
 
     const active = kind === 'vision' ? visionState : imageGenState;
+    const footerAnim = useRef(new Animated.Value(1)).current;
+    const barAnim = useRef(new Animated.Value(active.progress)).current;
+    const prevStatusRef = useRef<DownloadStatus>(active.status);
+    const showProgress =
+        active.status === 'downloading' ||
+        active.status === 'paused' ||
+        active.progress > 0;
+    const prevShowProgressRef = useRef<boolean>(showProgress);
+
+    useEffect(() => {
+        if (prevStatusRef.current === active.status) return;
+        prevStatusRef.current = active.status;
+        LayoutAnimation.configureNext(
+            LayoutAnimation.create(
+                220,
+                LayoutAnimation.Types.easeInEaseOut,
+                LayoutAnimation.Properties.opacity,
+            ),
+        );
+        footerAnim.setValue(0);
+        Animated.timing(footerAnim, {
+            toValue: 1,
+            duration: 240,
+            easing: Easing.bezier(0.22, 1, 0.36, 1),
+            useNativeDriver: true,
+        }).start();
+    }, [active.status, footerAnim]);
+
+    useEffect(() => {
+        if (prevShowProgressRef.current === showProgress) return;
+        prevShowProgressRef.current = showProgress;
+        LayoutAnimation.configureNext(
+            LayoutAnimation.create(
+                220,
+                LayoutAnimation.Types.easeInEaseOut,
+                LayoutAnimation.Properties.opacity,
+            ),
+        );
+    }, [showProgress]);
+
+    useEffect(() => {
+        Animated.timing(barAnim, {
+            toValue: Math.min(1, Math.max(0, active.progress)),
+            duration: 180,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: false,
+        }).start();
+    }, [active.progress, barAnim]);
+
+    const footerTranslateY = footerAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [8, 0],
+    });
+    const footerScale = footerAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.97, 1],
+    });
+    const barWidth = barAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: ['2%', '100%'],
+    });
     const textPrimary = isDark ? '#FFFFFF' : '#000000';
     const mutedColor = isDark ? '#9BA3AD' : '#6E6E73';
     const pillBg = isDark ? '#1F292E' : '#F2F2F7';
@@ -696,9 +760,21 @@ export default function ToolModelSheet({
                 </View>
             }
             footer={
-                <View style={styles.footer}>
+                <Animated.View
+                    style={[
+                        styles.footer,
+                        {
+                            opacity: footerAnim,
+                            transform: [
+                                { translateY: footerTranslateY },
+                                { scale: footerScale },
+                            ],
+                        },
+                    ]}
+                >
                     {active.status === 'done' ? (
                         <Pressable
+                            key="done"
                             onPress={onClose}
                             android_ripple={{ color: 'rgba(255,255,255,0.2)' }}
                             style={[styles.primaryBtn, { backgroundColor: '#10B981' }]}
@@ -706,7 +782,7 @@ export default function ToolModelSheet({
                             <Text style={styles.primaryBtnText}>Done</Text>
                         </Pressable>
                     ) : active.status === 'downloading' ? (
-                        <View style={styles.btnRow}>
+                        <View key="downloading" style={styles.btnRow}>
                             <Pressable
                                 onPress={handlePause}
                                 android_ripple={{ color: 'rgba(255,255,255,0.16)' }}
@@ -727,7 +803,7 @@ export default function ToolModelSheet({
                             </Pressable>
                         </View>
                     ) : active.status === 'paused' ? (
-                        <View style={styles.btnRow}>
+                        <View key="paused" style={styles.btnRow}>
                             <Pressable
                                 onPress={handleStart}
                                 android_ripple={{ color: 'rgba(255,255,255,0.2)' }}
@@ -747,6 +823,7 @@ export default function ToolModelSheet({
                         </View>
                     ) : (
                         <Pressable
+                            key="idle"
                             onPress={handleStart}
                             android_ripple={{ color: 'rgba(255,255,255,0.2)' }}
                             style={[styles.primaryBtn, { backgroundColor: accentColor }]}
@@ -756,7 +833,7 @@ export default function ToolModelSheet({
                             </Text>
                         </Pressable>
                     )}
-                </View>
+                </Animated.View>
             }
         >
             <View style={styles.body}>
@@ -768,18 +845,16 @@ export default function ToolModelSheet({
                     </Text>
                 ) : null}
 
-                {active.status === 'downloading' ||
-                active.status === 'paused' ||
-                active.progress > 0 ? (
+                {showProgress ? (
                     <View style={styles.progressBlock}>
                         <View style={[styles.track, { backgroundColor: pillBg }]}>
-                            <View
+                            <Animated.View
                                 style={[
                                     styles.fill,
                                     {
                                         backgroundColor:
                                             active.status === 'done' ? '#10B981' : accentColor,
-                                        width: `${Math.min(100, Math.max(2, pct))}%`,
+                                        width: barWidth,
                                     },
                                 ]}
                             />
