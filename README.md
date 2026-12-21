@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://rivoagent.sanketpadhyal.in">
-    <img src="https://raw.githubusercontent.com/sanketpadhyal/rivoagent-v4/main/src/assets/rivo.png" alt="Rivo Agent v4 logo" width="180" />
+    <img src="src/assets/rivo.png" alt="Rivo Agent v4 logo" width="180" />
   </a>
 </p>
 
@@ -41,7 +41,7 @@
 
 | Old Icon (v3) | New Icon (v4) |
 | :---: | :---: |
-| <img src="rivo%20website/frontend/public/logo.png" alt="Rivo Agent v3 logo" width="108" /> | <img src="https://raw.githubusercontent.com/sanketpadhyal/rivoagent-v4/main/src/assets/rivo.png" alt="Rivo Agent v4 logo" width="136" /> |
+| <img src="https://raw.githubusercontent.com/sanketpadhyal/Rivo-Agent-Application/v3.0.0/rivo%20website/frontend/public/logo.png" alt="Rivo Agent v3 logo" width="108" /> | <img src="src/assets/rivo.png" alt="Rivo Agent v4 logo" width="136" /> |
 | Legacy mark | Redesigned gradient **R** mark |
 
 ---
@@ -89,27 +89,6 @@ Rivo Agent v4.0.0 is a major release introducing **live offline Voice Calls** (z
 4. Start chatting, calling, analyzing photos, or generating images 100% offline.
 
 Use the [Releases page](../../releases) for previous builds (`v1.0.0`, `v2.0.0`, `v2.1.0`, `v3.0.0`).
-
----
-
-## App Preview
-
-<p align="center">
-  <img src="photos/1.jpg" alt="Rivo Agent app preview 1" width="30%" />
-  <img src="photos/2.jpg" alt="Rivo Agent app preview 2" width="30%" />
-  <img src="photos/3.jpg" alt="Rivo Agent app preview 3" width="30%" />
-</p>
-
-<p align="center">
-  <img src="photos/4.jpg" alt="Rivo Agent app preview 4" width="30%" />
-  <img src="photos/5.jpg" alt="Rivo Agent app preview 5" width="30%" />
-  <img src="photos/6.jpg" alt="Rivo Agent app preview 6" width="30%" />
-</p>
-
-<p align="center">
-  <img src="photos/7.jpg" alt="Rivo Agent app preview 7" width="30%" />
-  <img src="photos/8.jpg" alt="Rivo Agent app preview 8" width="30%" />
-</p>
 
 ---
 
