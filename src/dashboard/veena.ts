@@ -106,12 +106,13 @@ export async function speakWithSystemVoice(
     text: string,
     serial: number,
     rate = 1,
-): Promise<void> {
+): Promise<boolean> {
     if (!rivoSpeech?.speak) {
         throw new Error('Update the Android build to use system read-aloud.');
     }
     const clean = formatTextForSpeech(text);
-    if (!clean) return;
+    if (!clean) return false;
     rivoSpeech.setSpeed?.(rate);
     await rivoSpeech.speak(clean, serial);
+    return true;
 }

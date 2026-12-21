@@ -4003,6 +4003,9 @@ export default function ChatPage({
                     startListening: () => Promise<boolean>;
                     stopListening: () => Promise<boolean>;
                     cancelListening: () => Promise<boolean>;
+                    startCallListening?: () => Promise<boolean>;
+                    pauseCallListening?: () => Promise<boolean>;
+                    stopCallListening?: () => Promise<boolean>;
                     setCallSilentMode?: (enabled: boolean) => void;
                 } | undefined)
                 : undefined,
@@ -5908,39 +5911,84 @@ export default function ChatPage({
     const voiceCallPhaseRef = useRef<VoiceCallPhase>('listening');
     const voiceCallTurnSerialRef = useRef(0);
     const voiceCallSpeechSerialRef = useRef(0);
+    const voiceCallResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const messagesRef = useRef(messages);
     messagesRef.current = messages;
 
+    const clearVoiceCallResumeTimer = useCallback(() => {
+        if (voiceCallResumeTimerRef.current) {
+            clearTimeout(voiceCallResumeTimerRef.current);
+            voiceCallResumeTimerRef.current = null;
+        }
+    }, []);
+
     const startCallRecognition = useCallback(() => {
+        clearVoiceCallResumeTimer();
         if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
         voiceCallPhaseRef.current = 'listening';
         setVoiceCallPhase('listening');
-        rivoVoiceInput?.startListening().catch(() => { });
-    }, [rivoVoiceInput]);
+        if (rivoVoiceInput?.startCallListening) {
+            rivoVoiceInput.startCallListening().catch(() => { });
+        } else {
+            rivoVoiceInput?.startListening().catch(() => { });
+        }
+    }, [clearVoiceCallResumeTimer, rivoVoiceInput]);
+
+    const scheduleCallRecognitionResume = useCallback((delayMs = 260) => {
+        clearVoiceCallResumeTimer();
+        if (!voiceCallActiveRef.current || voiceCallMutedRef.current) {
+            if (voiceCallActiveRef.current) {
+                voiceCallPhaseRef.current = 'muted';
+                setVoiceCallPhase('muted');
+            }
+            return;
+        }
+        voiceCallResumeTimerRef.current = setTimeout(() => {
+            voiceCallResumeTimerRef.current = null;
+            if (
+                voiceCallActiveRef.current &&
+                !voiceCallMutedRef.current &&
+                voiceCallPhaseRef.current !== 'thinking'
+            ) {
+                startCallRecognition();
+            }
+        }, delayMs);
+    }, [clearVoiceCallResumeTimer, startCallRecognition]);
 
     const endLiveVoiceCall = useCallback(() => {
+        clearVoiceCallResumeTimer();
         voiceCallActiveRef.current = false;
         voiceCallMutedRef.current = false;
         voiceCallTurnSerialRef.current += 1;
         setVoiceCallVisible(false);
         setVoiceCallMuted(false);
         setVoiceCallPhase('listening');
-        rivoVoiceInput?.cancelListening().catch(() => { });
+        if (rivoVoiceInput?.stopCallListening) {
+            rivoVoiceInput.stopCallListening().catch(() => { });
+        } else {
+            rivoVoiceInput?.cancelListening().catch(() => { });
+        }
         rivoVoiceInput?.setCallSilentMode?.(false);
         stopReplySpeech();
         stopLocalGeneration();
+        rivoVoiceCallNative?.setMuted?.(false);
         rivoVoiceCallNative?.stopCall().catch(() => { });
         headerModeAnim.setValue(messagesRef.current.length > 0 ? 1 : 0);
-    }, [headerModeAnim, rivoVoiceInput, stopReplySpeech]);
+    }, [clearVoiceCallResumeTimer, headerModeAnim, rivoVoiceInput, stopReplySpeech]);
 
     const handleVoiceCallTurn = useCallback(async (rawText: string) => {
         const clean = rawText.trim();
         if (!clean || !voiceCallActiveRef.current) return;
 
+        clearVoiceCallResumeTimer();
         const turnSerial = voiceCallTurnSerialRef.current + 1;
         voiceCallTurnSerialRef.current = turnSerial;
-        rivoVoiceInput?.cancelListening().catch(() => { });
-        rivoVoiceInput?.setCallSilentMode?.(false);
+        voiceCallSpeechSerialRef.current = 0;
+        if (rivoVoiceInput?.pauseCallListening) {
+            rivoVoiceInput.pauseCallListening().catch(() => { });
+        } else {
+            rivoVoiceInput?.cancelListening().catch(() => { });
+        }
         stopReplySpeech();
 
         const userMsgId = `${Date.now()}_vc_u`;
@@ -5998,23 +6046,22 @@ export default function ChatPage({
             const speechSerial = speechRequest.current.serial + 1;
             speechRequest.current = { serial: speechSerial, messageId: aiMsgId };
             voiceCallSpeechSerialRef.current = speechSerial;
-            await speakWithSystemVoice(replyText, speechSerial, appSettings.voiceSpeed);
+            const started = await speakWithSystemVoice(replyText, speechSerial, appSettings.voiceSpeed);
+            if (!started && voiceCallActiveRef.current && voiceCallTurnSerialRef.current === turnSerial) {
+                scheduleCallRecognitionResume(260);
+            }
         } catch {
             if (voiceCallActiveRef.current && voiceCallTurnSerialRef.current === turnSerial) {
-                if (!voiceCallMutedRef.current) {
-                    startCallRecognition();
-                } else {
-                    voiceCallPhaseRef.current = 'muted';
-                    setVoiceCallPhase('muted');
-                }
+                scheduleCallRecognitionResume(320);
             }
         }
     }, [
         activeChatModel,
         appSettings.voiceSpeed,
+        clearVoiceCallResumeTimer,
         profile,
         rivoVoiceInput,
-        startCallRecognition,
+        scheduleCallRecognitionResume,
         stopReplySpeech,
     ]);
 
@@ -6025,6 +6072,8 @@ export default function ChatPage({
             return;
         }
         Keyboard.dismiss();
+        clearVoiceCallResumeTimer();
+        stopLocalGeneration();
         stopReplySpeech();
         if (voiceListeningRef.current) {
             cancelVoiceListening();
@@ -6033,6 +6082,8 @@ export default function ChatPage({
         voiceCallMutedRef.current = false;
         voiceCallTurnSerialRef.current += 1;
         setVoiceCallMuted(false);
+        setVoiceCallPhase('listening');
+        voiceCallPhaseRef.current = 'listening';
         setVoiceCaptions(
             messagesRef.current.slice(-2).map((m) => ({
                 id: m.id,
@@ -6041,10 +6092,15 @@ export default function ChatPage({
             })),
         );
         setVoiceCallVisible(true);
-        rivoVoiceInput?.setCallSilentMode?.(true);
-        rivoVoiceCallNative?.startCall().catch(() => { });
-        startCallRecognition();
-    }, [cancelVoiceListening, rivoVoiceInput, startCallRecognition, stopReplySpeech]);
+        rivoVoiceCallNative?.setMuted?.(false);
+        try {
+            await rivoVoiceCallNative?.startCall();
+        } catch {
+        }
+        if (voiceCallActiveRef.current && !voiceCallMutedRef.current) {
+            scheduleCallRecognitionResume(180);
+        }
+    }, [cancelVoiceListening, clearVoiceCallResumeTimer, scheduleCallRecognitionResume, stopReplySpeech]);
 
     const handleVoiceCallPress = useCallback(async () => {
         triggerHaptic('tap');
@@ -6060,11 +6116,17 @@ export default function ChatPage({
     const toggleVoiceCallMute = useCallback(() => {
         if (!voiceCallActiveRef.current) return;
         triggerHaptic('tap');
+        clearVoiceCallResumeTimer();
         const nextMuted = !voiceCallMutedRef.current;
         voiceCallMutedRef.current = nextMuted;
         setVoiceCallMuted(nextMuted);
+        rivoVoiceCallNative?.setMuted?.(nextMuted);
         if (nextMuted) {
-            rivoVoiceInput?.cancelListening().catch(() => { });
+            if (rivoVoiceInput?.pauseCallListening) {
+                rivoVoiceInput.pauseCallListening().catch(() => { });
+            } else {
+                rivoVoiceInput?.cancelListening().catch(() => { });
+            }
             if (voiceCallPhaseRef.current === 'listening') {
                 voiceCallPhaseRef.current = 'muted';
                 setVoiceCallPhase('muted');
@@ -6072,7 +6134,22 @@ export default function ChatPage({
         } else if (voiceCallPhaseRef.current === 'muted' || voiceCallPhaseRef.current === 'listening') {
             startCallRecognition();
         }
-    }, [rivoVoiceInput, startCallRecognition]);
+    }, [clearVoiceCallResumeTimer, rivoVoiceInput, startCallRecognition]);
+
+    useEffect(() => {
+        return () => {
+            clearVoiceCallResumeTimer();
+            if (voiceCallActiveRef.current) {
+                voiceCallActiveRef.current = false;
+                if (rivoVoiceInput?.stopCallListening) {
+                    rivoVoiceInput.stopCallListening().catch(() => { });
+                } else {
+                    rivoVoiceInput?.cancelListening().catch(() => { });
+                }
+                rivoVoiceCallNative?.stopCall().catch(() => { });
+            }
+        };
+    }, [clearVoiceCallResumeTimer, rivoVoiceInput]);
 
     useEffect(() => {
         if (!voiceCallVisible) return undefined;
@@ -6092,26 +6169,26 @@ export default function ChatPage({
                 }
             },
         );
-        const errSub = DeviceEventEmitter.addListener('rivoVoiceError', () => {
+        const errSub = DeviceEventEmitter.addListener('rivoVoiceError', (payload?: { code?: number }) => {
             if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
             if (voiceCallPhaseRef.current !== 'listening') return;
-            setTimeout(() => {
-                if (
-                    voiceCallActiveRef.current &&
-                    !voiceCallMutedRef.current &&
-                    voiceCallPhaseRef.current === 'listening'
-                ) {
-                    rivoVoiceInput?.startListening().catch(() => { });
-                }
-            }, 350);
+            if (payload?.code === 9) {
+                endLiveVoiceCall();
+                Alert.alert('Microphone permission', 'Allow microphone access to continue the voice call.');
+            }
         });
         const speechSub = DeviceEventEmitter.addListener(
             'RivoSpeechPlayback',
             ({ serial, playing }: { serial: number; playing: boolean }) => {
                 if (!voiceCallActiveRef.current) return;
-                if (serial === voiceCallSpeechSerialRef.current && !playing) {
+                if (
+                    serial > 0 &&
+                    serial === voiceCallSpeechSerialRef.current &&
+                    !playing &&
+                    voiceCallPhaseRef.current === 'speaking'
+                ) {
                     if (!voiceCallMutedRef.current) {
-                        startCallRecognition();
+                        scheduleCallRecognitionResume(280);
                     } else {
                         voiceCallPhaseRef.current = 'muted';
                         setVoiceCallPhase('muted');
@@ -6131,7 +6208,7 @@ export default function ChatPage({
             speechSub.remove();
             endSub.remove();
         };
-    }, [endLiveVoiceCall, handleVoiceCallTurn, rivoVoiceInput, startCallRecognition, voiceCallVisible]);
+    }, [endLiveVoiceCall, handleVoiceCallTurn, scheduleCallRecognitionResume, voiceCallVisible]);
     const ringRadius = 11;
     const ringCircumference = 2 * Math.PI * ringRadius;
     const ringStrokeOffset =

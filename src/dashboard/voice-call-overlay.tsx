@@ -12,7 +12,6 @@ import {
     PermissionsAndroid,
     Platform,
     Pressable,
-    ScrollView,
     StyleSheet,
     Text,
     TextInput,
@@ -88,7 +87,18 @@ export async function ensureVoiceCallPermissions(): Promise<boolean> {
             buttonNegative: 'Not now',
         },
     );
-    return mic === PermissionsAndroid.RESULTS.GRANTED;
+    if (mic !== PermissionsAndroid.RESULTS.GRANTED) {
+        return false;
+    }
+    if (typeof Platform.Version === 'number' && Platform.Version >= 33) {
+        try {
+            await PermissionsAndroid.request(
+                PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+            );
+        } catch {
+        }
+    }
+    return true;
 }
 
 export const rivoVoiceCallNative =
@@ -96,6 +106,8 @@ export const rivoVoiceCallNative =
         ? (NativeModules.RivoVoiceCall as {
             startCall: () => Promise<boolean>;
             stopCall: () => Promise<boolean>;
+            setSpeakerphone?: (enabled: boolean) => Promise<boolean>;
+            setMuted?: (muted: boolean) => void;
         } | undefined)
         : undefined;
 
@@ -178,7 +190,6 @@ export default function VoiceCallOverlay({
 
     const openAnim = useRef(new Animated.Value(0)).current;
     const waveBars = useRef(Array.from({ length: 7 }, () => new Animated.Value(0.3))).current;
-    const captionsScrollRef = useRef<ScrollView>(null);
     const inputRef = useRef<TextInput>(null);
     const rmsRef = useRef(rmsLevel);
     rmsRef.current = rmsLevel;
@@ -242,52 +253,6 @@ export default function VoiceCallOverlay({
     }, [callVisible]);
 
     useEffect(() => {
-        if (!callVisible) {
-            setKeyboardHeight(0);
-            return undefined;
-        }
-        const showSub = Keyboard.addListener(
-            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-            (e) => {
-                setKeyboardHeight(e.endCoordinates?.height ?? 0);
-            },
-        );
-        const hideSub = Keyboard.addListener(
-            Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-            () => {
-                setKeyboardHeight(0);
-            },
-        );
-        return () => {
-            showSub.remove();
-            hideSub.remove();
-        };
-    }, [callVisible]);
-
-    useEffect(() => {
-        if (!callVisible) {
-            setKeyboardHeight(0);
-            return undefined;
-        }
-        const showSub = Keyboard.addListener(
-            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-            (e) => {
-                setKeyboardHeight(e.endCoordinates?.height ?? 0);
-            },
-        );
-        const hideSub = Keyboard.addListener(
-            Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-            () => {
-                setKeyboardHeight(0);
-            },
-        );
-        return () => {
-            showSub.remove();
-            hideSub.remove();
-        };
-    }, [callVisible]);
-
-    useEffect(() => {
         if (!callVisible) return undefined;
         const sub = BackHandler.addEventListener('hardwareBackPress', () => {
             if (keyboardMode) {
@@ -331,14 +296,6 @@ export default function VoiceCallOverlay({
         }, 90);
         return () => clearInterval(interval);
     }, [callVisible, muted, phase, waveBars]);
-
-    useEffect(() => {
-        if (ccEnabled && captions.length > 0) {
-            setTimeout(() => {
-                captionsScrollRef.current?.scrollToEnd({ animated: true });
-            }, 50);
-        }
-    }, [captions.length, ccEnabled]);
 
     const bg = isDark ? '#0D0E11' : '#FFFFFF';
     const textPrimary = isDark ? '#F4F4F5' : '#111827';
@@ -539,16 +496,8 @@ export default function VoiceCallOverlay({
                         </View>
 
                         {ccEnabled && captions.length > 0 ? (
-                            <ScrollView
-                                ref={captionsScrollRef}
-                                style={styles.captionsWrap}
-                                contentContainerStyle={styles.captionsContent}
-                                showsVerticalScrollIndicator={false}
-                                onContentSizeChange={() => {
-                                    captionsScrollRef.current?.scrollToEnd({ animated: true });
-                                }}
-                            >
-                                {captions.map((item) => (
+                            <View style={styles.captionsOuter}>
+                                {captions.slice(-3).map((item) => (
                                     <AnimatedCaptionBubble
                                         key={item.id}
                                         item={item}
@@ -557,7 +506,7 @@ export default function VoiceCallOverlay({
                                         textColor={textPrimary}
                                     />
                                 ))}
-                            </ScrollView>
+                            </View>
                         ) : null}
 
                         <View>
@@ -840,12 +789,11 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '500',
     },
-    captionsWrap: {
+    captionsOuter: {
         maxHeight: 170,
         marginBottom: 14,
-    },
-    captionsContent: {
         gap: 8,
+        backgroundColor: 'transparent',
     },
     captionBubble: {
         borderRadius: 18,
