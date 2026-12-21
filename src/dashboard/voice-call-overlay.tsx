@@ -38,7 +38,7 @@ const WAVE_COLORS = [
     '#3B82F6',
 ];
 
-export type VoiceCallPhase = 'listening' | 'transcribing' | 'thinking' | 'speaking' | 'muted';
+export type VoiceCallPhase = 'listening' | 'holding' | 'transcribing' | 'thinking' | 'speaking' | 'muted';
 
 export interface VoiceCaptionItem {
     id: string;
@@ -81,6 +81,11 @@ interface VoiceCallOverlayProps {
     onContinueIntro: () => void;
     onEndCall: () => void;
     onToggleMute: () => void;
+    holdToSpeakMode?: boolean;
+    statusHint?: string;
+    onHoldStart?: () => void;
+    onHoldEnd?: () => void;
+    onInterrupt?: () => void;
     onSendTypedMessage: (text: string) => void;
     onOpenVoiceSettings?: () => void;
 }
@@ -213,6 +218,11 @@ export default function VoiceCallOverlay({
     onContinueIntro,
     onEndCall,
     onToggleMute,
+    holdToSpeakMode = false,
+    statusHint = '',
+    onHoldStart,
+    onHoldEnd,
+    onInterrupt,
     onSendTypedMessage,
     onOpenVoiceSettings,
 }: VoiceCallOverlayProps) {
@@ -231,6 +241,7 @@ export default function VoiceCallOverlay({
 
     const openAnim = useRef(new Animated.Value(0)).current;
     const modelDropdownAnim = useRef(new Animated.Value(0)).current;
+    const holdScaleAnim = useRef(new Animated.Value(1)).current;
     const waveBars = useRef(Array.from({ length: 7 }, () => new Animated.Value(0.3))).current;
     const inputRef = useRef<TextInput>(null);
     const rmsRef = useRef(rmsLevel);
@@ -334,6 +345,15 @@ export default function VoiceCallOverlay({
     }, [callVisible, keyboardMode, modelPickerOpen, onEndCall]);
 
     useEffect(() => {
+        Animated.spring(holdScaleAnim, {
+            toValue: phase === 'holding' ? 1.14 : 1,
+            useNativeDriver: true,
+            speed: 28,
+            bounciness: 6,
+        }).start();
+    }, [holdScaleAnim, phase]);
+
+    useEffect(() => {
         if (!callVisible) return undefined;
         let tick = 0;
         const envelope = [0.55, 0.78, 0.94, 1.0, 0.94, 0.78, 0.55];
@@ -349,6 +369,9 @@ export default function VoiceCallOverlay({
                 } else if (phase === 'thinking' || phase === 'transcribing') {
                     const pulse = 0.3 + 0.42 * Math.abs(Math.sin(tick * 0.95 + idx * 0.75));
                     target = Math.min(0.85, pulse * envelope[idx]);
+                } else if (holdToSpeakMode && phase !== 'holding') {
+                    const calm = 0.2 + 0.1 * Math.abs(Math.sin(tick * 0.5 + idx * 0.7));
+                    target = Math.min(0.36, calm * envelope[idx] + 0.12);
                 } else {
                     const amp = Math.max(0.2, rmsRef.current);
                     const motion = 0.28 + amp * (0.45 + 0.42 * Math.abs(Math.sin(tick + idx * 0.65)));
@@ -362,7 +385,7 @@ export default function VoiceCallOverlay({
             });
         }, 90);
         return () => clearInterval(interval);
-    }, [callVisible, muted, phase, waveBars]);
+    }, [callVisible, holdToSpeakMode, muted, phase, waveBars]);
 
     const bg = isDark ? '#0D0E11' : '#FFFFFF';
     const textPrimary = isDark ? '#F4F4F5' : '#111827';
@@ -690,16 +713,22 @@ export default function VoiceCallOverlay({
                                     />
                                 ))}
                             </View>
-                            <Text style={[styles.phaseHint, { color: mutedColor }]}>
-                                {muted || phase === 'muted'
-                                    ? 'Muted'
-                                    : phase === 'transcribing'
-                                        ? 'Understanding...'
-                                        : phase === 'thinking'
-                                            ? 'Thinking...'
-                                            : phase === 'speaking'
-                                                ? 'Speaking'
-                                                : 'Listening...'}
+                            <Text style={[styles.phaseHint, { color: phase === 'holding' ? accentColor : mutedColor }]}>
+                                {statusHint
+                                    ? statusHint
+                                    : muted || phase === 'muted'
+                                        ? 'Muted'
+                                        : phase === 'holding'
+                                            ? 'Release to send'
+                                            : phase === 'transcribing'
+                                                ? 'Understanding...'
+                                                : phase === 'thinking'
+                                                    ? 'Thinking...'
+                                                    : phase === 'speaking'
+                                                        ? 'Speaking'
+                                                        : holdToSpeakMode
+                                                            ? 'Hold mic to speak'
+                                                            : 'Listening...'}
                             </Text>
                         </View>
 
@@ -800,43 +829,92 @@ export default function VoiceCallOverlay({
                                             </Svg>
                                         </Pressable>
 
-                                        <Pressable
-                                            onPress={onToggleMute}
-                                            accessibilityLabel={muted ? 'Unmute microphone' : 'Mute microphone'}
-                                            style={[
-                                                styles.micCircleBtn,
-                                                muted ? { backgroundColor: '#B91C1C' } : null,
-                                            ]}
-                                        >
-                                            <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
-                                                <Rect
-                                                    x={9}
-                                                    y={3}
-                                                    width={6}
-                                                    height={10.5}
-                                                    rx={3}
-                                                    fill={muted ? '#FFFFFF' : 'none'}
-                                                    stroke={muted ? '#FFFFFF' : textPrimary}
-                                                    strokeWidth={1.85}
-                                                />
-                                                <Path
-                                                    d="M5 10.5a7 7 0 0 0 14 0M12 17.5V21M8.5 21h7"
-                                                    fill="none"
-                                                    stroke={muted ? '#FFFFFF' : textPrimary}
-                                                    strokeWidth={1.85}
-                                                    strokeLinecap="round"
-                                                />
-                                                {muted ? (
+                                        {phase === 'speaking' || phase === 'thinking' || phase === 'transcribing' ? (
+                                            <Pressable
+                                                key="interrupt-btn"
+                                                onPress={() => onInterrupt?.()}
+                                                accessibilityLabel="Interrupt AI"
+                                                android_ripple={{ color: 'rgba(255,255,255,0.22)' }}
+                                                style={styles.interruptCircleBtn}
+                                            >
+                                                <View style={styles.interruptSquare} />
+                                            </Pressable>
+                                        ) : holdToSpeakMode ? (
+                                            <Animated.View key="hold-wrap" style={{ transform: [{ scale: holdScaleAnim }] }}>
+                                                <Pressable
+                                                    key="hold-btn"
+                                                    onPressIn={() => onHoldStart?.()}
+                                                    onPressOut={() => onHoldEnd?.()}
+                                                    pressRetentionOffset={{ top: 48, bottom: 48, left: 48, right: 48 }}
+                                                    accessibilityLabel="Hold to speak"
+                                                    style={[
+                                                        styles.micCircleBtn,
+                                                        phase === 'holding'
+                                                            ? { backgroundColor: accentColor }
+                                                            : { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)' },
+                                                    ]}
+                                                >
+                                                    <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
+                                                        <Rect
+                                                            x={9}
+                                                            y={3}
+                                                            width={6}
+                                                            height={10.5}
+                                                            rx={3}
+                                                            fill={phase === 'holding' ? '#FFFFFF' : 'none'}
+                                                            stroke={phase === 'holding' ? '#FFFFFF' : textPrimary}
+                                                            strokeWidth={1.85}
+                                                        />
+                                                        <Path
+                                                            d="M5 10.5a7 7 0 0 0 14 0M12 17.5V21M8.5 21h7"
+                                                            fill="none"
+                                                            stroke={phase === 'holding' ? '#FFFFFF' : textPrimary}
+                                                            strokeWidth={1.85}
+                                                            strokeLinecap="round"
+                                                        />
+                                                    </Svg>
+                                                </Pressable>
+                                            </Animated.View>
+                                        ) : (
+                                            <Pressable
+                                                key="mute-btn"
+                                                onPress={onToggleMute}
+                                                accessibilityLabel={muted ? 'Unmute microphone' : 'Mute microphone'}
+                                                style={[
+                                                    styles.micCircleBtn,
+                                                    muted ? { backgroundColor: '#B91C1C' } : null,
+                                                ]}
+                                            >
+                                                <Svg width={22} height={22} viewBox="0 0 24 24" accessible={false}>
+                                                    <Rect
+                                                        x={9}
+                                                        y={3}
+                                                        width={6}
+                                                        height={10.5}
+                                                        rx={3}
+                                                        fill={muted ? '#FFFFFF' : 'none'}
+                                                        stroke={muted ? '#FFFFFF' : textPrimary}
+                                                        strokeWidth={1.85}
+                                                    />
                                                     <Path
-                                                        d="M4 4l16 16"
+                                                        d="M5 10.5a7 7 0 0 0 14 0M12 17.5V21M8.5 21h7"
                                                         fill="none"
-                                                        stroke="#FFFFFF"
-                                                        strokeWidth={2.2}
+                                                        stroke={muted ? '#FFFFFF' : textPrimary}
+                                                        strokeWidth={1.85}
                                                         strokeLinecap="round"
                                                     />
-                                                ) : null}
-                                            </Svg>
-                                        </Pressable>
+                                                    {muted ? (
+                                                        <Path
+                                                            d="M4 4l16 16"
+                                                            fill="none"
+                                                            stroke="#FFFFFF"
+                                                            strokeWidth={2.2}
+                                                            strokeLinecap="round"
+                                                        />
+                                                    ) : null}
+                                                </Svg>
+                                            </Pressable>
+                                        )}
                                     </View>
 
                                     <Pressable
@@ -1359,6 +1437,22 @@ const styles = StyleSheet.create({
         borderRadius: 23,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    interruptCircleBtn: {
+        width: 46,
+        height: 46,
+        borderRadius: 23,
+        backgroundColor: '#DC2626',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    interruptSquare: {
+        width: 15,
+        height: 15,
+        borderRadius: 3.5,
+        backgroundColor: '#FFFFFF',
     },
     endCallBtn: {
         width: 56,

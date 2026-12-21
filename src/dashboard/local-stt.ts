@@ -74,6 +74,10 @@ const RivoModelDownloader = NativeModules.RivoModelDownloader as {
 export const rivoAudioVad =
     Platform.OS === 'android'
         ? (NativeModules.RivoAudioVad as {
+            prepareManual?: () => Promise<boolean>;
+            beginManualCapture?: () => Promise<boolean>;
+            endManualCapture?: () => Promise<{ path: string; durationMs: number }>;
+            cancelManualCapture?: () => Promise<boolean>;
             start: () => Promise<boolean>;
             pause: () => Promise<boolean>;
             resume: () => Promise<boolean>;
@@ -94,6 +98,18 @@ const HALLUCINATION_PATTERNS = [
 let activeWhisperContext: WhisperContext | null = null;
 let activeWhisperPath = '';
 let initPromise: Promise<WhisperContext> | null = null;
+let activeTranscribeStop: (() => Promise<void>) | null = null;
+
+export async function abortActiveTranscription(): Promise<void> {
+    const stop = activeTranscribeStop;
+    activeTranscribeStop = null;
+    if (stop) {
+        try {
+            await stop();
+        } catch {
+        }
+    }
+}
 
 export async function checkSttModelDownloaded(): Promise<{
     exists: boolean;
@@ -201,14 +217,18 @@ export async function transcribeUtteranceFile(
             temperature: 0,
             translate: false,
         });
+        activeTranscribeStop = task.stop;
         const result = await task.promise;
+        if (result?.isAborted) return '';
         return cleanWhisperTranscript(result?.result ?? '');
     } finally {
+        activeTranscribeStop = null;
         rivoAudioVad?.deleteFile?.(wavPath).catch(() => { });
     }
 }
 
 export async function releaseWhisperContext(): Promise<void> {
+    await abortActiveTranscription();
     const ctx = activeWhisperContext;
     activeWhisperContext = null;
     activeWhisperPath = '';
