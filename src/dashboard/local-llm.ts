@@ -720,7 +720,7 @@ export async function generateLocalReply(params: {
   const filePath = await getModelFilePath(modelId);
   if (!filePath) {
     throw new Error(
-      `Model file for ${modelName} was not found on device. Please download it from Models first.`,
+      'No model found to use. Please download a chat model from Models first.',
     );
   }
 

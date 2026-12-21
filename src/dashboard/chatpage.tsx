@@ -4374,12 +4374,42 @@ export default function ChatPage({
                 return;
             }
         }
+        const hasImageAtt = sentAttachments.some((a) => a.kind === 'image');
+        if (!activeChatModel && !hasImageAtt) {
+            const noModelNow = Date.now();
+            const targetChatIdNoModel = activeChatId || `chat-${noModelNow}`;
+            const userMsgNoModel: ChatMessage = {
+                id: `${noModelNow}-u`,
+                role: 'user',
+                text: trimmed || (sentAttachments.length === 1 ? `Attached ${sentAttachments[0].name}` : `Attached ${sentAttachments.length} files`),
+                finishedAt: noModelNow,
+                attachments: sentAttachments.length > 0 ? sentAttachments : undefined,
+            };
+            const assistantMsgNoModel: ChatMessage = {
+                id: `${noModelNow}-a`,
+                role: 'assistant',
+                text: 'No model found to use. Please download a chat model from Models first.',
+                streaming: false,
+                finishedAt: noModelNow,
+            };
+            if (!activeChatId) {
+                setActiveChatId(targetChatIdNoModel);
+                activeChatIdRef.current = targetChatIdNoModel;
+            }
+            const nextMsgs = [...messages, userMsgNoModel, assistantMsgNoModel];
+            setMessages(nextMsgs);
+            setInput('');
+            setPendingAttachments([]);
+            Keyboard.dismiss();
+            triggerHaptic('send');
+            return;
+        }
         const wantQuiz = sentAttachments.length === 0 && !wantImageGen && isQuizQuery(trimmed);
         const imageSubject = wantImageGen ? extractImageSubject(trimmed) : '';
         const initialEtaSec = wantImageGen ? estimateImageGenSeconds(IMAGEGEN_DEFAULT_STEPS) : 0;
         const targetModel = activeChatModel ?? {
-            id: 'qwen-3.5-0.8b',
-            name: 'Qwen 3.5 0.8B',
+            id: '',
+            name: 'No model',
         };
         const toolMeta = sentAttachments.length > 0
             ? getToolLabelForAttachments(sentAttachments)
@@ -9385,7 +9415,7 @@ export default function ChatPage({
                 <View style={styles.ctxSheetContent}>
                     <View style={styles.ctxStatRow}>
                         <Text style={[styles.ctxStatLabel, { color: textPrimary }]}>
-                            {activeChatModel?.name || 'Qwen 3.5 0.8B'} · {mode}
+                            {activeChatModel?.name || 'No model'} · {mode}
                         </Text>
                         <Text style={[styles.ctxStatPercent, { color: contextRingColor }]}>
                             {contextStats.percent}% used
