@@ -5348,6 +5348,7 @@ export default function ChatPage({
     const [voiceCallVisible, setVoiceCallVisible] = useState(false);
     const [voiceCallPhase, setVoiceCallPhase] = useState<VoiceCallPhase>('listening');
     const [voiceCallMuted, setVoiceCallMuted] = useState(false);
+    const [voiceCallSpeakerOn, setVoiceCallSpeakerOn] = useState(true);
     const [voiceCallRms, setVoiceCallRms] = useState(0.2);
     const [voiceCaptions, setVoiceCaptions] = useState<VoiceCaptionItem[]>([]);
     const [voiceCallHint, setVoiceCallHint] = useState('');
@@ -5360,6 +5361,7 @@ export default function ChatPage({
     const [sttDownloadError, setSttDownloadError] = useState('');
     const voiceCallActiveRef = useRef(false);
     const voiceCallMutedRef = useRef(false);
+    const voiceCallSpeakerRef = useRef(true);
     const voiceCallPhaseRef = useRef<VoiceCallPhase>('listening');
     const voiceCallTurnSerialRef = useRef(0);
     const voiceCallSpeechSerialRef = useRef(0);
@@ -5450,12 +5452,14 @@ export default function ChatPage({
         flashVoiceCallHint('', 0);
         voiceCallActiveRef.current = false;
         voiceCallMutedRef.current = false;
+        voiceCallSpeakerRef.current = true;
         voiceCallHoldingRef.current = false;
         sttTranscribingRef.current = false;
         voiceCallTurnSerialRef.current += 1;
         voiceCallSpeechSerialRef.current = 0;
         setVoiceCallVisible(false);
         setVoiceCallMuted(false);
+        setVoiceCallSpeakerOn(true);
         setVoiceCallPhase('listening');
         pauseCallRecognition(true);
         abortActiveTranscription().catch(() => { });
@@ -5694,8 +5698,10 @@ export default function ChatPage({
         sttTranscribingRef.current = false;
         voiceCallActiveRef.current = true;
         voiceCallMutedRef.current = false;
+        voiceCallSpeakerRef.current = true;
         voiceCallTurnSerialRef.current += 1;
         setVoiceCallMuted(false);
+        setVoiceCallSpeakerOn(true);
         setVoiceCallPhase('listening');
         voiceCallPhaseRef.current = 'listening';
         setVoiceCaptions(
@@ -5808,6 +5814,16 @@ export default function ChatPage({
             startCallRecognition();
         }
     }, [clearVoiceCallResumeTimer, pauseCallRecognition, startCallRecognition]);
+
+    const toggleVoiceCallSpeaker = useCallback(() => {
+        if (!voiceCallActiveRef.current) return;
+        triggerHaptic('tap');
+        const nextSpeaker = !voiceCallSpeakerRef.current;
+        voiceCallSpeakerRef.current = nextSpeaker;
+        setVoiceCallSpeakerOn(nextSpeaker);
+        rivoVoiceCallNative?.setSpeakerphone?.(nextSpeaker).catch(() => { });
+        flashVoiceCallHint(nextSpeaker ? 'Speaker on' : 'Earpiece on', 1400);
+    }, [flashVoiceCallHint]);
 
     useEffect(() => {
         return () => {
@@ -8801,6 +8817,7 @@ export default function ChatPage({
                 accentColor={accentBlue}
                 phase={voiceCallPhase}
                 muted={voiceCallMuted}
+                speakerOn={voiceCallSpeakerOn}
                 captions={voiceCaptions}
                 rmsLevel={voiceCallRms}
                 holdToSpeakMode={voiceCallHoldMode}
@@ -8838,6 +8855,7 @@ export default function ChatPage({
                 }}
                 onEndCall={endLiveVoiceCall}
                 onToggleMute={toggleVoiceCallMute}
+                onToggleSpeaker={toggleVoiceCallSpeaker}
                 onSendTypedMessage={handleVoiceCallTurn}
                 onOpenVoiceSettings={() => {
                     endLiveVoiceCall();

@@ -63,6 +63,7 @@ interface VoiceCallOverlayProps {
     accentColor: string;
     phase: VoiceCallPhase;
     muted: boolean;
+    speakerOn?: boolean;
     captions: VoiceCaptionItem[];
     rmsLevel: number;
     models?: VoiceCallModelOption[];
@@ -83,6 +84,7 @@ interface VoiceCallOverlayProps {
     onContinueIntro: () => void;
     onEndCall: () => void;
     onToggleMute: () => void;
+    onToggleSpeaker?: () => void;
     holdToSpeakMode?: boolean;
     statusHint?: string;
     onHoldStart?: () => void;
@@ -204,6 +206,7 @@ export default function VoiceCallOverlay({
     accentColor,
     phase,
     muted,
+    speakerOn = true,
     captions,
     rmsLevel,
     models = [],
@@ -224,6 +227,7 @@ export default function VoiceCallOverlay({
     onContinueIntro,
     onEndCall,
     onToggleMute,
+    onToggleSpeaker,
     holdToSpeakMode = false,
     statusHint = '',
     onHoldStart,
@@ -925,6 +929,69 @@ export default function VoiceCallOverlay({
                                                 </Svg>
                                             </Pressable>
                                         )}
+
+                                        <Pressable
+                                            key="speaker-btn"
+                                            onPress={() => onToggleSpeaker?.()}
+                                            accessibilityLabel={
+                                                speakerOn
+                                                    ? 'Switch to earpiece'
+                                                    : 'Switch to speaker'
+                                            }
+                                            android_ripple={{
+                                                color: isDark
+                                                    ? 'rgba(255,255,255,0.16)'
+                                                    : 'rgba(15,23,42,0.10)',
+                                            }}
+                                            style={[
+                                                styles.pillIconBtn,
+                                                speakerOn
+                                                    ? {
+                                                          backgroundColor: isDark
+                                                              ? 'rgba(255,255,255,0.14)'
+                                                              : 'rgba(15,23,42,0.10)',
+                                                      }
+                                                    : null,
+                                            ]}
+                                        >
+                                            <Svg width={21} height={21} viewBox="0 0 24 24" accessible={false}>
+                                                {speakerOn ? (
+                                                    <>
+                                                        <Path
+                                                            d="M11 5L6 9H3v6h3l5 4V5z"
+                                                            fill={textPrimary}
+                                                            stroke={textPrimary}
+                                                            strokeWidth={1.85}
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                        />
+                                                        <Path
+                                                            d="M15.54 8.46a5 5 0 0 1 0 7.07"
+                                                            fill="none"
+                                                            stroke={textPrimary}
+                                                            strokeWidth={1.85}
+                                                            strokeLinecap="round"
+                                                        />
+                                                        <Path
+                                                            d="M18.9 5.1a9.8 9.8 0 0 1 0 13.8"
+                                                            fill="none"
+                                                            stroke={textPrimary}
+                                                            strokeWidth={1.85}
+                                                            strokeLinecap="round"
+                                                        />
+                                                    </>
+                                                ) : (
+                                                    <Path
+                                                        d="M21 16.4v2.6a1.8 1.8 0 0 1-1.96 1.8 17.8 17.8 0 0 1-7.77-2.76 17.5 17.5 0 0 1-5.4-5.4A17.8 17.8 0 0 1 3.11 4.83 1.8 1.8 0 0 1 4.9 2.88h2.6a1.8 1.8 0 0 1 1.8 1.55c.11.86.32 1.7.62 2.5a1.8 1.8 0 0 1-.4 1.9L8.4 9.95a14.4 14.4 0 0 0 5.4 5.4l1.12-1.12a1.8 1.8 0 0 1 1.9-.4c.8.3 1.64.51 2.5.62A1.8 1.8 0 0 1 21 16.4z"
+                                                        fill="none"
+                                                        stroke={textPrimary}
+                                                        strokeWidth={1.85}
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                    />
+                                                )}
+                                            </Svg>
+                                        </Pressable>
                                     </View>
 
                                     <Pressable
@@ -1453,6 +1520,7 @@ const styles = StyleSheet.create({
         borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
     },
     micCircleBtn: {
         width: 46,
