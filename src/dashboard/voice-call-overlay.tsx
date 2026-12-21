@@ -27,6 +27,7 @@ import BottomSheet from '../components/bottom-sheet';
 
 export const VOICE_CALL_ONBOARDED_KEY = '@rivo_voice_call_onboarded_v1';
 const RIVO_LOGO = require('../assets/rivo.png');
+const VOICE_MODEL_ICON = require('../assets/setup-icons/voice-model.png');
 const RIVO_THINKING_GIF = require('../assets/rivo_thinking_split.gif');
 const WAVE_COLORS = [
     '#3B82F6',
@@ -184,7 +185,11 @@ function AnimatedCaptionBubble({
                 },
             ]}
         >
-            <Text style={[styles.captionText, { color: textColor }]}>
+            <Text
+                numberOfLines={isUser ? 2 : 4}
+                ellipsizeMode="tail"
+                style={[styles.captionText, { color: textColor }]}
+            >
                 {item.text}
             </Text>
         </Animated.View>
@@ -522,7 +527,7 @@ export default function VoiceCallOverlay({
                 onClose={() => onCloseSttSheet?.()}
                 header={
                     <View style={styles.introHeader}>
-                        <Image source={RIVO_LOGO} style={styles.introLogo} />
+                        <Image source={VOICE_MODEL_ICON} style={styles.voiceModelLogo} resizeMode="contain" />
                         <Text style={[styles.introTitle, { color: textPrimary }]}>
                             Offline voice model
                         </Text>
@@ -734,7 +739,7 @@ export default function VoiceCallOverlay({
 
                         {ccEnabled && captions.length > 0 ? (
                             <View style={styles.captionsOuter}>
-                                {captions.slice(-3).map((item) => (
+                                {captions.slice(-2).map((item) => (
                                     <AnimatedCaptionBubble
                                         key={item.id}
                                         item={item}
@@ -1151,6 +1156,11 @@ const styles = StyleSheet.create({
         height: 48,
         borderRadius: 14,
     },
+    voiceModelLogo: {
+        width: 58,
+        height: 58,
+        borderRadius: 15,
+    },
     introTitle: {
         fontSize: 22,
         fontWeight: '600',
@@ -1388,7 +1398,9 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     captionsOuter: {
-        maxHeight: 170,
+        maxHeight: 164,
+        overflow: 'hidden',
+        justifyContent: 'flex-end',
         marginBottom: 14,
         gap: 8,
         backgroundColor: 'transparent',

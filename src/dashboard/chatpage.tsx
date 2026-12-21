@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     AccessibilityInfo,
+    ActivityIndicator,
     Alert,
     Animated,
     AppState,
@@ -3998,6 +3999,7 @@ export default function ChatPage({
     const [isPlayingSpeech, setIsPlayingSpeech] = useState(false);
     const speechRequest = useRef({ serial: 0, messageId: null as string | null });
     const [voiceListening, setVoiceListening] = useState(false);
+    const [voiceTranscribing, setVoiceTranscribing] = useState(false);
     const [voiceBarMounted, setVoiceBarMounted] = useState(false);
     const [voiceSeconds, setVoiceSeconds] = useState(0);
     const voiceListeningRef = useRef(false);
@@ -4007,6 +4009,7 @@ export default function ChatPage({
     const latestRmsRef = useRef(0.15);
     const lastRmsAtRef = useRef(0);
     const composerWhisperRef = useRef(false);
+    const composerWhisperStoppingRef = useRef(false);
     const composerWhisperPathRef = useRef('');
     const openComposerSttSheetRef = useRef<(() => void) | null>(null);
     const eqLevelsRef = useRef<number[]>(Array.from({ length: 22 }, () => 0.16));
@@ -4038,6 +4041,8 @@ export default function ChatPage({
     const finishVoiceListening = useCallback((commitTranscript: boolean) => {
         if (!voiceListeningRef.current) return;
         voiceListeningRef.current = false;
+        composerWhisperStoppingRef.current = false;
+        setVoiceTranscribing(false);
         setVoiceListening(false);
         animateVoiceBar(false);
         const spoken = voiceTranscriptRef.current.trim();
@@ -4083,7 +4088,9 @@ export default function ChatPage({
             eqBars.forEach((b) => b.setValue(0.16));
             setVoiceSeconds(0);
             composerWhisperRef.current = true;
+            composerWhisperStoppingRef.current = false;
             composerWhisperPathRef.current = stt.filePath;
+            setVoiceTranscribing(false);
             voiceListeningRef.current = true;
             setVoiceListening(true);
             animateVoiceBar(true);
@@ -4091,6 +4098,8 @@ export default function ChatPage({
             ensureWhisperReady(stt.filePath).catch(() => { });
         } catch (err) {
             composerWhisperRef.current = false;
+            composerWhisperStoppingRef.current = false;
+            setVoiceTranscribing(false);
             voiceListeningRef.current = false;
             setVoiceListening(false);
             animateVoiceBar(false);
@@ -4102,24 +4111,42 @@ export default function ChatPage({
     }, [animateVoiceBar, eqBars]);
 
     const stopVoiceListening = useCallback(() => {
-        if (!voiceListeningRef.current) return;
+        if (!voiceListeningRef.current || composerWhisperStoppingRef.current) return;
         triggerHaptic('tap');
         voiceCancelledRef.current = false;
         if (composerWhisperRef.current && rivoAudioVad?.endManualCapture) {
             const modelPath = composerWhisperPathRef.current;
             composerWhisperRef.current = false;
+            composerWhisperStoppingRef.current = true;
+            setVoiceTranscribing(true);
             rivoAudioVad
                 .endManualCapture()
                 .then(async (res) => {
                     await rivoAudioVad?.stop().catch(() => { });
                     if (res?.path && modelPath && !voiceCancelledRef.current) {
+                        let transcribed = '';
+                        let failed = false;
                         try {
-                            const text = await transcribeUtteranceFile(res.path, modelPath);
-                            if (text && !voiceCancelledRef.current) {
-                                voiceTranscriptRef.current = text;
+                            transcribed = await transcribeUtteranceFile(res.path, modelPath);
+                            if (transcribed && !voiceCancelledRef.current) {
+                                voiceTranscriptRef.current = transcribed;
                             }
                         } catch {
+                            failed = true;
                         }
+                        if (!transcribed && !voiceCancelledRef.current) {
+                            Alert.alert(
+                                'Voice input',
+                                failed
+                                    ? 'Unable to transcribe audio. Please try again.'
+                                    : "Couldn't catch any speech. Speak closer to the mic and tap stop.",
+                            );
+                        }
+                    } else if (!voiceCancelledRef.current) {
+                        Alert.alert(
+                            'Voice input',
+                            "Couldn't catch any speech. Speak closer to the mic and tap stop.",
+                        );
                     }
                     if (voiceListeningRef.current) {
                         finishVoiceListening(!voiceCancelledRef.current);
@@ -4142,6 +4169,9 @@ export default function ChatPage({
         voiceCancelledRef.current = true;
         voiceTranscriptRef.current = '';
         composerWhisperRef.current = false;
+        composerWhisperStoppingRef.current = false;
+        setVoiceTranscribing(false);
+        abortActiveTranscription().catch(() => { });
         rivoAudioVad?.cancelManualCapture?.().catch(() => { });
         rivoAudioVad?.stop().catch(() => { });
         finishVoiceListening(false);
@@ -4150,6 +4180,7 @@ export default function ChatPage({
     useEffect(() => {
         if (!voiceListening) return undefined;
         const timer = setInterval(() => {
+            if (composerWhisperStoppingRef.current) return;
             setVoiceSeconds((s) => s + 1);
         }, 1000);
         const idleDecayTimer = setInterval(() => {
@@ -8442,6 +8473,7 @@ export default function ChatPage({
 
                             <Pressable
                                 onPress={stopVoiceListening}
+                                disabled={voiceTranscribing}
                                 accessibilityLabel="Stop listening"
                                 android_ripple={{
                                     color: isDark ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.2)',
@@ -8456,16 +8488,23 @@ export default function ChatPage({
                                     },
                                 ]}
                             >
-                                <View
-                                    style={[
-                                        styles.voiceStopSquare,
-                                        {
-                                            backgroundColor: isDark
-                                                ? '#141517'
-                                                : '#FFFFFF',
-                                        },
-                                    ]}
-                                />
+                                {voiceTranscribing ? (
+                                    <ActivityIndicator
+                                        size="small"
+                                        color={isDark ? '#141517' : '#FFFFFF'}
+                                    />
+                                ) : (
+                                    <View
+                                        style={[
+                                            styles.voiceStopSquare,
+                                            {
+                                                backgroundColor: isDark
+                                                    ? '#141517'
+                                                    : '#FFFFFF',
+                                            },
+                                        ]}
+                                    />
+                                )}
                             </Pressable>
                         </Animated.View>
                         ) : null}

@@ -14,7 +14,7 @@ import {
   View,
   useColorScheme,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import BottomSheet from '../components/bottom-sheet';
 import { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
 
@@ -526,26 +526,28 @@ export default function ModelsSheet({
                       resizeMode="contain"
                     />
                   ) : (
-                    <View
-                      style={[
-                        styles.downloadIconFallback,
-                        { backgroundColor: tileBg },
-                      ]}
-                    >
-                      <Svg width={20} height={20} viewBox="0 0 24 24" accessible={false}>
+                    <View style={styles.downloadIconImage}>
+                      <Svg width={36} height={36} viewBox="0 0 72 72" accessible={false}>
+                        <Defs>
+                          <LinearGradient id="sheetImgGenGrad" x1="0" y1="0" x2="1" y2="1">
+                            <Stop offset="0%" stopColor="#6366F1" />
+                            <Stop offset="50%" stopColor="#8B5CF6" />
+                            <Stop offset="100%" stopColor="#EC4899" />
+                          </LinearGradient>
+                        </Defs>
+                        <Rect x={0} y={0} width={72} height={72} rx={18} fill="url(#sheetImgGenGrad)" />
                         <Path
-                          d="M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7z"
-                          fill="none"
-                          stroke="#A855F7"
-                          strokeWidth={1.8}
+                          d="M46.5 18.5l7 7-19.5 19.5c-1.4 1.4-3.3 2.1-5.2 2.1H24v-4.8c0-1.9.7-3.8 2.1-5.2L46.5 18.5z"
+                          fill="#FFFFFF"
                         />
                         <Path
-                          d="M8.5 10.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5.5 17l4.2-4.2a1.2 1.2 0 0 1 1.7 0l2.1 2.1 2-2a1.2 1.2 0 0 1 1.7 0L19 15"
-                          fill="none"
-                          stroke="#A855F7"
-                          strokeWidth={1.8}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
+                          d="M22 46c-2.5 0-4.5 2-4.5 4.5 0 1.4-.6 2.6-1.5 3.5 1.8.6 4.4.8 6.4-.8 1.6-1.2 2.3-3.2 1.8-5.1-.3-1.2-1.1-2.1-2.2-2.1z"
+                          fill="#FFFFFF"
+                          opacity={0.92}
+                        />
+                        <Path
+                          d="M25 19l1.2 3.1L29.3 23.3l-3.1 1.2L25 27.6l-1.2-3.1-3.1-1.2 3.1-1.2L25 19zm24 23l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1 1-2.4z"
+                          fill="#FFFFFF"
                         />
                       </Svg>
                     </View>
