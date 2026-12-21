@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://rivoagent.sanketpadhyal.in">
-    <img src="src/assets/rivo.png" alt="Rivo Agent v4 logo" width="96" />
+    <img src="src/assets/rivo.png" alt="Rivo Agent v4 logo" width="180" />
   </a>
 </p>
 
@@ -42,7 +42,7 @@
 
 | Old Icon (v3) | New Icon (v4) |
 | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/sanketpadhyal/Rivo-Agent-Application/main/rivo%20website/frontend/public/logo.png" alt="Rivo Agent v3 logo" width="84" /> | <img src="src/assets/rivo.png" alt="Rivo Agent v4 logo" width="84" /> |
+| <img src="https://raw.githubusercontent.com/sanketpadhyal/Rivo-Agent-Application/main/rivo%20website/frontend/public/logo.png" alt="Rivo Agent v3 logo" width="108" /> | <img src="src/assets/rivo.png" alt="Rivo Agent v4 logo" width="136" /> |
 | Legacy mark | Redesigned gradient **R** mark (used across launcher, chat, & thinking states) |
 
 ---
