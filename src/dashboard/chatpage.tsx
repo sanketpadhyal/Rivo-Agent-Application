@@ -38,8 +38,6 @@ import BottomSheet from '../components/bottom-sheet';
 import { useReduceMotion } from '../navigation/page-transition';
 import { syncRivoNotifications } from '../notifications/rivo-notifications';
 import ChatModelDownload, { CHAT_MODELS } from '../setup-pages/chatmodelpage/chatmodel-download';
-import ImageGenDownloadingView from '../setup-pages/imagegeneratorpage/image-gen-downloading-view';
-import VisionModelDownloadingView from '../setup-pages/imagerecognisationpage/vision-model-downloading-view';
 import type { LocalUserProfile } from '../setup-pages/user-profile';
 import { rivoSpeech, speakWithSystemVoice, stopSystemVoice } from './veena';
 import UniversalLoader from '../universal-loader';
@@ -62,6 +60,7 @@ import {
     extractImageSubject,
     formatEta,
     generateLocalImage,
+    getInstalledImageGenModel,
     IMAGEGEN_DEFAULT_STEPS,
     isImageGenQuery,
 } from './local-imagegen';
@@ -118,6 +117,7 @@ import {
     type GenerationPhase,
 } from './local-llm';
 import ModelsSheet, { type ModelSuiteType } from './models-sheet';
+import ToolModelSheet, { type ToolModelKind } from './tool-model-sheet';
 
 export interface ChatPageProps {
     user?: User | null;
@@ -4465,6 +4465,17 @@ export default function ChatPage({
     const [contextSheetOpen, setContextSheetOpen] = useState(false);
     const [isCompacting, setIsCompacting] = useState(false);
     const [activeDownloader, setActiveDownloader] = useState<ModelSuiteType | null>(null);
+    const [toolModelSheet, setToolModelSheet] = useState<{
+        visible: boolean;
+        kind: ToolModelKind;
+        reason: 'manage' | 'required';
+    }>({ visible: false, kind: 'vision', reason: 'manage' });
+    const toolSheetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => {
+        return () => {
+            if (toolSheetTimerRef.current) clearTimeout(toolSheetTimerRef.current);
+        };
+    }, []);
     const [signingOut, setSigningOut] = useState(false);
     const [chatModels, setChatModels] = useState<SelectableChatModel[]>([]);
     const [activeChatModelId, setActiveChatModelId] = useState<string | null>(null);
@@ -4976,6 +4987,24 @@ export default function ChatPage({
         const sentAttachments = pendingAttachments.slice(0, 3);
         if ((!trimmed && sentAttachments.length === 0) || isGenerating || Object.keys(ongoingTasksRef.current).length > 0) return;
         const wantImageGen = sentAttachments.length === 0 && isImageGenQuery(trimmed);
+        if (wantImageGen) {
+            const installedImg = await getInstalledImageGenModel();
+            if (!installedImg) {
+                Keyboard.dismiss();
+                triggerHaptic('tap');
+                setToolModelSheet({ visible: true, kind: 'imagegen', reason: 'required' });
+                return;
+            }
+        }
+        if (sentAttachments.some((a) => a.kind === 'image')) {
+            const visionBundle = await getVisionModelBundle();
+            if (!visionBundle) {
+                Keyboard.dismiss();
+                triggerHaptic('tap');
+                setToolModelSheet({ visible: true, kind: 'vision', reason: 'required' });
+                return;
+            }
+        }
         const wantQuiz = sentAttachments.length === 0 && !wantImageGen && isQuizQuery(trimmed);
         const imageSubject = wantImageGen ? extractImageSubject(trimmed) : '';
         const initialEtaSec = wantImageGen ? estimateImageGenSeconds(IMAGEGEN_DEFAULT_STEPS) : 0;
@@ -9961,10 +9990,27 @@ export default function ChatPage({
             <ModelsSheet
                 visible={modelsOpen}
                 onClose={() => setModelsOpen(false)}
-                onOpenDownloader={(suite) => setActiveDownloader(suite)}
+                onOpenDownloader={(suite) => {
+                    if (suite === 'chat') {
+                        setActiveDownloader('chat');
+                        return;
+                    }
+                    if (toolSheetTimerRef.current) clearTimeout(toolSheetTimerRef.current);
+                    toolSheetTimerRef.current = setTimeout(() => {
+                        setToolModelSheet({ visible: true, kind: suite, reason: 'manage' });
+                    }, 180);
+                }}
             />
 
-            {activeDownloader ? (
+            <ToolModelSheet
+                visible={toolModelSheet.visible}
+                kind={toolModelSheet.kind}
+                reason={toolModelSheet.reason}
+                accentColor={accentBlue}
+                onClose={() => setToolModelSheet((prev) => ({ ...prev, visible: false }))}
+            />
+
+            {activeDownloader === 'chat' ? (
                 <View
                     style={[
                         styles.downloaderOverlay,
@@ -10009,41 +10055,23 @@ export default function ChatPage({
                             </Svg>
                         </TactilePillButton>
                         <Text style={[styles.downloaderHeaderTitle, { color: textPrimary }]}>
-                            {activeDownloader === 'chat'
-                                ? 'Chat Models'
-                                : activeDownloader === 'vision'
-                                    ? 'Vision Model'
-                                    : 'Image Model'}
+                            Chat Models
                         </Text>
                         <View style={styles.downloaderHeaderSpacer} />
                     </View>
 
                     <View style={styles.downloaderBody}>
-                        {activeDownloader === 'chat' ? (
-                            <ChatModelDownload
-                                visible
-                                closeModelRef={closeModelRef}
-                                closeDownloadingRef={closeDownloadingRef}
-                                onViewingModelChange={(v) => { downloaderViewingRef.current = v; }}
-                                onDownloadingModelChange={(d) => { downloaderDownloadingRef.current = d; }}
-                                onContinue={() => {
-                                    setActiveDownloader(null);
-                                    loadChatModels();
-                                }}
-                            />
-                        ) : null}
-                        {activeDownloader === 'vision' ? (
-                            <VisionModelDownloadingView
-                                visible
-                                onContinue={() => setActiveDownloader(null)}
-                            />
-                        ) : null}
-                        {activeDownloader === 'imagegen' ? (
-                            <ImageGenDownloadingView
-                                visible
-                                onContinue={() => setActiveDownloader(null)}
-                            />
-                        ) : null}
+                        <ChatModelDownload
+                            visible
+                            closeModelRef={closeModelRef}
+                            closeDownloadingRef={closeDownloadingRef}
+                            onViewingModelChange={(v) => { downloaderViewingRef.current = v; }}
+                            onDownloadingModelChange={(d) => { downloaderDownloadingRef.current = d; }}
+                            onContinue={() => {
+                                setActiveDownloader(null);
+                                loadChatModels();
+                            }}
+                        />
                     </View>
                 </View>
             ) : null}

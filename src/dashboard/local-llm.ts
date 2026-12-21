@@ -1218,6 +1218,7 @@ async function findVisionModelBundle(excludedId?: string): Promise<VisionModelBu
           mmprojPath: normalizeModelPath(projector.filePath),
         };
       }
+      continue;
     }
     if (entry?.filePath && entry.mmprojPath) {
       return {

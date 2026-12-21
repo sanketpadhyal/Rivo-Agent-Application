@@ -150,6 +150,7 @@ export async function getInstalledImageGenModel(): Promise<InstalledImageGenMode
                         sizeBytes: check.sizeBytes || entry?.sizeBytes || 0,
                     };
                 }
+                continue;
             }
             if (entry?.filePath) {
                 return {
