@@ -9253,6 +9253,15 @@ export default function ChatPage({
                 muted={voiceCallMuted}
                 captions={voiceCaptions}
                 rmsLevel={voiceCallRms}
+                models={chatModels}
+                activeModel={activeChatModel}
+                onSelectModel={(modelId) => {
+                    handleSelectChatModel(modelId).catch(() => { });
+                }}
+                onOpenModels={() => {
+                    endLiveVoiceCall();
+                    setModelsOpen(true);
+                }}
                 sttSheetVisible={sttSheetVisible}
                 sttStatus={sttDownloadStatus}
                 sttProgress={sttDownloadProgress}

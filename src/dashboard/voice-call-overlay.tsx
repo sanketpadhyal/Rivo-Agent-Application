@@ -4,8 +4,11 @@ import {
     Animated,
     BackHandler,
     DeviceEventEmitter,
+    Dimensions,
     Easing,
+    FlatList,
     Image,
+    type ImageSourcePropType,
     Keyboard,
     Modal,
     NativeModules,
@@ -43,6 +46,14 @@ export interface VoiceCaptionItem {
     text: string;
 }
 
+export interface VoiceCallModelOption {
+    id: string;
+    name: string;
+    summary?: string;
+    params?: string;
+    logo: ImageSourcePropType;
+}
+
 interface VoiceCallOverlayProps {
     introVisible: boolean;
     callVisible: boolean;
@@ -52,6 +63,10 @@ interface VoiceCallOverlayProps {
     muted: boolean;
     captions: VoiceCaptionItem[];
     rmsLevel: number;
+    models?: VoiceCallModelOption[];
+    activeModel?: VoiceCallModelOption | null;
+    onSelectModel?: (modelId: string) => void;
+    onOpenModels?: () => void;
     sttSheetVisible?: boolean;
     sttStatus?: string;
     sttProgress?: number;
@@ -180,6 +195,10 @@ export default function VoiceCallOverlay({
     muted,
     captions,
     rmsLevel,
+    models = [],
+    activeModel = null,
+    onSelectModel,
+    onOpenModels,
     sttSheetVisible = false,
     sttStatus = 'idle',
     sttProgress = 0,
@@ -207,8 +226,11 @@ export default function VoiceCallOverlay({
     const [keyboardMode, setKeyboardMode] = useState(false);
     const [typedText, setTypedText] = useState('');
     const [keyboardHeight, setKeyboardHeight] = useState(0);
+    const [modelPickerOpen, setModelPickerOpen] = useState(false);
+    const [modelSearch, setModelSearch] = useState('');
 
     const openAnim = useRef(new Animated.Value(0)).current;
+    const modelDropdownAnim = useRef(new Animated.Value(0)).current;
     const waveBars = useRef(Array.from({ length: 7 }, () => new Animated.Value(0.3))).current;
     const inputRef = useRef<TextInput>(null);
     const rmsRef = useRef(rmsLevel);
@@ -220,6 +242,9 @@ export default function VoiceCallOverlay({
             setElapsedSeconds(0);
             setKeyboardMode(false);
             setTypedText('');
+            setModelPickerOpen(false);
+            setModelSearch('');
+            modelDropdownAnim.setValue(0);
             Animated.timing(openAnim, {
                 toValue: 1,
                 duration: 260,
@@ -273,8 +298,30 @@ export default function VoiceCallOverlay({
     }, [callVisible]);
 
     useEffect(() => {
+        if (!callVisible) {
+            setModelPickerOpen(false);
+            setModelSearch('');
+            modelDropdownAnim.setValue(0);
+            return;
+        }
+        if (modelPickerOpen) {
+            modelDropdownAnim.setValue(0);
+            Animated.timing(modelDropdownAnim, {
+                toValue: 1,
+                duration: 180,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }).start();
+        }
+    }, [callVisible, modelDropdownAnim, modelPickerOpen]);
+
+    useEffect(() => {
         if (!callVisible) return undefined;
         const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+            if (modelPickerOpen) {
+                setModelPickerOpen(false);
+                return true;
+            }
             if (keyboardMode) {
                 setKeyboardMode(false);
                 Keyboard.dismiss();
@@ -284,7 +331,7 @@ export default function VoiceCallOverlay({
             return true;
         });
         return () => sub.remove();
-    }, [callVisible, keyboardMode, onEndCall]);
+    }, [callVisible, keyboardMode, modelPickerOpen, onEndCall]);
 
     useEffect(() => {
         if (!callVisible) return undefined;
@@ -336,6 +383,24 @@ export default function VoiceCallOverlay({
         Keyboard.dismiss();
         onSendTypedMessage(clean);
     }, [onSendTypedMessage, typedText]);
+
+    const trimmedModelSearch = modelSearch.trim().toLowerCase();
+    const filteredModels = trimmedModelSearch
+        ? models.filter(
+            (m) =>
+                m.name.toLowerCase().includes(trimmedModelSearch) ||
+                m.id.toLowerCase().includes(trimmedModelSearch),
+        )
+        : models;
+
+    const modelDropdownScale = modelDropdownAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.94, 1],
+    });
+    const modelDropdownTranslateY = modelDropdownAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [-8, 0],
+    });
 
     return (
         <>
@@ -537,9 +602,56 @@ export default function VoiceCallOverlay({
                             <Text style={[styles.timerText, { color: textPrimary }]}>
                                 {timerLabel}
                             </Text>
-                            <Text style={[styles.voiceCallLabel, { color: mutedColor }]}>
-                                Voice Call
-                            </Text>
+                            <View style={styles.topRightGroup}>
+                                <Text style={[styles.voiceCallLabel, { color: mutedColor }]}>
+                                    Voice Call
+                                </Text>
+                                <Pressable
+                                    onPress={() => {
+                                        Keyboard.dismiss();
+                                        setModelPickerOpen((prev) => !prev);
+                                    }}
+                                    accessibilityLabel={
+                                        activeModel
+                                            ? `Switch model (${activeModel.name})`
+                                            : 'Select model'
+                                    }
+                                    android_ripple={{
+                                        color: isDark
+                                            ? 'rgba(255,255,255,0.12)'
+                                            : 'rgba(15,23,42,0.08)',
+                                        borderless: false,
+                                    }}
+                                    style={[
+                                        styles.modelIconBtn,
+                                        {
+                                            backgroundColor: pillBg,
+                                            borderColor: isDark
+                                                ? 'rgba(255,255,255,0.1)'
+                                                : 'rgba(15,23,42,0.08)',
+                                        },
+                                    ]}
+                                >
+                                    {activeModel ? (
+                                        <Image
+                                            source={activeModel.logo}
+                                            style={styles.modelBtnLogo}
+                                            resizeMode="contain"
+                                        />
+                                    ) : (
+                                        <Svg width={18} height={18} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"
+                                                fill="none"
+                                                stroke={textPrimary}
+                                                strokeWidth={1.8}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </Svg>
+                                    )}
+                                </Pressable>
+                            </View>
                         </View>
 
                         <View style={styles.centerStage}>
@@ -745,6 +857,203 @@ export default function VoiceCallOverlay({
                                 </View>
                             )}
                         </View>
+
+                        {modelPickerOpen ? (
+                            <View style={styles.modelDropdownOverlay} pointerEvents="box-none">
+                                <Pressable
+                                    style={styles.modelDropdownBackdrop}
+                                    onPress={() => setModelPickerOpen(false)}
+                                />
+                                <Animated.View
+                                    style={[
+                                        styles.modelDropdownCard,
+                                        {
+                                            top: insets.top + 56,
+                                            right: 20,
+                                            backgroundColor: isDark ? '#242528' : '#FFFFFF',
+                                            borderColor: isDark
+                                                ? 'rgba(255, 255, 255, 0.1)'
+                                                : 'rgba(15, 23, 42, 0.1)',
+                                            opacity: modelDropdownAnim,
+                                            transform: [
+                                                { translateY: modelDropdownTranslateY },
+                                                { scale: modelDropdownScale },
+                                            ],
+                                        },
+                                    ]}
+                                >
+                                    <View
+                                        style={[
+                                            styles.modelSearchWrap,
+                                            {
+                                                borderBottomColor: isDark
+                                                    ? 'rgba(255, 255, 255, 0.08)'
+                                                    : 'rgba(15, 23, 42, 0.08)',
+                                            },
+                                        ]}
+                                    >
+                                        <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35"
+                                                fill="none"
+                                                stroke={mutedColor}
+                                                strokeWidth={2}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </Svg>
+                                        <TextInput
+                                            value={modelSearch}
+                                            onChangeText={setModelSearch}
+                                            placeholder="Find model..."
+                                            placeholderTextColor={mutedColor}
+                                            selectionColor={accentColor}
+                                            style={[styles.modelSearchInput, { color: textPrimary }]}
+                                        />
+                                        {modelSearch.length > 0 ? (
+                                            <Pressable
+                                                onPress={() => setModelSearch('')}
+                                                hitSlop={8}
+                                                accessibilityLabel="Clear search"
+                                            >
+                                                <Svg width={15} height={15} viewBox="0 0 24 24" accessible={false}>
+                                                    <Path
+                                                        d="M18 6L6 18M6 6l12 12"
+                                                        stroke={mutedColor}
+                                                        strokeWidth={2}
+                                                        strokeLinecap="round"
+                                                    />
+                                                </Svg>
+                                            </Pressable>
+                                        ) : null}
+                                    </View>
+
+                                    <FlatList
+                                        data={filteredModels}
+                                        keyExtractor={(item) => item.id}
+                                        style={[
+                                            styles.modelDropdownList,
+                                            {
+                                                maxHeight: Math.min(
+                                                    312,
+                                                    Math.round(Dimensions.get('window').height * 0.44),
+                                                ),
+                                            },
+                                        ]}
+                                        keyboardShouldPersistTaps="handled"
+                                        showsVerticalScrollIndicator={filteredModels.length > 5}
+                                        ListEmptyComponent={
+                                            <View style={styles.modelEmptyRow}>
+                                                <Text style={[styles.modelEmptyText, { color: mutedColor }]}>
+                                                    {models.length === 0
+                                                        ? 'No chat models downloaded'
+                                                        : 'No matching models'}
+                                                </Text>
+                                            </View>
+                                        }
+                                        renderItem={({ item: m }) => {
+                                            const selected = m.id === activeModel?.id;
+                                            return (
+                                                <Pressable
+                                                    onPress={() => {
+                                                        setModelPickerOpen(false);
+                                                        setModelSearch('');
+                                                        onSelectModel?.(m.id);
+                                                    }}
+                                                    android_ripple={{
+                                                        color: isDark
+                                                            ? 'rgba(255, 255, 255, 0.07)'
+                                                            : 'rgba(15, 23, 42, 0.05)',
+                                                    }}
+                                                    style={[
+                                                        styles.modelOptionRow,
+                                                        selected && {
+                                                            backgroundColor: isDark
+                                                                ? 'rgba(255, 255, 255, 0.06)'
+                                                                : 'rgba(15, 23, 42, 0.04)',
+                                                        },
+                                                    ]}
+                                                >
+                                                    <View
+                                                        style={[
+                                                            styles.modelOptionLogoWrap,
+                                                            {
+                                                                backgroundColor: isDark
+                                                                    ? 'rgba(255, 255, 255, 0.06)'
+                                                                    : 'rgba(15, 23, 42, 0.05)',
+                                                            },
+                                                        ]}
+                                                    >
+                                                        <Image
+                                                            source={m.logo}
+                                                            style={styles.modelOptionLogo}
+                                                            resizeMode="contain"
+                                                        />
+                                                    </View>
+                                                    <View style={styles.modelOptionCopy}>
+                                                        <Text numberOfLines={1} style={[styles.modelOptionText, { color: textPrimary }]}>
+                                                            {m.name}
+                                                        </Text>
+                                                        <Text numberOfLines={2} style={[styles.modelOptionSummary, { color: mutedColor }]}>
+                                                            {m.summary || 'Custom model for local chat'}
+                                                        </Text>
+                                                    </View>
+                                                    {selected ? (
+                                                        <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                                                            <Path
+                                                                d="M5 13l4 4L19 7"
+                                                                fill="none"
+                                                                stroke={accentColor}
+                                                                strokeWidth={2.2}
+                                                                strokeLinecap="round"
+                                                                strokeLinejoin="round"
+                                                            />
+                                                        </Svg>
+                                                    ) : m.params ? (
+                                                        <Text style={[styles.modelOptionParams, { color: mutedColor }]}>
+                                                            {m.params}
+                                                        </Text>
+                                                    ) : null}
+                                                </Pressable>
+                                            );
+                                        }}
+                                    />
+
+                                    <Pressable
+                                        onPress={() => {
+                                            setModelPickerOpen(false);
+                                            setModelSearch('');
+                                            onOpenModels?.();
+                                        }}
+                                        android_ripple={{
+                                            color: isDark
+                                                ? 'rgba(255, 255, 255, 0.07)'
+                                                : 'rgba(15, 23, 42, 0.05)',
+                                        }}
+                                        style={[
+                                            styles.modelManageRow,
+                                            {
+                                                borderTopColor: isDark
+                                                    ? 'rgba(255, 255, 255, 0.08)'
+                                                    : 'rgba(15, 23, 42, 0.08)',
+                                            },
+                                        ]}
+                                    >
+                                        <Svg width={16} height={16} viewBox="0 0 24 24" accessible={false}>
+                                            <Path
+                                                d="M12 5v14M5 12h14"
+                                                stroke={accentColor}
+                                                strokeWidth={2}
+                                                strokeLinecap="round"
+                                            />
+                                        </Svg>
+                                        <Text style={[styles.modelManageText, { color: accentColor }]}>
+                                            Download & Manage Models
+                                        </Text>
+                                    </Pressable>
+                                </Animated.View>
+                            </View>
+                        ) : null}
                     </Animated.View>
                 </Modal>
             ) : null}
@@ -831,6 +1140,121 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '600',
         letterSpacing: 0.2,
+    },
+    topRightGroup: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    modelIconBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        borderWidth: StyleSheet.hairlineWidth,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+    },
+    modelBtnLogo: {
+        width: 20,
+        height: 20,
+    },
+    modelDropdownOverlay: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+        zIndex: 50,
+    },
+    modelDropdownBackdrop: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+    },
+    modelDropdownCard: {
+        position: 'absolute',
+        width: 288,
+        borderRadius: 16,
+        borderWidth: 1,
+        overflow: 'hidden',
+        elevation: 10,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.28,
+        shadowRadius: 18,
+    },
+    modelSearchWrap: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 13,
+        paddingVertical: 10,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    modelSearchInput: {
+        flex: 1,
+        fontSize: 14,
+        padding: 0,
+    },
+    modelDropdownList: {
+        flexGrow: 0,
+    },
+    modelEmptyRow: {
+        paddingHorizontal: 16,
+        paddingVertical: 20,
+        alignItems: 'center',
+    },
+    modelEmptyText: {
+        fontSize: 13.5,
+    },
+    modelOptionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 11,
+        paddingHorizontal: 13,
+        paddingVertical: 11,
+    },
+    modelOptionLogoWrap: {
+        width: 34,
+        height: 34,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    modelOptionLogo: {
+        width: 20,
+        height: 20,
+    },
+    modelOptionCopy: {
+        flex: 1,
+        gap: 2,
+    },
+    modelOptionText: {
+        fontSize: 14.5,
+        fontWeight: '600',
+    },
+    modelOptionSummary: {
+        fontSize: 12,
+        lineHeight: 16,
+    },
+    modelOptionParams: {
+        fontSize: 12,
+        fontWeight: '500',
+    },
+    modelManageRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 14,
+        paddingVertical: 13,
+        borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    modelManageText: {
+        fontSize: 14,
+        fontWeight: '600',
     },
     topRightPill: {
         flexDirection: 'row',
