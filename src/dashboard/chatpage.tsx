@@ -79,6 +79,18 @@ import VoiceCallOverlay, {
     type VoiceCaptionItem,
 } from './voice-call-overlay';
 import {
+    STT_MODEL,
+    cancelSttModelDownload,
+    checkSttModelDownloaded,
+    ensureWhisperReady,
+    getSttDownloadState,
+    releaseWhisperContext,
+    rivoAudioVad,
+    startSttModelDownload,
+    transcribeUtteranceFile,
+    type SttDownloadSnapshot,
+} from './local-stt';
+import {
     buildContributionWeeks,
     createEmptyTokenUsage,
     estimateTokens,
@@ -5906,12 +5918,22 @@ export default function ChatPage({
     const [voiceCallMuted, setVoiceCallMuted] = useState(false);
     const [voiceCallRms, setVoiceCallRms] = useState(0.2);
     const [voiceCaptions, setVoiceCaptions] = useState<VoiceCaptionItem[]>([]);
+    const [sttSheetVisible, setSttSheetVisible] = useState(false);
+    const [sttDownloadStatus, setSttDownloadStatus] = useState('idle');
+    const [sttDownloadProgress, setSttDownloadProgress] = useState(0);
+    const [sttDownloadedMb, setSttDownloadedMb] = useState(0);
+    const [sttTotalMb, setSttTotalMb] = useState(STT_MODEL.expectedBytes / (1024 * 1024));
+    const [sttSpeedMbps, setSttSpeedMbps] = useState(0);
+    const [sttDownloadError, setSttDownloadError] = useState('');
     const voiceCallActiveRef = useRef(false);
     const voiceCallMutedRef = useRef(false);
     const voiceCallPhaseRef = useRef<VoiceCallPhase>('listening');
     const voiceCallTurnSerialRef = useRef(0);
     const voiceCallSpeechSerialRef = useRef(0);
     const voiceCallResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const sttModelPathRef = useRef('');
+    const sttTranscribingRef = useRef(false);
+    const sttPendingLaunchRef = useRef(false);
     const messagesRef = useRef(messages);
     messagesRef.current = messages;
 
@@ -5927,12 +5949,32 @@ export default function ChatPage({
         if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
         voiceCallPhaseRef.current = 'listening';
         setVoiceCallPhase('listening');
-        if (rivoVoiceInput?.startCallListening) {
+        if (rivoAudioVad) {
+            rivoAudioVad.resume().catch(() => {
+                rivoAudioVad?.start().catch(() => { });
+            });
+        } else if (rivoVoiceInput?.startCallListening) {
             rivoVoiceInput.startCallListening().catch(() => { });
         } else {
             rivoVoiceInput?.startListening().catch(() => { });
         }
     }, [clearVoiceCallResumeTimer, rivoVoiceInput]);
+
+    const pauseCallRecognition = useCallback((releaseMic: boolean) => {
+        if (rivoAudioVad) {
+            if (releaseMic) {
+                rivoAudioVad.stop().catch(() => { });
+            } else {
+                rivoAudioVad.pause().catch(() => { });
+            }
+        } else if (releaseMic && rivoVoiceInput?.stopCallListening) {
+            rivoVoiceInput.stopCallListening().catch(() => { });
+        } else if (rivoVoiceInput?.pauseCallListening) {
+            rivoVoiceInput.pauseCallListening().catch(() => { });
+        } else {
+            rivoVoiceInput?.cancelListening().catch(() => { });
+        }
+    }, [rivoVoiceInput]);
 
     const scheduleCallRecognitionResume = useCallback((delayMs = 260) => {
         clearVoiceCallResumeTimer();
@@ -5948,7 +5990,8 @@ export default function ChatPage({
             if (
                 voiceCallActiveRef.current &&
                 !voiceCallMutedRef.current &&
-                voiceCallPhaseRef.current !== 'thinking'
+                voiceCallPhaseRef.current !== 'thinking' &&
+                voiceCallPhaseRef.current !== 'transcribing'
             ) {
                 startCallRecognition();
             }
@@ -5959,22 +6002,20 @@ export default function ChatPage({
         clearVoiceCallResumeTimer();
         voiceCallActiveRef.current = false;
         voiceCallMutedRef.current = false;
+        sttTranscribingRef.current = false;
         voiceCallTurnSerialRef.current += 1;
         setVoiceCallVisible(false);
         setVoiceCallMuted(false);
         setVoiceCallPhase('listening');
-        if (rivoVoiceInput?.stopCallListening) {
-            rivoVoiceInput.stopCallListening().catch(() => { });
-        } else {
-            rivoVoiceInput?.cancelListening().catch(() => { });
-        }
+        pauseCallRecognition(true);
         rivoVoiceInput?.setCallSilentMode?.(false);
         stopReplySpeech();
         stopLocalGeneration();
+        releaseWhisperContext().catch(() => { });
         rivoVoiceCallNative?.setMuted?.(false);
         rivoVoiceCallNative?.stopCall().catch(() => { });
         headerModeAnim.setValue(messagesRef.current.length > 0 ? 1 : 0);
-    }, [clearVoiceCallResumeTimer, headerModeAnim, rivoVoiceInput, stopReplySpeech]);
+    }, [clearVoiceCallResumeTimer, headerModeAnim, pauseCallRecognition, rivoVoiceInput, stopReplySpeech]);
 
     const handleVoiceCallTurn = useCallback(async (rawText: string) => {
         const clean = rawText.trim();
@@ -5984,11 +6025,7 @@ export default function ChatPage({
         const turnSerial = voiceCallTurnSerialRef.current + 1;
         voiceCallTurnSerialRef.current = turnSerial;
         voiceCallSpeechSerialRef.current = 0;
-        if (rivoVoiceInput?.pauseCallListening) {
-            rivoVoiceInput.pauseCallListening().catch(() => { });
-        } else {
-            rivoVoiceInput?.cancelListening().catch(() => { });
-        }
+        pauseCallRecognition(false);
         stopReplySpeech();
 
         const userMsgId = `${Date.now()}_vc_u`;
@@ -6059,18 +6096,28 @@ export default function ChatPage({
         activeChatModel,
         appSettings.voiceSpeed,
         clearVoiceCallResumeTimer,
+        pauseCallRecognition,
         profile,
-        rivoVoiceInput,
         scheduleCallRecognitionResume,
         stopReplySpeech,
     ]);
 
-    const beginLiveVoiceCall = useCallback(async () => {
-        const granted = await ensureVoiceCallPermissions();
-        if (!granted) {
-            Alert.alert('Microphone permission', 'Allow microphone access to use Rivo AI Voice Call.');
-            return;
+    const applySttDownloadSnapshot = useCallback((snap: SttDownloadSnapshot | null) => {
+        if (!snap || (snap.modelId && snap.modelId !== STT_MODEL.id)) return;
+        const total = snap.totalBytes > 0 ? snap.totalBytes : STT_MODEL.expectedBytes;
+        const written = Math.max(0, snap.bytesWritten || 0);
+        setSttDownloadStatus(snap.status || 'idle');
+        setSttDownloadedMb(written / (1024 * 1024));
+        setSttTotalMb(total / (1024 * 1024));
+        setSttDownloadProgress(total > 0 ? Math.min(1, written / total) : 0);
+        setSttSpeedMbps(snap.speedBps > 0 ? snap.speedBps / (1024 * 1024) : 0);
+        setSttDownloadError(snap.errorMessage || '');
+        if (snap.status === 'done' && snap.filePath) {
+            sttModelPathRef.current = snap.filePath;
         }
+    }, []);
+
+    const launchLiveVoiceCallWithModel = useCallback(async (modelPath: string) => {
         Keyboard.dismiss();
         clearVoiceCallResumeTimer();
         stopLocalGeneration();
@@ -6078,6 +6125,8 @@ export default function ChatPage({
         if (voiceListeningRef.current) {
             cancelVoiceListening();
         }
+        sttModelPathRef.current = modelPath;
+        sttTranscribingRef.current = false;
         voiceCallActiveRef.current = true;
         voiceCallMutedRef.current = false;
         voiceCallTurnSerialRef.current += 1;
@@ -6093,14 +6142,78 @@ export default function ChatPage({
         );
         setVoiceCallVisible(true);
         rivoVoiceCallNative?.setMuted?.(false);
-        try {
-            await rivoVoiceCallNative?.startCall();
-        } catch {
-        }
+
+        await Promise.all([
+            rivoVoiceCallNative?.startCall().catch(() => false),
+            rivoAudioVad && modelPath
+                ? ensureWhisperReady(modelPath).catch(() => null)
+                : Promise.resolve(null),
+        ]);
         if (voiceCallActiveRef.current && !voiceCallMutedRef.current) {
-            scheduleCallRecognitionResume(180);
+            scheduleCallRecognitionResume(120);
         }
     }, [cancelVoiceListening, clearVoiceCallResumeTimer, scheduleCallRecognitionResume, stopReplySpeech]);
+
+    const beginLiveVoiceCall = useCallback(async () => {
+        const granted = await ensureVoiceCallPermissions();
+        if (!granted) {
+            Alert.alert('Microphone permission', 'Allow microphone access to use Rivo AI Voice Call.');
+            return;
+        }
+        if (rivoAudioVad) {
+            const check = await checkSttModelDownloaded();
+            if (!check.exists) {
+                const snap = await getSttDownloadState();
+                applySttDownloadSnapshot(snap);
+                sttPendingLaunchRef.current = true;
+                setSttSheetVisible(true);
+                return;
+            }
+            await launchLiveVoiceCallWithModel(check.filePath);
+            return;
+        }
+        await launchLiveVoiceCallWithModel('');
+    }, [applySttDownloadSnapshot, launchLiveVoiceCallWithModel]);
+
+    const handleStartSttDownload = useCallback(async () => {
+        setSttDownloadError('');
+        setSttDownloadStatus('downloading');
+        sttPendingLaunchRef.current = true;
+        const ok = await startSttModelDownload();
+        if (!ok) {
+            setSttDownloadStatus('error');
+            setSttDownloadError('Unable to start offline voice model download.');
+        }
+    }, []);
+
+    const handleCancelSttDownload = useCallback(async () => {
+        sttPendingLaunchRef.current = false;
+        await cancelSttModelDownload();
+        setSttDownloadStatus('idle');
+        setSttDownloadProgress(0);
+        setSttDownloadedMb(0);
+        setSttSpeedMbps(0);
+        setSttDownloadError('');
+    }, []);
+
+    useEffect(() => {
+        if (!sttSheetVisible) return undefined;
+        const sub = DeviceEventEmitter.addListener(
+            'RivoModelDownloadProgress',
+            (snap?: SttDownloadSnapshot) => {
+                if (!snap || snap.modelId !== STT_MODEL.id) return;
+                applySttDownloadSnapshot(snap);
+                if (snap.status === 'done' && snap.filePath) {
+                    setSttSheetVisible(false);
+                    if (sttPendingLaunchRef.current) {
+                        sttPendingLaunchRef.current = false;
+                        launchLiveVoiceCallWithModel(snap.filePath).catch(() => { });
+                    }
+                }
+            },
+        );
+        return () => sub.remove();
+    }, [applySttDownloadSnapshot, launchLiveVoiceCallWithModel, sttSheetVisible]);
 
     const handleVoiceCallPress = useCallback(async () => {
         triggerHaptic('tap');
@@ -6122,11 +6235,7 @@ export default function ChatPage({
         setVoiceCallMuted(nextMuted);
         rivoVoiceCallNative?.setMuted?.(nextMuted);
         if (nextMuted) {
-            if (rivoVoiceInput?.pauseCallListening) {
-                rivoVoiceInput.pauseCallListening().catch(() => { });
-            } else {
-                rivoVoiceInput?.cancelListening().catch(() => { });
-            }
+            pauseCallRecognition(true);
             if (voiceCallPhaseRef.current === 'listening') {
                 voiceCallPhaseRef.current = 'muted';
                 setVoiceCallPhase('muted');
@@ -6134,22 +6243,19 @@ export default function ChatPage({
         } else if (voiceCallPhaseRef.current === 'muted' || voiceCallPhaseRef.current === 'listening') {
             startCallRecognition();
         }
-    }, [clearVoiceCallResumeTimer, rivoVoiceInput, startCallRecognition]);
+    }, [clearVoiceCallResumeTimer, pauseCallRecognition, startCallRecognition]);
 
     useEffect(() => {
         return () => {
             clearVoiceCallResumeTimer();
             if (voiceCallActiveRef.current) {
                 voiceCallActiveRef.current = false;
-                if (rivoVoiceInput?.stopCallListening) {
-                    rivoVoiceInput.stopCallListening().catch(() => { });
-                } else {
-                    rivoVoiceInput?.cancelListening().catch(() => { });
-                }
+                pauseCallRecognition(true);
+                releaseWhisperContext().catch(() => { });
                 rivoVoiceCallNative?.stopCall().catch(() => { });
             }
         };
-    }, [clearVoiceCallResumeTimer, rivoVoiceInput]);
+    }, [clearVoiceCallResumeTimer, pauseCallRecognition]);
 
     useEffect(() => {
         if (!voiceCallVisible) return undefined;
@@ -6159,9 +6265,68 @@ export default function ChatPage({
                 setVoiceCallRms(payload.rms);
             }
         });
+        const vadSub = DeviceEventEmitter.addListener(
+            'rivoVadUtterance',
+            async (payload?: { path?: string; durationMs?: number }) => {
+                const wavPath = payload?.path;
+                if (!wavPath) return;
+                if (!voiceCallActiveRef.current || voiceCallMutedRef.current) {
+                    rivoAudioVad?.deleteFile?.(wavPath).catch(() => { });
+                    return;
+                }
+                if (voiceCallPhaseRef.current !== 'listening' || sttTranscribingRef.current) {
+                    rivoAudioVad?.deleteFile?.(wavPath).catch(() => { });
+                    return;
+                }
+                const modelPath = sttModelPathRef.current;
+                if (!modelPath) {
+                    rivoAudioVad?.deleteFile?.(wavPath).catch(() => { });
+                    scheduleCallRecognitionResume(180);
+                    return;
+                }
+                sttTranscribingRef.current = true;
+                const turnBefore = voiceCallTurnSerialRef.current;
+                voiceCallPhaseRef.current = 'transcribing';
+                setVoiceCallPhase('transcribing');
+                try {
+                    const text = await transcribeUtteranceFile(wavPath, modelPath);
+                    if (
+                        !voiceCallActiveRef.current ||
+                        voiceCallMutedRef.current ||
+                        voiceCallTurnSerialRef.current !== turnBefore
+                    ) {
+                        return;
+                    }
+                    if (text) {
+                        handleVoiceCallTurn(text);
+                    } else {
+                        scheduleCallRecognitionResume(160);
+                    }
+                } catch {
+                    if (
+                        voiceCallActiveRef.current &&
+                        !voiceCallMutedRef.current &&
+                        voiceCallTurnSerialRef.current === turnBefore
+                    ) {
+                        scheduleCallRecognitionResume(240);
+                    }
+                } finally {
+                    sttTranscribingRef.current = false;
+                }
+            },
+        );
+        const vadErrSub = DeviceEventEmitter.addListener(
+            'rivoVadError',
+            (payload?: { message?: string }) => {
+                if (!voiceCallActiveRef.current) return;
+                endLiveVoiceCall();
+                Alert.alert('Microphone error', payload?.message || 'Unable to access microphone.');
+            },
+        );
         const resSub = DeviceEventEmitter.addListener(
             'rivoVoiceResult',
             (payload?: { text?: string; isFinal?: boolean }) => {
+                if (rivoAudioVad) return;
                 if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
                 if (voiceCallPhaseRef.current !== 'listening') return;
                 if (payload?.isFinal && payload.text?.trim()) {
@@ -6170,6 +6335,7 @@ export default function ChatPage({
             },
         );
         const errSub = DeviceEventEmitter.addListener('rivoVoiceError', (payload?: { code?: number }) => {
+            if (rivoAudioVad) return;
             if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
             if (voiceCallPhaseRef.current !== 'listening') return;
             if (payload?.code === 9) {
@@ -6203,6 +6369,8 @@ export default function ChatPage({
         });
         return () => {
             rmsSub.remove();
+            vadSub.remove();
+            vadErrSub.remove();
             resSub.remove();
             errSub.remove();
             speechSub.remove();
@@ -9085,6 +9253,19 @@ export default function ChatPage({
                 muted={voiceCallMuted}
                 captions={voiceCaptions}
                 rmsLevel={voiceCallRms}
+                sttSheetVisible={sttSheetVisible}
+                sttStatus={sttDownloadStatus}
+                sttProgress={sttDownloadProgress}
+                sttDownloadedMb={sttDownloadedMb}
+                sttTotalMb={sttTotalMb}
+                sttSpeedMbps={sttSpeedMbps}
+                sttError={sttDownloadError}
+                onCloseSttSheet={() => {
+                    sttPendingLaunchRef.current = false;
+                    setSttSheetVisible(false);
+                }}
+                onStartSttDownload={handleStartSttDownload}
+                onCancelSttDownload={handleCancelSttDownload}
                 onCloseIntro={() => setVoiceIntroVisible(false)}
                 onContinueIntro={async () => {
                     await markVoiceCallIntroSeen();

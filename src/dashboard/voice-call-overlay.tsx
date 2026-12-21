@@ -35,7 +35,7 @@ const WAVE_COLORS = [
     '#3B82F6',
 ];
 
-export type VoiceCallPhase = 'listening' | 'thinking' | 'speaking' | 'muted';
+export type VoiceCallPhase = 'listening' | 'transcribing' | 'thinking' | 'speaking' | 'muted';
 
 export interface VoiceCaptionItem {
     id: string;
@@ -52,6 +52,16 @@ interface VoiceCallOverlayProps {
     muted: boolean;
     captions: VoiceCaptionItem[];
     rmsLevel: number;
+    sttSheetVisible?: boolean;
+    sttStatus?: string;
+    sttProgress?: number;
+    sttDownloadedMb?: number;
+    sttTotalMb?: number;
+    sttSpeedMbps?: number;
+    sttError?: string;
+    onCloseSttSheet?: () => void;
+    onStartSttDownload?: () => void;
+    onCancelSttDownload?: () => void;
     onCloseIntro: () => void;
     onContinueIntro: () => void;
     onEndCall: () => void;
@@ -170,6 +180,16 @@ export default function VoiceCallOverlay({
     muted,
     captions,
     rmsLevel,
+    sttSheetVisible = false,
+    sttStatus = 'idle',
+    sttProgress = 0,
+    sttDownloadedMb = 0,
+    sttTotalMb = 57,
+    sttSpeedMbps = 0,
+    sttError = '',
+    onCloseSttSheet,
+    onStartSttDownload,
+    onCancelSttDownload,
     onCloseIntro,
     onContinueIntro,
     onEndCall,
@@ -279,7 +299,7 @@ export default function VoiceCallOverlay({
                 } else if (phase === 'speaking') {
                     const wave = 0.35 + 0.65 * Math.abs(Math.sin(tick * 1.45 + idx * 0.65));
                     target = Math.min(1, wave * envelope[idx]);
-                } else if (phase === 'thinking') {
+                } else if (phase === 'thinking' || phase === 'transcribing') {
                     const pulse = 0.3 + 0.42 * Math.abs(Math.sin(tick * 0.95 + idx * 0.75));
                     target = Math.min(0.85, pulse * envelope[idx]);
                 } else {
@@ -409,6 +429,80 @@ export default function VoiceCallOverlay({
                 </View>
             </BottomSheet>
 
+            <BottomSheet
+                visible={sttSheetVisible}
+                onClose={() => onCloseSttSheet?.()}
+                header={
+                    <View style={styles.introHeader}>
+                        <Image source={RIVO_LOGO} style={styles.introLogo} />
+                        <Text style={[styles.introTitle, { color: textPrimary }]}>
+                            Offline voice model
+                        </Text>
+                    </View>
+                }
+                footer={
+                    <View style={styles.introFooter}>
+                        {sttStatus === 'downloading' ? (
+                            <Pressable
+                                onPress={() => onCancelSttDownload?.()}
+                                android_ripple={{ color: 'rgba(255,255,255,0.12)' }}
+                                style={[styles.continueBtn, { backgroundColor: pillBg }]}
+                            >
+                                <Text style={[styles.continueBtnText, { color: textPrimary }]}>
+                                    Cancel download
+                                </Text>
+                            </Pressable>
+                        ) : (
+                            <Pressable
+                                onPress={() => onStartSttDownload?.()}
+                                android_ripple={{ color: 'rgba(255,255,255,0.2)' }}
+                                style={[styles.continueBtn, { backgroundColor: accentColor }]}
+                            >
+                                <Text style={styles.continueBtnText}>
+                                    {sttStatus === 'error'
+                                        ? 'Retry download (57 MB)'
+                                        : 'Download (57 MB)'}
+                                </Text>
+                            </Pressable>
+                        )}
+                    </View>
+                }
+            >
+                <View style={styles.sttBody}>
+                    <Text style={[styles.introItemBody, { color: mutedColor, textAlign: 'center' }]}>
+                        One-time download for private offline Voice Call with zero Google mic beep. Works smoothly on Indian English and English.
+                    </Text>
+                    {sttStatus === 'downloading' || sttProgress > 0 ? (
+                        <View style={styles.sttProgressBlock}>
+                            <View style={[styles.sttTrack, { backgroundColor: pillBg }]}>
+                                <View
+                                    style={[
+                                        styles.sttFill,
+                                        {
+                                            backgroundColor: accentColor,
+                                            width: `${Math.min(100, Math.max(2, Math.round(sttProgress * 100)))}%`,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                            <View style={styles.sttMetaRow}>
+                                <Text style={[styles.sttMetaText, { color: textPrimary }]}>
+                                    {`${sttDownloadedMb.toFixed(1)} / ${sttTotalMb.toFixed(1)} MB (${Math.round(sttProgress * 100)}%)`}
+                                </Text>
+                                {sttSpeedMbps > 0 ? (
+                                    <Text style={[styles.sttMetaText, { color: mutedColor }]}>
+                                        {`${sttSpeedMbps.toFixed(1)} MB/s`}
+                                    </Text>
+                                ) : null}
+                            </View>
+                        </View>
+                    ) : null}
+                    {sttStatus === 'error' && sttError ? (
+                        <Text style={styles.sttErrorText}>{sttError}</Text>
+                    ) : null}
+                </View>
+            </BottomSheet>
+
             {mounted ? (
                 <Modal
                     visible={mounted}
@@ -451,7 +545,7 @@ export default function VoiceCallOverlay({
                         <View style={styles.centerStage}>
                             {(() => {
                                 const showGif =
-                                    !muted && (phase === 'thinking' || phase === 'speaking');
+                                    !muted && (phase === 'thinking' || phase === 'transcribing' || phase === 'speaking');
                                 return (
                                     <View style={styles.centerLogoBox}>
                                         <Image
@@ -487,11 +581,13 @@ export default function VoiceCallOverlay({
                             <Text style={[styles.phaseHint, { color: mutedColor }]}>
                                 {muted || phase === 'muted'
                                     ? 'Muted'
-                                    : phase === 'thinking'
-                                        ? 'Thinking...'
-                                        : phase === 'speaking'
-                                            ? 'Speaking'
-                                            : 'Listening...'}
+                                    : phase === 'transcribing'
+                                        ? 'Understanding...'
+                                        : phase === 'thinking'
+                                            ? 'Thinking...'
+                                            : phase === 'speaking'
+                                                ? 'Speaking'
+                                                : 'Listening...'}
                             </Text>
                         </View>
 
@@ -863,5 +959,38 @@ const styles = StyleSheet.create({
     },
     typedInput: {
         fontSize: 16,
+    },
+    sttBody: {
+        paddingHorizontal: 10,
+        paddingVertical: 12,
+        gap: 16,
+    },
+    sttProgressBlock: {
+        gap: 8,
+    },
+    sttTrack: {
+        height: 8,
+        borderRadius: 4,
+        overflow: 'hidden',
+        width: '100%',
+    },
+    sttFill: {
+        height: '100%',
+        borderRadius: 4,
+    },
+    sttMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    sttMetaText: {
+        fontSize: 13,
+        fontWeight: '500',
+        fontVariant: ['tabular-nums'],
+    },
+    sttErrorText: {
+        color: '#EF4444',
+        fontSize: 13,
+        textAlign: 'center',
     },
 });
