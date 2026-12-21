@@ -4008,24 +4008,9 @@ export default function ChatPage({
     const lastRmsAtRef = useRef(0);
     const composerWhisperRef = useRef(false);
     const composerWhisperPathRef = useRef('');
+    const openComposerSttSheetRef = useRef<(() => void) | null>(null);
     const eqLevelsRef = useRef<number[]>(Array.from({ length: 22 }, () => 0.16));
     const eqBars = useRef(Array.from({ length: 22 }, () => new Animated.Value(0.16))).current;
-
-    const rivoVoiceInput = useMemo(
-        () =>
-            Platform.OS === 'android'
-                ? (NativeModules.RivoVoiceInput as {
-                    startListening: () => Promise<boolean>;
-                    stopListening: () => Promise<boolean>;
-                    cancelListening: () => Promise<boolean>;
-                    startCallListening?: () => Promise<boolean>;
-                    pauseCallListening?: () => Promise<boolean>;
-                    stopCallListening?: () => Promise<boolean>;
-                    setCallSilentMode?: (enabled: boolean) => void;
-                } | undefined)
-                : undefined,
-        [],
-    );
 
     const animateVoiceBar = useCallback((open: boolean) => {
         LayoutAnimation.configureNext(
@@ -4068,8 +4053,8 @@ export default function ChatPage({
 
     const startVoiceListening = useCallback(async () => {
         if (voiceListeningRef.current) return;
-        if (!rivoVoiceInput && !rivoAudioVad) {
-            Alert.alert('Voice input', 'Update the Android build to use live speech input.');
+        if (!rivoAudioVad?.beginManualCapture) {
+            Alert.alert('Voice input', 'Update the Android build to use offline voice input.');
             return;
         }
         try {
@@ -4085,6 +4070,11 @@ export default function ChatPage({
             if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
                 return;
             }
+            const stt = await checkSttModelDownloaded();
+            if (!stt.exists || !stt.filePath) {
+                openComposerSttSheetRef.current?.();
+                return;
+            }
             Keyboard.dismiss();
             triggerHaptic('tap');
             voiceCancelledRef.current = false;
@@ -4092,22 +4082,13 @@ export default function ChatPage({
             eqLevelsRef.current = Array.from({ length: 22 }, () => 0.16);
             eqBars.forEach((b) => b.setValue(0.16));
             setVoiceSeconds(0);
+            composerWhisperRef.current = true;
+            composerWhisperPathRef.current = stt.filePath;
             voiceListeningRef.current = true;
             setVoiceListening(true);
             animateVoiceBar(true);
-
-            if (rivoAudioVad?.beginManualCapture) {
-                const stt = await checkSttModelDownloaded();
-                if (stt.exists && stt.filePath) {
-                    composerWhisperRef.current = true;
-                    composerWhisperPathRef.current = stt.filePath;
-                    await rivoAudioVad.beginManualCapture();
-                    ensureWhisperReady(stt.filePath).catch(() => { });
-                    return;
-                }
-            }
-            composerWhisperRef.current = false;
-            await rivoVoiceInput?.startListening();
+            await rivoAudioVad.beginManualCapture();
+            ensureWhisperReady(stt.filePath).catch(() => { });
         } catch (err) {
             composerWhisperRef.current = false;
             voiceListeningRef.current = false;
@@ -4115,10 +4096,10 @@ export default function ChatPage({
             animateVoiceBar(false);
             Alert.alert(
                 'Voice input',
-                err instanceof Error ? err.message : 'Unable to start speech recognition.',
+                err instanceof Error ? err.message : 'Unable to start offline voice input.',
             );
         }
-    }, [animateVoiceBar, eqBars, rivoVoiceInput]);
+    }, [animateVoiceBar, eqBars]);
 
     const stopVoiceListening = useCallback(() => {
         if (!voiceListeningRef.current) return;
@@ -4152,28 +4133,19 @@ export default function ChatPage({
                 });
             return;
         }
-        rivoVoiceInput?.stopListening().catch(() => { });
-        setTimeout(() => {
-            if (voiceListeningRef.current) {
-                finishVoiceListening(true);
-            }
-        }, 450);
-    }, [finishVoiceListening, rivoVoiceInput]);
+        finishVoiceListening(false);
+    }, [finishVoiceListening]);
 
     const cancelVoiceListening = useCallback(() => {
         if (!voiceListeningRef.current) return;
         triggerHaptic('tap');
         voiceCancelledRef.current = true;
         voiceTranscriptRef.current = '';
-        if (composerWhisperRef.current) {
-            composerWhisperRef.current = false;
-            rivoAudioVad?.cancelManualCapture?.().catch(() => { });
-            rivoAudioVad?.stop().catch(() => { });
-        } else {
-            rivoVoiceInput?.cancelListening().catch(() => { });
-        }
+        composerWhisperRef.current = false;
+        rivoAudioVad?.cancelManualCapture?.().catch(() => { });
+        rivoAudioVad?.stop().catch(() => { });
         finishVoiceListening(false);
-    }, [finishVoiceListening, rivoVoiceInput]);
+    }, [finishVoiceListening]);
 
     useEffect(() => {
         if (!voiceListening) return undefined;
@@ -4209,33 +4181,12 @@ export default function ChatPage({
                 }).start();
             });
         });
-        const resSub = DeviceEventEmitter.addListener(
-            'rivoVoiceResult',
-            (payload?: { text?: string; isFinal?: boolean }) => {
-                if (composerWhisperRef.current) return;
-                if (!voiceListeningRef.current || voiceCancelledRef.current) return;
-                const text = (payload?.text || '').trim();
-                if (text) {
-                    voiceTranscriptRef.current = text;
-                }
-                if (payload?.isFinal) {
-                    finishVoiceListening(true);
-                }
-            },
-        );
-        const errSub = DeviceEventEmitter.addListener('rivoVoiceError', () => {
-            if (composerWhisperRef.current) return;
-            if (!voiceListeningRef.current) return;
-            finishVoiceListening(!voiceCancelledRef.current);
-        });
         return () => {
             clearInterval(timer);
             clearInterval(idleDecayTimer);
             rmsSub.remove();
-            resSub.remove();
-            errSub.remove();
         };
-    }, [eqBars, finishVoiceListening, voiceListening]);
+    }, [eqBars, voiceListening]);
 
     const stopReplySpeech = useCallback(() => {
         speechRequest.current = { serial: speechRequest.current.serial + 1, messageId: null };
@@ -6025,12 +5976,8 @@ export default function ChatPage({
             rivoAudioVad.resume().catch(() => {
                 rivoAudioVad?.start().catch(() => { });
             });
-        } else if (rivoVoiceInput?.startCallListening) {
-            rivoVoiceInput.startCallListening().catch(() => { });
-        } else {
-            rivoVoiceInput?.startListening().catch(() => { });
         }
-    }, [clearVoiceCallResumeTimer, rivoVoiceInput, voiceCallHoldMode]);
+    }, [clearVoiceCallResumeTimer, voiceCallHoldMode]);
 
     const pauseCallRecognition = useCallback((releaseMic: boolean) => {
         voiceCallHoldingRef.current = false;
@@ -6043,14 +5990,8 @@ export default function ChatPage({
             } else {
                 rivoAudioVad.pause().catch(() => { });
             }
-        } else if (releaseMic && rivoVoiceInput?.stopCallListening) {
-            rivoVoiceInput.stopCallListening().catch(() => { });
-        } else if (rivoVoiceInput?.pauseCallListening) {
-            rivoVoiceInput.pauseCallListening().catch(() => { });
-        } else {
-            rivoVoiceInput?.cancelListening().catch(() => { });
         }
-    }, [rivoVoiceInput, voiceCallHoldMode]);
+    }, [voiceCallHoldMode]);
 
     const scheduleCallRecognitionResume = useCallback((delayMs = 260) => {
         clearVoiceCallResumeTimer();
@@ -6088,7 +6029,6 @@ export default function ChatPage({
         setVoiceCallMuted(false);
         setVoiceCallPhase('listening');
         pauseCallRecognition(true);
-        rivoVoiceInput?.setCallSilentMode?.(false);
         abortActiveTranscription().catch(() => { });
         stopReplySpeech();
         stopLocalGeneration();
@@ -6096,7 +6036,7 @@ export default function ChatPage({
         rivoVoiceCallNative?.setMuted?.(false);
         rivoVoiceCallNative?.stopCall().catch(() => { });
         headerModeAnim.setValue(messagesRef.current.length > 0 ? 1 : 0);
-    }, [clearVoiceCallResumeTimer, flashVoiceCallHint, headerModeAnim, pauseCallRecognition, rivoVoiceInput, stopReplySpeech]);
+    }, [clearVoiceCallResumeTimer, flashVoiceCallHint, headerModeAnim, pauseCallRecognition, stopReplySpeech]);
 
     const interruptVoiceCallAi = useCallback(() => {
         if (!voiceCallActiveRef.current) return;
@@ -6301,6 +6241,18 @@ export default function ChatPage({
         }
     }, []);
 
+    openComposerSttSheetRef.current = () => {
+        getSttDownloadState()
+            .then((snap) => {
+                applySttDownloadSnapshot(snap);
+            })
+            .catch(() => { })
+            .finally(() => {
+                sttPendingLaunchRef.current = false;
+                setSttSheetVisible(true);
+            });
+    };
+
     const launchLiveVoiceCallWithModel = useCallback(async (modelPath: string) => {
         Keyboard.dismiss();
         clearVoiceCallResumeTimer();
@@ -6334,7 +6286,7 @@ export default function ChatPage({
                 : Promise.resolve(null),
         ]);
         if (voiceCallActiveRef.current && !voiceCallMutedRef.current) {
-            scheduleCallRecognitionResume(120);
+            scheduleCallRecognitionResume(220);
         }
     }, [cancelVoiceListening, clearVoiceCallResumeTimer, scheduleCallRecognitionResume, stopReplySpeech]);
 
@@ -6362,7 +6314,6 @@ export default function ChatPage({
     const handleStartSttDownload = useCallback(async () => {
         setSttDownloadError('');
         setSttDownloadStatus('downloading');
-        sttPendingLaunchRef.current = true;
         const ok = await startSttModelDownload();
         if (!ok) {
             setSttDownloadStatus('error');
@@ -6507,26 +6458,6 @@ export default function ChatPage({
                 Alert.alert('Microphone error', payload?.message || 'Unable to access microphone.');
             },
         );
-        const resSub = DeviceEventEmitter.addListener(
-            'rivoVoiceResult',
-            (payload?: { text?: string; isFinal?: boolean }) => {
-                if (rivoAudioVad) return;
-                if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
-                if (voiceCallPhaseRef.current !== 'listening') return;
-                if (payload?.isFinal && payload.text?.trim()) {
-                    handleVoiceCallTurn(payload.text.trim());
-                }
-            },
-        );
-        const errSub = DeviceEventEmitter.addListener('rivoVoiceError', (payload?: { code?: number }) => {
-            if (rivoAudioVad) return;
-            if (!voiceCallActiveRef.current || voiceCallMutedRef.current) return;
-            if (voiceCallPhaseRef.current !== 'listening') return;
-            if (payload?.code === 9) {
-                endLiveVoiceCall();
-                Alert.alert('Microphone permission', 'Allow microphone access to continue the voice call.');
-            }
-        });
         const speechSub = DeviceEventEmitter.addListener(
             'RivoSpeechPlayback',
             ({ serial, playing }: { serial: number; playing: boolean }) => {
@@ -6555,8 +6486,6 @@ export default function ChatPage({
             rmsSub.remove();
             vadSub.remove();
             vadErrSub.remove();
-            resSub.remove();
-            errSub.remove();
             speechSub.remove();
             endSub.remove();
         };
