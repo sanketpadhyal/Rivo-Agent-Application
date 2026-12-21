@@ -27,6 +27,7 @@ import BottomSheet from '../components/bottom-sheet';
 
 export const VOICE_CALL_ONBOARDED_KEY = '@rivo_voice_call_onboarded_v1';
 const RIVO_LOGO = require('../assets/rivo.png');
+const VOICE_CALL_WAVE_ICON = require('../assets/setup-icons/voice-call-wave.png');
 const VOICE_MODEL_ICON = require('../assets/setup-icons/voice-model.png');
 const RIVO_THINKING_GIF = require('../assets/rivo_thinking_split.gif');
 const WAVE_COLORS = [
@@ -437,7 +438,11 @@ export default function VoiceCallOverlay({
                 onClose={onCloseIntro}
                 header={
                     <View style={styles.introHeader}>
-                        <Image source={RIVO_LOGO} style={styles.introLogo} />
+                        <Image
+                            source={VOICE_CALL_WAVE_ICON}
+                            style={styles.introWaveIcon}
+                            resizeMode="contain"
+                        />
                         <Text style={[styles.introTitle, { color: textPrimary }]}>
                             Think out loud with Rivo AI
                         </Text>
@@ -1155,6 +1160,12 @@ const styles = StyleSheet.create({
         width: 48,
         height: 48,
         borderRadius: 14,
+    },
+    introWaveIcon: {
+        width: 156,
+        height: 32,
+        marginTop: 6,
+        marginBottom: 4,
     },
     voiceModelLogo: {
         width: 58,
