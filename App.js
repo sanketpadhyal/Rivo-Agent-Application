@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AuthScreen from './src/auth/auth';
 import { signOutGoogle, subscribeToAuthState } from './src/auth/google-auth';
+import UpdateSheet from './src/components/update-sheet';
 import ChatPage from './src/dashboard/chatpage';
 import PageTransition from './src/navigation/page-transition';
 import SetupFlow from './src/setup-pages/setup';
@@ -13,6 +14,7 @@ import {
   getNextPendingSetupIndex,
   syncUserProfileFromAuth,
 } from './src/setup-pages/user-profile';
+import { checkForAppUpdate, dismissAppUpdateTag } from './src/utils/app-update';
 
 ExpoSplashScreen.preventAutoHideAsync().catch(() => { });
 
@@ -21,7 +23,10 @@ function RootNavigator() {
   const [initializing, setInitializing] = useState(true);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [availableUpdate, setAvailableUpdate] = useState(null);
+  const [updateSheetVisible, setUpdateSheetVisible] = useState(false);
   const splashHiddenRef = useRef(false);
+  const updateCheckedRef = useRef(false);
 
   const hideSplashOnce = useCallback(() => {
     if (splashHiddenRef.current) return;
@@ -70,6 +75,28 @@ function RootNavigator() {
     const fallbackTimer = setTimeout(hideSplashOnce, 1200);
     return () => clearTimeout(fallbackTimer);
   }, [initializing, hideSplashOnce]);
+
+  useEffect(() => {
+    if (initializing || !user || !profile || getNextPendingSetupIndex(profile) !== -1) {
+      return undefined;
+    }
+    if (updateCheckedRef.current) return undefined;
+    updateCheckedRef.current = true;
+    let active = true;
+    const timer = setTimeout(() => {
+      checkForAppUpdate()
+        .then((info) => {
+          if (!active || !info) return;
+          setAvailableUpdate(info);
+          setUpdateSheetVisible(true);
+        })
+        .catch(() => { });
+    }, 2200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [initializing, user, profile]);
 
   if (initializing) {
     return (
@@ -131,6 +158,16 @@ function RootNavigator() {
             );
           }
           return <AuthScreen />;
+        }}
+      />
+      <UpdateSheet
+        update={availableUpdate}
+        visible={updateSheetVisible}
+        onLater={() => {
+          setUpdateSheetVisible(false);
+          if (availableUpdate?.tagName) {
+            dismissAppUpdateTag(availableUpdate.tagName).catch(() => { });
+          }
         }}
       />
     </View>
