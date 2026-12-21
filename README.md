@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sanketpadhyal/Rivo-Agent-Application/releases"><strong>Download Android APK</strong></a>
+  <a href="https://github.com/sanketpadhyal/Rivo-Agent-Application/releases/download/v4.0.0/rivo-agent-v4.apk"><strong>Download Android APK (v4.0.0)</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="../../releases">All Releases</a>
   &nbsp;&middot;&nbsp;
@@ -35,6 +35,26 @@
 
 > [!IMPORTANT]
 > Read how on-device LLMs work inside Rivo: https://rivoagent.sanketpadhyal.in/blog
+
+---
+
+## v3.0.0 vs v4.0.0 Comparison
+
+| Feature | Rivo Agent v3.0.0 | Rivo Agent v4.0.0 |
+| --- | --- | --- |
+| **Voice Call** | Not available | Live offline Voice Call with Android Telecom + `CallStyle` ongoing notification + background mode |
+| **Speech-to-Text (STT)** | Not available | Offline Whisper (`ggml-base-q5_1.bin`, 57 MB) via `AudioRecord` + PCM normalization (**zero Google mic beep**) |
+| **Voice Controls** | Not available | Hold to speak, instant red **Interrupt (`■`)**, live equalizer, and **Speaker / Earpiece toggle** |
+| **Composer Dictation** | Not available | Offline Whisper dictation bar with timer, equalizer, spinner, and empty-speech feedback |
+| **Image Generation** | Not available | On-device **Realistic Vision V6 Q8** (1.64 GB) via `sd.cpp` with step progress & live preview |
+| **Vision Model** | `SmolVLM 256M Instruct` (~365 MB) | Upgraded to **`Qwen3-VL 2B Instruct`** + projector (1.45 GB) for sharper OCR & photo Q&A |
+| **Tool Downloads** | Fullscreen setup flow only | Drag-down `BottomSheet` install panels with Pause / Resume / Cancel + automatic `Model required` popups |
+| **Rich Replies** | Markdown & code blocks | Added LaTeX math rendering, formatted tables, and interactive 4-option MCQ quiz decks |
+| **Missing Model Safety** | Generic/fallback behavior | Clear `"No model found to use. Please download a chat model from Models first."` in chat & Voice Call |
+| **Brand Icon** | Legacy v3 mark | Redesigned gradient **R** mark |
+| **Release APK Size** | Larger bundled footprint | Lean **`~96 MB` (`arm64-v8a`)** — all heavy AI models download after install |
+| **Platform Stack** | React Native `0.85.3` | React Native `0.86.3` · Expo `57` · `llama.rn 0.13.0` · `whisper.rn 0.7.4` |
+| **CI & Tests** | Jest setup | GitHub Actions CI + Node `24` test runner (`__tests__/`, `__mocks__/`) + strict TypeScript |
 
 ---
 
