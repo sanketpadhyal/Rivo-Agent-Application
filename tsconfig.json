@@ -1,8 +1,4 @@
 {
-  "extends": "@react-native/typescript-config",
-  "compilerOptions": {
-    "types": ["jest"]
-  },
-  "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["**/node_modules", "**/Pods", "_safe_backup_do_not_delete"]
+  "compilerOptions": {},
+  "extends": "expo/tsconfig.base"
 }
