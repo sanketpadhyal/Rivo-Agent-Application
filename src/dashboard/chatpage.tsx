@@ -5512,13 +5512,42 @@ export default function ChatPage({
         setMessages((prev) => [...prev, userMsg]);
         setVoiceCaptions((prev) => [...prev, { id: userMsgId, role: 'user', text: clean }]);
 
+        if (!activeChatModel) {
+            const noModelText = 'No model found to use. Please download a chat model from Models first.';
+            const aiMsgId = `${Date.now()}_vc_a`;
+            setMessages((prev) => [
+                ...prev,
+                {
+                    id: aiMsgId,
+                    role: 'assistant',
+                    text: noModelText,
+                },
+            ]);
+            setVoiceCaptions((prev) => [...prev, { id: aiMsgId, role: 'assistant', text: noModelText }]);
+            flashVoiceCallHint('No model found to use', 2600);
+            voiceCallPhaseRef.current = 'speaking';
+            setVoiceCallPhase('speaking');
+            const speechSerial = speechRequest.current.serial + 1;
+            speechRequest.current = { serial: speechSerial, messageId: aiMsgId };
+            voiceCallSpeechSerialRef.current = speechSerial;
+            speakWithSystemVoice(noModelText, speechSerial, appSettings.voiceSpeed)
+                .then((started) => {
+                    if (!started && voiceCallActiveRef.current && voiceCallTurnSerialRef.current === turnSerial) {
+                        scheduleCallRecognitionResume(260);
+                    }
+                })
+                .catch(() => {
+                    if (voiceCallActiveRef.current && voiceCallTurnSerialRef.current === turnSerial) {
+                        scheduleCallRecognitionResume(260);
+                    }
+                });
+            return;
+        }
+
         voiceCallPhaseRef.current = 'thinking';
         setVoiceCallPhase('thinking');
 
-        const targetModel = activeChatModel ?? {
-            id: 'qwen-3.5-0.8b',
-            name: 'Qwen 3.5 0.8B',
-        };
+        const targetModel = activeChatModel;
         const priorTurns = messagesRef.current.slice(-12).map((m) => ({
             role: m.role,
             text: m.text,
@@ -5562,8 +5591,24 @@ export default function ChatPage({
             if (!started && voiceCallActiveRef.current && voiceCallTurnSerialRef.current === turnSerial) {
                 scheduleCallRecognitionResume(260);
             }
-        } catch {
+        } catch (err) {
             if (voiceCallActiveRef.current && voiceCallTurnSerialRef.current === turnSerial) {
+                const rawErr = err instanceof Error ? err.message : '';
+                const isMissing = /not found|no model|download|missing|ENOENT/i.test(rawErr);
+                const errText = isMissing
+                    ? 'No model found to use. Please download a chat model from Models first.'
+                    : rawErr || 'No model found to use. Please download a chat model from Models first.';
+                const aiMsgId = `${Date.now()}_vc_err`;
+                setMessages((prev) => [
+                    ...prev,
+                    {
+                        id: aiMsgId,
+                        role: 'assistant',
+                        text: errText,
+                    },
+                ]);
+                setVoiceCaptions((prev) => [...prev, { id: aiMsgId, role: 'assistant', text: errText }]);
+                flashVoiceCallHint('No model found to use', 2600);
                 scheduleCallRecognitionResume(320);
             }
         }
