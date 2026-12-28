@@ -41,7 +41,7 @@
 
 | Home | Chat | Model catalog | On-device models |
 | :---: | :---: | :---: | :---: |
-| [![Rivo home with suggested prompts](docs/screenshots/home.jpg)](docs/screenshots/home.jpg) | [![Chat response with a formatted equation](docs/screenshots/chat.jpg)](docs/screenshots/chat.jpg) | [![Search and download local chat models](docs/screenshots/catalog.jpg)](docs/screenshots/catalog.jpg) | [![Installed model and options for chat, vision and image generation](docs/screenshots/models.jpg)](docs/screenshots/models.jpg) |
+| [![Rivo home with suggested prompts](docs/screenshots/home.webp)](docs/screenshots/home.webp) | [![Chat response with a formatted equation](docs/screenshots/chat.webp)](docs/screenshots/chat.webp) | [![Search and download local chat models](docs/screenshots/catalog.webp)](docs/screenshots/catalog.webp) | [![Installed model and options for chat, vision and image generation](docs/screenshots/models.webp)](docs/screenshots/models.webp) |
 
 ---
 
