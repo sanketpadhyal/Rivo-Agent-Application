@@ -107,7 +107,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Developer
 
 - **Developer:** Sanket Padhyal
-- **Website:** https://www.sanketpadhyal.in
+- **Website:** https://www.sanketpadhyal.site
 - **Support:** sanketpadhyal3@gmail.com
 
 ## Disclaimer
