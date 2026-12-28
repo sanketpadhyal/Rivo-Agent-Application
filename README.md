@@ -37,6 +37,14 @@
 
 ---
 
+## App preview
+
+| Home | Chat | Model catalog | On-device models |
+| :---: | :---: | :---: | :---: |
+| [![Rivo home with suggested prompts](docs/screenshots/home.jpg)](docs/screenshots/home.jpg) | [![Chat response with a formatted equation](docs/screenshots/chat.jpg)](docs/screenshots/chat.jpg) | [![Search and download local chat models](docs/screenshots/catalog.jpg)](docs/screenshots/catalog.jpg) | [![Installed model and options for chat, vision and image generation](docs/screenshots/models.jpg)](docs/screenshots/models.jpg) |
+
+---
+
 ## Brand Icon Evolution (v3 vs v4)
 
 | Old Icon (v3) | New Icon (v4) |
